@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import type { HookContext } from "hardhat/types/hooks";
+import type {
+  ChainType,
+  NetworkConnection,
+} from "hardhat/types/network";
+import type {
+  JsonRpcRequest,
+  JsonRpcResponse,
+} from "hardhat/types/providers";
+
+import networkHookHandlersFactory, {
+  closeConnection,
+  newConnection,
+  onRequest,
+} from "../../../src/internal/hook-handlers/network.ts";
+
+describe("network hook handlers", () => {
+  it("returns newConnection, onRequest, and closeConnection handlers", async () => {
+    const hookHandlers = await networkHookHandlersFactory();
+
+    assert.equal(hookHandlers.newConnection, newConnection);
+    assert.equal(hookHandlers.onRequest, onRequest);
+    assert.equal(hookHandlers.closeConnection, closeConnection);
+    assert.deepEqual(Object.keys(hookHandlers), [
+      "newConnection",
+      "onRequest",
+      "closeConnection",
+    ]);
+  });
+
+  it("forwards newConnection context and returns next connection", async () => {
+    const hookContext = createHookContext();
+    const expectedConnection = createNetworkConnection<"generic">();
+    let nextInvocationCount = 0;
+    let forwardedContext: HookContext | undefined;
+
+    const actualConnection = await newConnection(
+      hookContext,
+      async (nextContext): Promise<NetworkConnection<"generic">> => {
+        nextInvocationCount += 1;
+        forwardedContext = nextContext;
+        return expectedConnection;
+      },
+    );
+
+    assert.equal(nextInvocationCount, 1);
+    assert.equal(forwardedContext, hookContext);
+    assert.equal(actualConnection, expectedConnection);
+  });
+
+  it("forwards onRequest arguments and returns next response", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest();
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: "0x1",
+    };
+    let nextInvocationCount = 0;
+    let forwardedContext: HookContext | undefined;
+    let forwardedNetworkConnection: NetworkConnection<"generic"> | undefined;
+    let forwardedJsonRpcRequest: JsonRpcRequest | undefined;
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (
+        nextContext,
+        nextNetworkConnection,
+        nextJsonRpcRequest,
+      ): Promise<JsonRpcResponse> => {
+        nextInvocationCount += 1;
+        forwardedContext = nextContext;
+        forwardedNetworkConnection = nextNetworkConnection;
+        forwardedJsonRpcRequest = nextJsonRpcRequest;
+
+        return expectedResponse;
+      },
+    );
+
+    assert.equal(nextInvocationCount, 1);
+    assert.equal(forwardedContext, hookContext);
+    assert.equal(forwardedNetworkConnection, networkConnection);
+    assert.equal(forwardedJsonRpcRequest, jsonRpcRequest);
+    assert.equal(actualResponse, expectedResponse);
+  });
+
+  it("forwards closeConnection arguments to next handler", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    let nextInvocationCount = 0;
+    let forwardedContext: HookContext | undefined;
+    let forwardedNetworkConnection: NetworkConnection<"generic"> | undefined;
+
+    await closeConnection(
+      hookContext,
+      networkConnection,
+      async (nextContext, nextNetworkConnection): Promise<void> => {
+        nextInvocationCount += 1;
+        forwardedContext = nextContext;
+        forwardedNetworkConnection = nextNetworkConnection;
+      },
+    );
+
+    assert.equal(nextInvocationCount, 1);
+    assert.equal(forwardedContext, hookContext);
+    assert.equal(forwardedNetworkConnection, networkConnection);
+  });
+});
+
+function createHookContext(): HookContext {
+  return {
+    config: {},
+    userConfig: {},
+    globalOptions: {},
+    interruptions: {},
+    versions: {
+      hardhat: "3.0.0",
+      edr: "0.0.0",
+    },
+    hooks: {},
+  } as HookContext;
+}
+
+function createNetworkConnection<
+  ChainTypeT extends ChainType | string = ChainType,
+>(): NetworkConnection<ChainTypeT> {
+  return {
+    id: 1,
+    networkName: "default",
+    networkConfig:
+      {} as unknown as NetworkConnection<ChainTypeT>["networkConfig"],
+    chainType: "generic" as ChainTypeT,
+    provider: {} as unknown as NetworkConnection<ChainTypeT>["provider"],
+    ethers: {} as unknown as NetworkConnection<ChainTypeT>["ethers"],
+    close: async (): Promise<void> => {},
+  };
+}
+
+function createJsonRpcRequest(): JsonRpcRequest {
+  return {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "eth_blockNumber",
+    params: [],
+  };
+}

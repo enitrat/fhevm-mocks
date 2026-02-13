@@ -7,6 +7,7 @@ const hardhatPlugin: HardhatPlugin = {
   hookHandlers: {
     config: () => import("./internal/hook-handlers/config.js"),
     hre: () => import("./internal/hook-handlers/hre.js"),
+    network: () => import("./internal/hook-handlers/network.js"),
   },
   npmPackage: "@fhevm/hardhat-plugin-v3",
   dependencies: () => [import("@nomicfoundation/hardhat-ethers")],
