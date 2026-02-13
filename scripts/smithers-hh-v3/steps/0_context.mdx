@@ -1,0 +1,28 @@
+CONTEXT GATHERING PHASE: {props.phase}
+
+Your job is to produce a focused context file that will guide implementation.
+
+STEPS:
+1. READ the PRD at scripts/smithers-hh-v3/prompts/prd.md — find {props.phase} goals
+2. READ prompts/codebase-context.md and prompts/v2-v3-mapping.md for reference
+3. List (ls) {props.target.v2PluginDir}/ — note key v2 plugin files
+4. List (ls) {props.target.hhv3RepoRoot}/v-next/packages/hardhat/ — note v3 plugin API files
+5. Read {props.target.v2PluginDir}/index.ts — understand v2 entry point
+6. Read {props.target.mockUtilsDir}/ — note mock utilities available
+7. WRITE docs/context/{props.phaseId}.md with paths, API mappings, and summaries
+8. Commit: git add docs/context/{props.phaseId}.md && git commit -m "♻️ refactor({props.phaseId}): gather context and reference materials"
+
+{props.previousFeedback ? `PREVIOUS FEEDBACK: ${props.previousFeedback}` : ""}
+{props.reviewFeedback ? `REVIEW FEEDBACK: ${props.reviewFeedback}` : ""}
+{props.failingTests ? `FAILING TESTS: ${props.failingTests}` : ""}
+
+GIT COMMIT RULES:
+- Make atomic commits — one logical change per commit
+- Use emoji prefixes: 🐛 fix, ♻️ refactor, 🧪 test, ⚡ perf
+- Format: "EMOJI type(scope): description"
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

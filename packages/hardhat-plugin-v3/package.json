@@ -1,0 +1,89 @@
+{
+  "name": "@fhevm/hardhat-plugin-v3",
+  "description": "FHEVM Hardhat Plugin v3",
+  "type": "module",
+  "version": "0.4.0",
+  "engines": {
+    "node": ">=20",
+    "npm": ">=7.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "typings": "./dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "src/*",
+    "dist/*",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@fhevm/host-contracts": "0.10.0",
+    "@nomicfoundation/hardhat-errors": "^3.0.0",
+    "debug": "^4.1.1",
+    "dotenv": "^16.5.0",
+    "picocolors": "^1.1.1",
+    "resolve": "^1.22.10"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",
+    "@nomicfoundation/hardhat-ethers": "^4.0.0",
+    "@nomicfoundation/hardhat-mocha": "^3.0.0",
+    "@openzeppelin/contracts": "^5.1.0",
+    "@openzeppelin/contracts-upgradeable": "^5.1.0",
+    "@typechain/hardhat": "^9.1.0",
+    "@types/debug": "^4.1.12",
+    "@types/resolve": "^1.20.6",
+    "chai": "^4.5.0",
+    "chai-as-promised": "^8.0.1",
+    "cross-env": "^7.0.3",
+    "ethers": "^6.16.0",
+    "hardhat": "^3.0.0",
+    "hardhat-gas-reporter": "^2.2.3",
+    "hardhat-ignore-warnings": "^0.2.12",
+    "solidity-coverage": "^0.8.16",
+    "ts-node": "^10.9.2",
+    "typechain": "^8.3.2"
+  },
+  "peerDependencies": {
+    "@fhevm/mock-utils": "0.4.0",
+    "@fhevm/solidity": "^0.10.0",
+    "@nomicfoundation/hardhat-ethers": "^4.0.0",
+    "@zama-fhe/relayer-sdk": "0.4.0",
+    "encrypted-types": "^0.0.4",
+    "ethers": "^6.16.0",
+    "hardhat": "^3.0.0"
+  },
+  "scripts": {
+    "build": "npm run clean && tsc --project tsconfig.build.json",
+    "clean": "rm -rf dist artifacts cache typechain-types fhevmTemp",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "typecheck:build": "tsc --project tsconfig.build.json --noEmit",
+    "test": "node --test ./test/**/*.test.ts",
+    "check": "npm run typecheck && npm run test",
+    "lint": "eslint ."
+  },
+  "license": "BSD-3-Clause-Clear",
+  "homepage": "https://github.com/zama-ai/fhevm-mocks/blob/main/packages/hardhat-plugin-v3/README.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zama-ai/fhevm-mocks.git"
+  },
+  "keywords": [
+    "fhevm",
+    "zama",
+    "eth",
+    "ethereum",
+    "dapps",
+    "wallet",
+    "web3",
+    "typescript",
+    "hardhat"
+  ]
+}

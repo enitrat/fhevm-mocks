@@ -1,0 +1,30 @@
+# Test — {props.phase}
+
+Run the full validation harness for the v3 plugin package.
+
+## Instructions
+
+Run the following command from the repo root:
+
+```bash
+{props.target.checkCmd}
+```
+
+This runs `typecheck` (tsc --noEmit on src + test) then `test` ({props.target.testPattern}).
+
+Capture ALL output — the next steps need error details.
+
+If the check command fails, also try running `typecheck` and `test` separately to isolate which step failed:
+
+```bash
+{props.target.typecheckCmd}
+{props.target.testCmd}
+```
+
+Report the results accurately. Do NOT lie about passing tests.
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

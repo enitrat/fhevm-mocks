@@ -1,0 +1,37 @@
+# Code Review — {props.phase}
+
+## Goal
+
+Review the v3 plugin migration for correctness, completeness, and quality.
+
+## Test Status
+
+- Typecheck: {props.typecheckPassed ? "PASS" : "FAIL"}
+- Tests: {props.testsPassed ? "PASS" : "FAIL"}
+
+{props.failingSummary ? `## Failing Tests\n\n${props.failingSummary}` : ""}
+
+{props.filesCreated && props.filesCreated.length > 0 ? `## Files Created\n\n${props.filesCreated.map((f) => `- ${f}`).join("\n")}` : ""}
+
+{props.filesModified && props.filesModified.length > 0 ? `## Files Modified\n\n${props.filesModified.map((f) => `- ${f}`).join("\n")}` : ""}
+
+## Review Checklist
+
+Read the actual files (not just the summary) and evaluate:
+
+{props.target.reviewChecklist.map((item, i) => `${i + 1}. ${item}`).join("\n")}
+
+## Severity Guide
+
+- **critical** — Blocks phase completion. Incorrect API usage, missing functionality, type errors, security issues.
+- **major** — Should be fixed. Missing tests, poor error handling, wrong patterns.
+- **minor** — Nice to fix. Style issues, naming, documentation gaps.
+- **none** — Everything looks good. No issues found.
+
+Be EXTREMELY strict. If something can be improved, it MUST be flagged.
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

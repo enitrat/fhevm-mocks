@@ -11,7 +11,7 @@ a detailed migration specification.
 
 ### 1. Explore the Hardhat v3 plugin API
 
-Read the Hardhat v3 source at `/Users/msaug/zama/hardhat`:
+Read the Hardhat v3 source at {props.target.hhv3RepoRoot}:
 
 - Find how plugins are defined (`HardhatPlugin` interface)
 - Understand hook handlers: `config`, `hre`, `network` hooks
@@ -21,7 +21,7 @@ Read the Hardhat v3 source at `/Users/msaug/zama/hardhat`:
 
 ### 2. Analyze the v2 fhevm plugin
 
-Read the v2 plugin source at `packages/hardhat-plugin/src/`:
+Read the v2 plugin source at {props.target.v2PluginDir}/:
 
 - `index.ts` — entry point using `extendConfig`, `extendEnvironment`, `extendProvider`
 - `internal/provider/FhevmProviderExtender.ts` — RPC interception via `ProviderWrapper`
@@ -35,7 +35,7 @@ Read the v2 plugin source at `packages/hardhat-plugin/src/`:
 
 Write a detailed migration spec to `docs/context/hh-v3-migration-spec.md` covering:
 
-- Every v2 API used → its v3 equivalent
+- Every v2 API used and its v3 equivalent
 - File-by-file migration plan
 - Dependency changes (new packages needed)
 - Breaking changes and how to handle them

@@ -12,12 +12,19 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 # ── Preflight ───────────────────────────────────────────────────────────────
 
-for cmd in bun claude codex; do
+for cmd in bun claude codex jj; do
   if ! command -v "$cmd" &>/dev/null; then
     echo "ERROR: $cmd is required but not found on PATH" >&2
+    echo "  Install jj: brew install jj" >&2
     exit 1
   fi
 done
+
+# Verify jj is initialized (needed for smithers revert)
+if ! jj log --limit 1 -R "$REPO_ROOT" &>/dev/null; then
+  echo "ERROR: jj not initialized. Run: jj git init --colocate (in repo root)" >&2
+  exit 1
+fi
 
 # Allow Claude CLI to spawn even when run from inside a Claude Code session
 unset CLAUDECODE 2>/dev/null || true
@@ -45,7 +52,7 @@ if [ $# -ge 1 ]; then
   SKIP_PHASES="${OTHER_PHASES}" exec bunx smithers run workflow.tsx "${@:2}"
 else
   # All-phases mode
-  echo "=== All-phases mode (max ${MAX_PASSES:-3} passes) ==="
+  echo "=== All-phases mode (max ${MAX_PASSES:-5} passes) ==="
   [ -n "${SKIP_PHASES:-}" ] && echo "=== Skipping: ${SKIP_PHASES} ==="
   exec bunx smithers run workflow.tsx "$@"
 fi

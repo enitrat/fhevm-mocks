@@ -1,0 +1,27 @@
+# Refactor — {props.phase}
+
+Review all code written in this phase for quality improvements.
+
+## Refactor Checklist
+
+{props.target.refactorChecklist.map((item, i) => `${i + 1}. ${item}`).join("\n")}
+
+## Instructions
+
+Make improvements. Run `{props.target.checkCmd}` after each change.
+
+If nothing needs refactoring, say so and move on.
+
+## GIT COMMIT RULES
+
+- Make atomic commits — one refactor per commit
+- Use emoji prefixes: ♻️ refactor, 🐛 fix, 🧪 test, ⚡ perf
+- Format: "EMOJI type({props.phaseId}): description"
+- git add the specific files changed, then git commit with the emoji message
+- Each meaningful refactor gets its own atomic commit
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

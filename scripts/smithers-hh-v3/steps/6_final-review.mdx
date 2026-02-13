@@ -1,0 +1,43 @@
+# Final Review — STRICT GATE: {props.phase}
+
+## Goal
+
+Decide whether this phase is complete (`readyToMoveOn: true`) or needs another iteration.
+
+## Test Status
+
+- Typecheck: {props.typecheckPassed ? "PASS" : "FAIL"}
+- Tests: {props.testsPassed ? "PASS" : "FAIL"}
+
+## Review Status
+
+- Review severity: {props.reviewSeverity ?? "N/A"}
+- Review feedback: {props.reviewFeedback ?? "N/A"}
+- Fixes accepted: {props.fixesAccepted !== undefined ? (props.fixesAccepted ? "YES" : "NO") : "N/A"}
+- Remaining issues: {props.remainingIssues ? JSON.stringify(props.remainingIssues) : "none"}
+
+## STRICT DECISION CRITERIA
+
+Read the actual code in {props.target.pluginDir}/src/ and {props.target.pluginDir}/test/.
+Do NOT rely solely on summaries.
+
+REFUSE to approve unless ALL criteria are met:
+
+1. **`{props.target.checkCmd}` passes** — typecheck AND tests both green
+2. **No critical review issues** — zero critical severity issues outstanding
+3. **Review fixes accepted** — reviewer confirmed fixes addressed all issues
+4. **All public functions have tests** — no untested exports
+5. **All errors are handled** — no silent failures, no untyped catch blocks
+6. **Code follows strict TS conventions** — import type, bracket notation, undefined checks
+7. **Atomic commits are clean** — each commit is one logical unit, properly formatted
+
+Set `readyToMoveOn: true` ONLY if you genuinely cannot find ANYTHING to improve.
+
+If `readyToMoveOn: false`, explain EXACTLY what must be fixed — this feeds into
+the next pass's implement step. Be specific: name files, functions, line numbers.
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

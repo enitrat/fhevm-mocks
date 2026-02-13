@@ -1,0 +1,39 @@
+# Implement — {props.phase} — Step {props.implementPass}
+
+Context file: {props.contextFilePath}
+Read that context file first for full reference.
+
+RULES:
+- Implement the SMALLEST ATOMIC UNIT of work possible — one struct, one function, one interface, one hook handler
+- Use the v3 declarative plugin API: HardhatPlugin object, hook handlers, task builders
+- Read the v2 plugin equivalent code first, then implement in idiomatic v3
+- After implementing, run: {props.target.checkCmd}
+- Write tests for every public function
+
+{props.previousWork ? `\nPrevious implementation did: ${props.previousWork.whatWasDone}\nNext smallest unit to implement: ${props.previousWork.nextSmallestUnit}` : props.migrationSpec ? `\nMigration spec available at: ${props.migrationSpec}\nRead it first. Start with the first logical unit from the spec.` : "Start with the first item from the plan."}
+
+{props.failingTests ? `\nFIX THESE FAILING TESTS FIRST:\n${props.failingTests}` : ""}
+
+{props.reviewFixes ? `\nReview fixes just applied: ${props.reviewFixes}` : ""}
+
+{props.finalReviewFeedback ? `\nFinal review feedback (previous pass): ${props.finalReviewFeedback}\nPrioritize addressing this feedback.` : ""}
+
+KEY CONSTRAINTS:
+- ESM imports with .js extensions throughout
+- import type for type-only imports (verbatimModuleSyntax)
+- Bracket notation for index signatures (noPropertyAccessFromIndexSignature)
+- Handle undefined from indexed access (noUncheckedIndexedAccess)
+- Working directory: {props.target.pluginDir}/
+
+GIT COMMIT RULES:
+- Make atomic commits — one logical change per commit
+- Commit EACH smallest unit of work separately, do NOT batch everything into one commit
+- Use emoji prefixes: 🐛 fix, ♻️ refactor, 🧪 test, ⚡ perf, ✨ feat
+- Format: "EMOJI type({props.phaseId}): description"
+- git add the specific files changed, then git commit with the emoji message
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

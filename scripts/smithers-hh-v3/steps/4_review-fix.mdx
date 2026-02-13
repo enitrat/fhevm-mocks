@@ -1,0 +1,33 @@
+# Review Fix — {props.phase}
+
+## Goal
+
+Address issues raised by the code reviewer. Fix critical and major issues.
+
+## Review Feedback
+
+Severity: {props.severity}
+Issues: {JSON.stringify(props.issues)}
+Feedback: {props.feedback}
+
+## Instructions
+
+1. Read each issue and the referenced file
+2. Fix critical issues — these MUST be resolved
+3. Fix major issues — strongly recommended
+4. Minor issues — fix if straightforward, skip with reasoning if not
+5. Run `{props.target.checkCmd}` after fixes to confirm no regressions
+
+## GIT COMMIT RULES
+
+- Make atomic commits — one fix per commit
+- Use emoji prefixes: ♻️ refactor, 🐛 fix, 🧪 test, ⚡ perf
+- Format: "EMOJI type({props.phaseId}): description"
+- git add the specific files changed, then git commit with the emoji message
+- Each meaningful fix gets its own atomic commit
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

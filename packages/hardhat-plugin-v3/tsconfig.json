@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // Relax unused-variable checks for tests where callback
+    // parameters are often intentionally unused (e.g., _tx)
+    "noUnusedLocals": false,
+    "noUnusedParameters": false
+  },
+  "include": ["src", "test", "hardhat.config.ts"]
+}
