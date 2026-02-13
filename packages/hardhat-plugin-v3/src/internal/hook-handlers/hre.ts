@@ -14,17 +14,37 @@ type FhevmEnvironmentConstructor = new (
   hre: HardhatRuntimeEnvironment,
 ) => FhevmEnvironmentLike;
 
+type LoadFhevmEnvironmentModule = () => Promise<unknown>;
+
+type LoadFhevmEnvironmentConstructor = () => Promise<FhevmEnvironmentConstructor>;
+
 type FhevmEnvironmentModule = {
   readonly FhevmEnvironment: FhevmEnvironmentConstructor;
 };
 
 export const fhevmContext: {
   fhevmEnv: FhevmEnvironmentLike | undefined;
+  get: () => FhevmEnvironmentLike;
 } = {
   fhevmEnv: undefined,
+  get: () => {
+    const fhevmEnvironment = fhevmContext["fhevmEnv"];
+    if (fhevmEnvironment === undefined) {
+      throw new HardhatError(
+        HardhatError.ERRORS.CORE.INTERNAL.ASSERTION_ERROR,
+        {
+          message: "Unable to initialize HardhatFhevmRuntimeEnvironment",
+        },
+      );
+    }
+
+    return fhevmEnvironment;
+  },
 };
 
 const FHEVM_ENVIRONMENT_MODULE_PATH = "../FhevmEnvironment.js";
+const importFhevmEnvironmentModule: LoadFhevmEnvironmentModule = async () =>
+  import(FHEVM_ENVIRONMENT_MODULE_PATH);
 
 export default async function hreHookHandlersFactory(): Promise<
   Partial<HardhatRuntimeEnvironmentHooks>
@@ -34,23 +54,28 @@ export default async function hreHookHandlersFactory(): Promise<
   };
 }
 
-export async function created(
-  context: HookContext,
-  hre: HardhatRuntimeEnvironment,
-  loadFhevmEnvironmentConstructor: () => Promise<FhevmEnvironmentConstructor> = loadFhevmEnvironment,
-): Promise<void> {
-  void context;
+export const created: HardhatRuntimeEnvironmentHooks["created"] =
+  createCreatedHookHandler(loadFhevmEnvironment);
 
-  const FhevmEnvironment = await loadFhevmEnvironmentConstructor();
-  const fhevmEnvironment = new FhevmEnvironment(hre);
+export function createCreatedHookHandler(
+  loadFhevmEnvironmentConstructor: LoadFhevmEnvironmentConstructor,
+): HardhatRuntimeEnvironmentHooks["created"] {
+  return async (
+    _context: HookContext,
+    hre: HardhatRuntimeEnvironment,
+  ): Promise<void> => {
+    const FhevmEnvironment = await loadFhevmEnvironmentConstructor();
+    const fhevmEnvironment = new FhevmEnvironment(hre);
 
-  fhevmContext["fhevmEnv"] = fhevmEnvironment;
-
-  hre["fhevm"] = fhevmEnvironment["externalFhevmAPI"];
+    fhevmContext["fhevmEnv"] = fhevmEnvironment;
+    hre["fhevm"] = fhevmContext["get"]()["externalFhevmAPI"];
+  };
 }
 
-async function loadFhevmEnvironment(): Promise<FhevmEnvironmentConstructor> {
-  const moduleValue: unknown = await import(FHEVM_ENVIRONMENT_MODULE_PATH);
+export async function loadFhevmEnvironment(
+  loadModule: LoadFhevmEnvironmentModule = importFhevmEnvironmentModule,
+): Promise<FhevmEnvironmentConstructor> {
+  const moduleValue: unknown = await loadModule();
 
   if (!isFhevmEnvironmentModule(moduleValue)) {
     throw new HardhatError(
@@ -64,13 +89,14 @@ async function loadFhevmEnvironment(): Promise<FhevmEnvironmentConstructor> {
   return moduleValue["FhevmEnvironment"];
 }
 
-function isFhevmEnvironmentModule(
+export function isFhevmEnvironmentModule(
   moduleValue: unknown,
 ): moduleValue is FhevmEnvironmentModule {
   if (typeof moduleValue !== "object" || moduleValue === null) {
     return false;
   }
 
-  const fhevmEnvironmentExport = Reflect.get(moduleValue, "FhevmEnvironment");
+  const moduleRecord = moduleValue as Record<string, unknown>;
+  const fhevmEnvironmentExport = moduleRecord["FhevmEnvironment"];
   return typeof fhevmEnvironmentExport === "function";
 }

@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { HardhatError } from "@nomicfoundation/hardhat-errors";
 import type { HookContext } from "hardhat/types/hooks";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import type { HardhatFhevmRuntimeEnvironment } from "../../../src/types.js";
 
 import hreHookHandlersFactory, {
   created,
+  createCreatedHookHandler,
   fhevmContext,
+  isFhevmEnvironmentModule,
+  loadFhevmEnvironment,
 } from "../../../src/internal/hook-handlers/hre.ts";
 
 describe("hre hook handlers", () => {
@@ -23,35 +27,7 @@ describe("hre hook handlers", () => {
 
     const hookContext = createHookContext();
     const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
-    const expectedFhevmApi: HardhatFhevmRuntimeEnvironment = {
-      isMock: true,
-      debugger: {
-        async decryptEbool() {
-          return true;
-        },
-        async decryptEuint() {
-          return 7n;
-        },
-        async decryptEaddress() {
-          return "0x0000000000000000000000000000000000000000";
-        },
-      },
-      async initializeCLIApi() {},
-      parseCoprocessorEvents() {
-        return [];
-      },
-      computeTransactionHCU() {
-        return {
-          totalCost: 0n,
-        };
-      },
-      async userDecrypt() {
-        return {};
-      },
-      async publicDecrypt() {
-        return [];
-      },
-    };
+    const expectedFhevmApi = createMockFhevmApi();
     let constructorInvocationCount = 0;
     let constructorHardhatRuntimeEnvironment: HardhatRuntimeEnvironment | undefined;
 
@@ -65,10 +41,13 @@ describe("hre hook handlers", () => {
       }
     }
 
-    await created(
+    const createdHookHandler = createCreatedHookHandler(
+      async () => FakeFhevmEnvironment,
+    );
+
+    await createdHookHandler(
       hookContext,
       hardhatRuntimeEnvironment,
-      async () => FakeFhevmEnvironment,
     );
 
     assert.equal(constructorInvocationCount, 1);
@@ -90,6 +69,72 @@ describe("hre hook handlers", () => {
 
     assert.equal(hardhatRuntimeEnvironment["fhevm"], expectedFhevmApi);
   });
+
+  it("throws a hardhat assertion error when loaded module is invalid", async () => {
+    await assert.rejects(
+      loadFhevmEnvironment(async () => ({
+        fhevmEnvironment: class {},
+      })),
+      (error: unknown): boolean => {
+        assert.equal(
+          HardhatError.isHardhatError(
+            error,
+            HardhatError.ERRORS.CORE.INTERNAL.ASSERTION_ERROR,
+          ),
+          true,
+        );
+
+        return true;
+      },
+    );
+  });
+
+  it("returns false when FhevmEnvironment module shape is invalid", () => {
+    assert.equal(isFhevmEnvironmentModule(undefined), false);
+    assert.equal(isFhevmEnvironmentModule(null), false);
+    assert.equal(
+      isFhevmEnvironmentModule({
+        FhevmEnvironment: "not a constructor",
+      }),
+      false,
+    );
+  });
+
+  it("propagates constructor errors from FhevmEnvironment", async () => {
+    const hookContext = createHookContext();
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const expectedError = new Error("constructor failed");
+
+    class ThrowingFhevmEnvironment {
+      public readonly externalFhevmAPI = createMockFhevmApi();
+
+      constructor(_hre: HardhatRuntimeEnvironment) {
+        throw expectedError;
+      }
+    }
+
+    const createdHookHandler = createCreatedHookHandler(
+      async () => ThrowingFhevmEnvironment,
+    );
+
+    await assert.rejects(
+      createdHookHandler(hookContext, hardhatRuntimeEnvironment),
+      expectedError,
+    );
+  });
+
+  it("throws when fhevm context is accessed before initialization", () => {
+    fhevmContext["fhevmEnv"] = undefined;
+
+    assert.throws(
+      () => fhevmContext["get"](),
+      (error: unknown): boolean =>
+        HardhatError.isHardhatError(
+          error,
+          HardhatError.ERRORS.CORE.INTERNAL.ASSERTION_ERROR,
+        ),
+    );
+  });
 });
 
 function createHookContext(): HookContext {
@@ -103,7 +148,7 @@ function createHookContext(): HookContext {
       edr: "0.0.0",
     },
     hooks: {},
-  } as unknown as HookContext;
+  } as HookContext;
 }
 
 function createHardhatRuntimeEnvironment(): HardhatRuntimeEnvironment {
@@ -116,5 +161,37 @@ function createHardhatRuntimeEnvironment(): HardhatRuntimeEnvironment {
       hardhat: "3.0.0",
       edr: "0.0.0",
     },
-  } as unknown as HardhatRuntimeEnvironment;
+  } as HardhatRuntimeEnvironment;
+}
+
+function createMockFhevmApi(): HardhatFhevmRuntimeEnvironment {
+  return {
+    isMock: true,
+    debugger: {
+      async decryptEbool() {
+        return true;
+      },
+      async decryptEuint() {
+        return 7n;
+      },
+      async decryptEaddress() {
+        return "0x0000000000000000000000000000000000000000";
+      },
+    },
+    async initializeCLIApi() {},
+    parseCoprocessorEvents() {
+      return [];
+    },
+    computeTransactionHCU() {
+      return {
+        totalCost: 0n,
+      };
+    },
+    async userDecrypt() {
+      return {};
+    },
+    async publicDecrypt() {
+      return [];
+    },
+  };
 }
