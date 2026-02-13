@@ -5,6 +5,7 @@ import type { HardhatPlugin } from "hardhat/types/plugins";
 const hardhatPlugin: HardhatPlugin = {
   id: "fhevm-hardhat-plugin-v3",
   hookHandlers: {
+    config: () => import("./internal/hook-handlers/config.js"),
     hre: () => import("./internal/hook-handlers/hre.js"),
   },
   npmPackage: "@fhevm/hardhat-plugin-v3",
