@@ -27,6 +27,7 @@ export function FinalReview(props: FinalReviewProps) {
       agent={reviewerClaude}
       outputSchema={FinalReviewSchema}
       output={tables.finalReview}
+      timeoutMs={600_000}
     >
       <FinalReviewPrompt
         phase={props.phase}

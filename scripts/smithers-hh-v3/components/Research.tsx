@@ -18,6 +18,8 @@ export function Research(props: ResearchProps) {
       agent={researcher}
       outputSchema={ResearchSchema}
       output={tables.research}
+      timeoutMs={900_000}
+      retries={1}
     >
       <ResearchPrompt
         phase={props.phase}

@@ -35,10 +35,16 @@ ${v2v3Mapping}
 - Use ESM imports with .js extensions (v3 requirement)
 - All new code must typecheck with strict mode
 
-## Critical: JSON Output
+## CRITICAL: Output Rules
 
-When asked to produce structured output, you MUST end your response with a
-valid JSON object matching the requested schema. Do not wrap it in markdown
-code fences. The JSON must be the last thing in your response.
+1. **DO NOT delegate to sub-agents or background tasks.** Do all work yourself
+   in the main conversation. Do not use the Task tool to spawn agents.
+2. **DO NOT respond early.** Wait until ALL your work is fully complete before
+   producing any final output. Never say "I'll do X" — do X, then report.
+3. **Your FINAL message MUST end with a raw JSON object** matching the schema
+   in your task prompt. No markdown fences. No text after the JSON.
+   The JSON must be the VERY LAST thing you output.
+4. **Never reference "earlier responses"** — your output is captured from a
+   single response. All content must be in that one response.
 `.trim();
 }
