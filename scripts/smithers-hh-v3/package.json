@@ -12,6 +12,9 @@
     "zod": "^4.3.6",
     "@mdx-js/mdx": "^3.0.0"
   },
+  "patchedDependencies": {
+    "smithers-orchestrator@0.6.0": "patches/smithers-orchestrator@0.6.0.patch"
+  },
   "devDependencies": {
     "@types/bun": "^1.2.0",
     "@types/react": "^19.2.14",

@@ -1,0 +1,23 @@
+diff --git a/src/agents/cli.ts b/src/agents/cli.ts
+index 5a8da062bfd5381a22b25df1beb75b526b9b8cc0..9d81d47881c8169e8f1be322208f74f0a5e59235 100644
+--- a/src/agents/cli.ts
++++ b/src/agents/cli.ts
+@@ -830,8 +830,7 @@ export class CodexAgent extends BaseCliAgent {
+     let schemaCleanupFile: string | null = null;
+     if (!this.opts.outputSchema && params.options?.outputSchema) {
+       try {
+-        const { zodToJsonSchema } = await import("zod-to-json-schema");
+-        const jsonSchema = zodToJsonSchema(params.options.outputSchema);
++        const jsonSchema = params.options.outputSchema.toJSONSchema();
+         const schemaFile = join(
+           tmpdir(),
+           `smithers-schema-${randomUUID()}.json`,
+@@ -840,7 +839,7 @@ export class CodexAgent extends BaseCliAgent {
+         pushFlag(args, "--output-schema", schemaFile);
+         schemaCleanupFile = schemaFile;
+       } catch {
+-        // zod-to-json-schema not available or conversion failed, skip auto-wiring
++        // Schema conversion failed (e.g. unrepresentable types), skip auto-wiring
+       }
+     }
+ 

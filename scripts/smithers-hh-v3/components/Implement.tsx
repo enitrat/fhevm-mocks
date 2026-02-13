@@ -25,7 +25,7 @@ export function Implement(props: ImplementProps) {
       outputSchema={ImplementSchema}
       output={tables.implement}
       timeoutMs={900_000}
-      retries={1}
+      retries={3}
     >
       <ImplementPrompt
         phase={props.phase}
