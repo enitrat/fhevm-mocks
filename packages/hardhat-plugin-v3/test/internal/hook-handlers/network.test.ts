@@ -90,6 +90,68 @@ describe("network hook handlers", () => {
     assert.equal(actualResponse, expectedResponse);
   });
 
+  it("increases eth_estimateGas response result by 120%", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
+    const nextResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: "0x64",
+    };
+    let forwardedContext: HookContext | undefined;
+    let forwardedNetworkConnection: NetworkConnection<"generic"> | undefined;
+    let forwardedJsonRpcRequest: JsonRpcRequest | undefined;
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (
+        nextContext,
+        nextNetworkConnection,
+        nextJsonRpcRequest,
+      ): Promise<JsonRpcResponse> => {
+        forwardedContext = nextContext;
+        forwardedNetworkConnection = nextNetworkConnection;
+        forwardedJsonRpcRequest = nextJsonRpcRequest;
+        return nextResponse;
+      },
+    );
+
+    assert.equal(forwardedContext, hookContext);
+    assert.equal(forwardedNetworkConnection, networkConnection);
+    assert.equal(forwardedJsonRpcRequest, jsonRpcRequest);
+    assert.deepEqual(actualResponse, {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: "0x78",
+    });
+  });
+
+  it("passes through eth_estimateGas error responses", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      error: {
+        code: -32000,
+        message: "execution reverted",
+      },
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (): Promise<JsonRpcResponse> => expectedResponse,
+    );
+
+    assert.equal(actualResponse, expectedResponse);
+  });
+
   it("forwards closeConnection arguments to next handler", async () => {
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
@@ -142,11 +204,11 @@ function createNetworkConnection<
   };
 }
 
-function createJsonRpcRequest(): JsonRpcRequest {
+function createJsonRpcRequest(method: string = "eth_blockNumber"): JsonRpcRequest {
   return {
     jsonrpc: "2.0",
     id: 1,
-    method: "eth_blockNumber",
+    method,
     params: [],
   };
 }
