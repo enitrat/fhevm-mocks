@@ -120,6 +120,7 @@ export function makeImplementer(target: Target): CodexAgent {
   return new CodexAgent({
     model: CODEX_MODEL,
     fullAuto: true,
+    sandbox: "workspace-write",
     cwd: REPO_ROOT,
     systemPrompt: getImplementerInstructions(target),
   });
