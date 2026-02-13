@@ -1,0 +1,53 @@
+# Research & Migration Spec — {props.phase}
+
+## Goal
+
+Explore the Hardhat v3 plugin system and the existing v2 fhevm plugin to produce
+a detailed migration specification.
+
+{props.previousFeedback ? `## Previous Feedback\n\n${props.previousFeedback}\n\nAddress the above feedback in this iteration.` : ""}
+
+## Instructions
+
+### 1. Explore the Hardhat v3 plugin API
+
+Read the Hardhat v3 source at `/Users/msaug/zama/hardhat`:
+
+- Find how plugins are defined (`HardhatPlugin` interface)
+- Understand hook handlers: `config`, `hre`, `network` hooks
+- Understand task definitions: `task()`, `overrideTask()`, `.build()`
+- Find example plugins in the repo for reference patterns
+- Look for migration guides or changelogs
+
+### 2. Analyze the v2 fhevm plugin
+
+Read the v2 plugin source at `packages/hardhat-plugin/src/`:
+
+- `index.ts` — entry point using `extendConfig`, `extendEnvironment`, `extendProvider`
+- `internal/provider/FhevmProviderExtender.ts` — RPC interception via `ProviderWrapper`
+- `internal/EnvironmentExtender.ts` — HRE extension with `lazyObject`
+- `internal/FhevmEnvironment.ts` — core orchestrator
+- `tasks/builtin-tasks.ts` — task overrides (test, node, compile, clean)
+- `tasks/fhevm.ts` — custom CLI tasks
+- `type-extensions.ts` — module augmentation
+
+### 3. Write the migration spec
+
+Write a detailed migration spec to `docs/context/hh-v3-migration-spec.md` covering:
+
+- Every v2 API used → its v3 equivalent
+- File-by-file migration plan
+- Dependency changes (new packages needed)
+- Breaking changes and how to handle them
+- Risk areas and complexity estimates
+- Recommended migration order
+
+## PRD Reference
+
+{props.prdContent}
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

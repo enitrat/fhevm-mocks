@@ -1,0 +1,52 @@
+# Code Review — {props.phase} — Pass {props.pass}
+
+## Goal
+
+Review the v3 plugin migration for correctness, completeness, and quality.
+
+## Implementation Summary
+
+{props.implementSummary ?? "No summary available."}
+
+## Validation Status
+
+- Build: {props.buildPass ? "PASS" : "FAIL"}
+- Typecheck: {props.typecheckPass ? "PASS" : "FAIL"}
+- Tests: {props.testsPass ? "PASS" : "FAIL"}
+
+{props.filesCreated && props.filesCreated.length > 0 ? `## Files Created\n\n${props.filesCreated.map((f) => `- ${f}`).join("\n")}` : ""}
+
+{props.filesModified && props.filesModified.length > 0 ? `## Files Modified\n\n${props.filesModified.map((f) => `- ${f}`).join("\n")}` : ""}
+
+## Review Criteria
+
+Read the actual files (not just the summary) and evaluate:
+
+### v3 API Correctness
+- Is the `HardhatPlugin` object correctly structured?
+- Are hook handlers properly lazy-loaded via dynamic imports?
+- Are tasks using `.build()` and proper types (`NewTaskActionFunction`, `TaskOverrideActionFunction`)?
+- Is `network.newConnection` / `network.onRequest` used correctly instead of `ProviderWrapper`?
+- Are ESM imports using `.js` extensions?
+
+### Functional Parity
+- Does the v3 plugin provide the same `hre.fhevm` API surface?
+- Are all RPC methods still intercepted (fhevm_relayer_*, fhevm_get_clear_text, etc.)?
+- Do task overrides (test, node, compile, clean) still work?
+- Is contract deployment (ACL, FHEVMExecutor, etc.) preserved?
+
+### Code Quality
+- Type safety (no `any` casts, proper generics)
+- Error handling (using v3 error patterns)
+- No leftover v2 imports or patterns
+- Clean separation of concerns
+
+### Architecture
+- Is the internal logic (FhevmEnvironment, MockCoprocessor) cleanly separated from the Hardhat integration layer?
+- Can @fhevm/mock-utils be shared between v2 and v3 plugins?
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

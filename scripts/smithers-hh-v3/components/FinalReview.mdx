@@ -1,0 +1,49 @@
+# Final Review — {props.phase} — Pass {props.pass}/{props.maxPasses}
+
+## Goal
+
+Decide whether this phase is complete (`readyToMoveOn: true`) or needs another
+iteration. This is the quality gate.
+
+## Implementation Summary
+
+{props.implementSummary ?? "No summary available."}
+
+## Validation Status
+
+- Build: {props.buildPass ? "PASS" : "FAIL"}
+- Typecheck: {props.typecheckPass ? "PASS" : "FAIL"}
+- Tests: {props.testsPass ? "PASS" : "FAIL"}
+
+## Reviewer Decisions
+
+- Claude reviewer: {props.claudeApproved ? "APPROVED" : "NOT APPROVED"} — {props.claudeSummary ?? "N/A"}
+- Codex reviewer: {props.codexApproved ? "APPROVED" : "NOT APPROVED"} — {props.codexSummary ?? "N/A"}
+
+{props.reviewFixSummary ? `## Review Fixes Applied\n\n${props.reviewFixSummary}` : ""}
+
+## Decision Criteria
+
+Set `readyToMoveOn: true` ONLY if ALL of these hold:
+
+1. **Build passes** — tsc compiles without errors
+2. **Typecheck passes** — tsc --noEmit succeeds
+3. **Tests pass** — all tests green (or no tests yet for phase 1-2)
+4. **Reviewers approved** — both approved OR only minor/nit issues remain
+5. **v3 API correctness >= 7** — plugin uses v3 patterns correctly
+6. **Functional parity >= 7** — v2 functionality is preserved
+7. **No critical issues** — zero critical severity issues outstanding
+
+If this is pass {props.pass} of {props.maxPasses} (final pass), be more lenient
+but still require builds/typecheck to pass.
+
+## Read the Code
+
+Do NOT rely solely on summaries. Read the actual files in `packages/hardhat-plugin-v3/src/`
+to assess quality. Compare with the v2 plugin in `packages/hardhat-plugin/src/`.
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}

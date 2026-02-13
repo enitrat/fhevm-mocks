@@ -1,0 +1,42 @@
+# Validate — {props.phase}
+
+## Goal
+
+Run build, typecheck, and tests for the v3 plugin package.
+
+{props.filesCreated && props.filesCreated.length > 0 ? `## Files Created\n\n${props.filesCreated.map((f) => `- ${f}`).join("\n")}` : ""}
+
+{props.filesModified && props.filesModified.length > 0 ? `## Files Modified\n\n${props.filesModified.map((f) => `- ${f}`).join("\n")}` : ""}
+
+## Instructions
+
+Run the following checks in order. Capture all output.
+
+### 1. Build
+
+```bash
+cd packages/hardhat-plugin-v3 && npx tsc
+```
+
+### 2. Typecheck
+
+```bash
+cd packages/hardhat-plugin-v3 && npx tsc --noEmit
+```
+
+### 3. Tests (if test files exist)
+
+```bash
+cd packages/hardhat-plugin-v3 && npm test
+```
+
+If no test script is configured yet, skip and report `testsPass: true` with
+`testOutput: "No test script configured yet"`.
+
+Report ALL output even if checks fail — the next steps need the error details.
+
+## REQUIRED OUTPUT
+
+You MUST end your response with a JSON object matching this schema:
+
+{props.schema}
