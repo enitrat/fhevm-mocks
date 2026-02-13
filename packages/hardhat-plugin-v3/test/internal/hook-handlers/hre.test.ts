@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { HardhatError } from "@nomicfoundation/hardhat-errors";
-import type { HookContext } from "hardhat/types/hooks";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import type { HardhatFhevmRuntimeEnvironment } from "../../../src/types.js";
+import {
+  createHardhatRuntimeEnvironment,
+  createHookContext,
+} from "./fixtures.ts";
 
 import hreHookHandlersFactory, {
   created,
@@ -136,33 +139,6 @@ describe("hre hook handlers", () => {
     );
   });
 });
-
-function createHookContext(): HookContext {
-  return {
-    config: {},
-    userConfig: {},
-    globalOptions: {},
-    interruptions: {},
-    versions: {
-      hardhat: "3.0.0",
-      edr: "0.0.0",
-    },
-    hooks: {},
-  } as HookContext;
-}
-
-function createHardhatRuntimeEnvironment(): HardhatRuntimeEnvironment {
-  return {
-    config: {},
-    userConfig: {},
-    globalOptions: {},
-    interruptions: {},
-    versions: {
-      hardhat: "3.0.0",
-      edr: "0.0.0",
-    },
-  } as HardhatRuntimeEnvironment;
-}
 
 function createMockFhevmApi(): HardhatFhevmRuntimeEnvironment {
   return {

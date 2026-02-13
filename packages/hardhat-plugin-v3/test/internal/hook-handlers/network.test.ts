@@ -10,6 +10,7 @@ import type {
   JsonRpcRequest,
   JsonRpcResponse,
 } from "hardhat/types/providers";
+import { createHookContext } from "./fixtures.ts";
 
 import networkHookHandlersFactory, {
   closeConnection,
@@ -174,20 +175,6 @@ describe("network hook handlers", () => {
     assert.equal(forwardedNetworkConnection, networkConnection);
   });
 });
-
-function createHookContext(): HookContext {
-  return {
-    config: {},
-    userConfig: {},
-    globalOptions: {},
-    interruptions: {},
-    versions: {
-      hardhat: "3.0.0",
-      edr: "0.0.0",
-    },
-    hooks: {},
-  } as HookContext;
-}
 
 function createNetworkConnection<
   ChainTypeT extends ChainType | string = ChainType,
