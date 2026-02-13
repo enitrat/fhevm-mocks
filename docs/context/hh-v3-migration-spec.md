@@ -614,22 +614,138 @@ In v3, the network is connection-based. The environment needs to either:
 
 ---
 
-## 10. Open Questions
+## 10. Verified Findings & Resolved Questions
 
-1. **hardhat-ethers v3**: Does the v3-compatible `@nomicfoundation/hardhat-ethers` provide the same
-   `hre.ethers` API? The fhevm plugin heavily depends on `hre.ethers.provider`, `hre.ethers.getSigners()`,
-   `hre.ethers.resolveAddress()`, etc. In v3, ethers is per-connection (`connection.ethers`).
+### 10.1 hardhat-ethers v4 (VERIFIED)
 
-2. **Compile hooks**: How exactly should remappings and extra source paths be injected in v3?
-   The `preprocessSolcInputBeforeBuilding` hook modifies `CompilerInput` — need to verify it
-   supports adding remappings there. Alternative: use `config.solidity.npmFilesToBuild`.
+**Source**: `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/`
 
-3. **Network name at init**: `FhevmEnvironment` reads `hre.network.name` early. In v3,
-   network is connection-based and `hre.network` is a `NetworkManager` (with `connect()`), not
-   a specific network. Need to determine when/how the default network name is resolved.
+hardhat-ethers v4 for HH v3 extends `NetworkConnection` (not HRE directly):
 
-4. **`vars` API**: v2 uses `import { vars } from "hardhat/config"` for configuration variables.
-   In v3, this is replaced by `configVariable()`. Need to check if `FhevmEnvironment` uses `vars`.
+```typescript
+// type-extensions.ts
+declare module "hardhat/types/network" {
+  interface NetworkConnection<ChainTypeT...> {
+    ethers: HardhatEthers;
+  }
+}
+```
 
-5. **ProviderError**: The v2 `ProviderError` from `hardhat/internal/core/providers/errors` is used
-   in error formatting. Need to verify the v3 equivalent.
+The `HardhatEthers` type provides the same helpers: `provider`, `getSigners()`, `getSigner()`,
+`getContractFactory()`, etc. But they are accessed via `connection.ethers` not `hre.ethers`.
+
+The `newConnection` hook in hardhat-ethers attaches ethers to each connection:
+```typescript
+async newConnection(context, next) {
+  const connection = await next(context);
+  connection.ethers = await initializeEthers(connection.provider, ...);
+  return connection;
+}
+```
+
+**Impact**: `FhevmEnvironment` must receive ethers from a connection, not from `hre`.
+
+### 10.2 ProviderWrapper (VERIFIED — REMOVED)
+
+Grep confirmed: `ProviderWrapper` does NOT exist in HH v3 codebase. Zero matches.
+Also `lazyObject` does NOT exist — zero matches.
+
+### 10.3 JsonRpcRequest / JsonRpcResponse Format (VERIFIED)
+
+**Source**: `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/providers.ts`
+
+```typescript
+interface JsonRpcRequest {
+  jsonrpc: "2.0";
+  id: number | string;
+  method: string;
+  params?: unknown[] | object;
+}
+
+type JsonRpcResponse = SuccessfulJsonRpcResponse | FailedJsonRpcResponse;
+
+interface SuccessfulJsonRpcResponse {
+  jsonrpc: "2.0";
+  id: number | string;
+  result: unknown;
+}
+```
+
+The `onRequest` hook receives `JsonRpcRequest` and returns `JsonRpcResponse`.
+This means the fhevm handler must wrap its results:
+
+```typescript
+// v2 pattern
+return metadata; // direct return
+
+// v3 pattern
+return { jsonrpc: "2.0", id: jsonRpcRequest.id, result: metadata };
+```
+
+### 10.4 Network Manager Default Network (VERIFIED)
+
+**Source**: `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/hre.ts`
+
+The default network is resolved from `hre.globalOptions.network` (global `--network` CLI flag).
+If not set, it defaults to `"default"` (the EDR-simulated network, replacing v2's `"hardhat"`).
+
+The network name v2 calls `"hardhat"` is called `"default"` in v3. `"localhost"` still exists as an HTTP network.
+
+### 10.5 `vars` API (VERIFIED — USED)
+
+`FhevmEnvironment.ts` line 850: `const ZAMA_FHEVM_API_KEY = vars.get("ZAMA_FHEVM_API_KEY");`
+
+In v3, replace with `configVariable()` + resolver:
+```typescript
+import { configVariable } from "hardhat/config";
+const apiKeyVar = configVariable("ZAMA_FHEVM_API_KEY");
+// Later, resolve via: await resolveConfigurationVariable(apiKeyVar).get()
+```
+
+### 10.6 ProviderError (VERIFIED — EXISTS DIFFERENTLY)
+
+v2 uses:
+- `import { ProviderError } from "hardhat/internal/core/providers/errors";`
+- Used in `FhevmProviderExtender.ts` line 110: `if (e instanceof ProviderError || ProviderError.isProviderError(e))`
+
+v3 has `ProviderRpcError` in `hardhat/types/providers`:
+```typescript
+interface ProviderRpcError extends Error {
+  code: number;
+  data?: unknown;
+}
+```
+
+Need to update error handling to use the v3 `ProviderRpcError` interface or
+a duck-typing check instead of class inheritance.
+
+### 10.7 HardhatPluginError (VERIFIED — COMPATIBLE)
+
+**Source**: `/Users/msaug/zama/hardhat/v-next/hardhat/src/plugins.ts`
+```typescript
+export { HardhatPluginError } from "@nomicfoundation/hardhat-errors";
+```
+
+Same API: `new HardhatPluginError(pluginId, message, parentError?)`.
+Can import from either `hardhat/plugins` or `@nomicfoundation/hardhat-errors`.
+
+### 10.8 Network Name "hardhat" → "default" (VERIFIED)
+
+v3 uses `"default"` as the default EDR-simulated network name (v2 used `"hardhat"`).
+
+**Impact on FhevmEnvironment**: Many checks like `this._hre.network.name === "hardhat"` must be
+updated to `"default"` or use the network type (`"edr-simulated"` vs `"http"`) instead.
+
+---
+
+## 11. Open Questions (Remaining)
+
+1. **Compile hooks**: How exactly should remappings and extra source paths be injected in v3?
+   Need to investigate `SolidityHooks` more thoroughly — look at `preprocessSolcInputBeforeBuilding`.
+
+2. **`TASK_NODE_GET_PROVIDER` / `TASK_NODE_SERVER_READY`**: These v2 subtasks are used to deploy
+   fhevm contracts when starting the node. In v3, the node task (`builtin:node`) does not have
+   these subtasks. May need to override the `"node"` task or use `newConnection` hook instead.
+
+3. **Parallel testing guard**: v2 blocks `parallel: true` in test task. v3 test task may have
+   different parallel semantics that need investigation.
