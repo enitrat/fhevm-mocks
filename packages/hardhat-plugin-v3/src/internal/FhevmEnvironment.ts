@@ -8,7 +8,7 @@ import type {
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
 
 export class FhevmEnvironment {
-  public readonly externalFhevmAPI: HardhatFhevmRuntimeEnvironment;
+  public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 
   public constructor(_hre: HardhatRuntimeEnvironment) {
     const debuggerApi: HardhatFhevmRuntimeDebugger = {
@@ -23,7 +23,7 @@ export class FhevmEnvironment {
       },
     };
 
-    this.externalFhevmAPI = {
+    this.externalFhevmApi = {
       isMock: true,
       debugger: debuggerApi,
       async initializeCLIApi() {},

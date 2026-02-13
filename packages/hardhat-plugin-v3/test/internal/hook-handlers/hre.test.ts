@@ -32,12 +32,12 @@ describe("hre hook handlers", () => {
     let constructorHardhatRuntimeEnvironment: HardhatRuntimeEnvironment | undefined;
 
     class FakeFhevmEnvironment {
-      public readonly externalFhevmAPI: HardhatFhevmRuntimeEnvironment;
+      public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 
       constructor(hre: HardhatRuntimeEnvironment) {
         constructorInvocationCount += 1;
         constructorHardhatRuntimeEnvironment = hre;
-        this.externalFhevmAPI = expectedFhevmApi;
+        this.externalFhevmApi = expectedFhevmApi;
       }
     }
 
@@ -63,7 +63,7 @@ describe("hre hook handlers", () => {
     }
 
     assert.equal(
-      storedFhevmEnvironment["externalFhevmAPI"],
+      storedFhevmEnvironment["externalFhevmApi"],
       expectedFhevmApi,
     );
 
@@ -106,7 +106,7 @@ describe("hre hook handlers", () => {
     const expectedError = new Error("constructor failed");
 
     class ThrowingFhevmEnvironment {
-      public readonly externalFhevmAPI = createMockFhevmApi();
+      public readonly externalFhevmApi = createMockFhevmApi();
 
       constructor(_hre: HardhatRuntimeEnvironment) {
         throw expectedError;
