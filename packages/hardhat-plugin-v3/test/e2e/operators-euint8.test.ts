@@ -83,10 +83,7 @@ defineBinaryEuint8OperatorE2ETest({
   rightOperand: 5n,
   expectedResult: 42n,
   runScenario: async (params) =>
-    runScalarEuint8Uint8OperatorScenario({
-      ...params,
-      resultErrorLabel: "div",
-    }),
+    runScalarEuint8Uint8OperatorScenario(params),
 });
 
 defineBinaryEuint8OperatorE2ETest({
@@ -98,10 +95,7 @@ defineBinaryEuint8OperatorE2ETest({
   rightOperand: 40n,
   expectedResult: 4n,
   runScenario: async (params) =>
-    runScalarEuint8Uint8OperatorScenario({
-      ...params,
-      resultErrorLabel: "rem",
-    }),
+    runScalarEuint8Uint8OperatorScenario(params),
 });
 
 defineBinaryEboolOperatorE2ETest({

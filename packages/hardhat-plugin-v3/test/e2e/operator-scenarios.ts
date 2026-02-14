@@ -182,11 +182,6 @@ async function executeBinaryOperatorScenario(
   };
 }
 
-type ScalarEuint8Uint8OperatorParams = BinaryOperatorScenarioParams & {
-  readonly expectedResult: bigint;
-  readonly resultErrorLabel: string;
-};
-
 /**
  * Runs a binary euint8 operator E2E scenario and verifies both coprocessor and
  * plugin user decrypt outputs match the expected clear result.
@@ -212,7 +207,9 @@ export async function runBinaryEuint8OperatorScenario(
  * both coprocessor and plugin decrypt outputs match the expected clear result.
  */
 export async function runScalarEuint8Uint8OperatorScenario(
-  params: ScalarEuint8Uint8OperatorParams,
+  params: BinaryOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
 ): Promise<void> {
   const {
     hardhatRuntimeEnvironment,
@@ -222,7 +219,6 @@ export async function runScalarEuint8Uint8OperatorScenario(
     leftOperand,
     rightOperand,
     expectedResult,
-    resultErrorLabel,
   } = params;
   const { alice, inputVerifier, coprocessor, relayerProvider } =
     await setupMockInfrastructure(networkConnection, "operator");
@@ -269,7 +265,7 @@ export async function runScalarEuint8Uint8OperatorScenario(
   const encryptedResultCandidate = await readRequiredEncryptedResult(
     contract,
     "resEuint8",
-    `Expected ${resultErrorLabel} result encrypted handle as hex string`,
+    `Expected ${String(operatorMethodName)} result encrypted handle as hex string`,
   );
 
   await assertEuint8ResultMatchesExpected({
