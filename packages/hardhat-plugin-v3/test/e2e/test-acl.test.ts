@@ -13,6 +13,7 @@ import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
   getRequiredFirstSigner,
+  getRequiredMethod,
   getRequiredSignerAtIndex,
   type WaitableTransaction,
   waitForWaitableTransaction,
@@ -49,7 +50,8 @@ describe("e2e TestACL", () => {
           "TestACL",
         );
 
-        const encryptedCountBeforeIncrement = await contract.getCount();
+        const getCount = getRequiredMethod(contract, "getCount");
+        const encryptedCountBeforeIncrement = await getCount();
         assert.equal(encryptedCountBeforeIncrement, ZeroHash);
 
         const encryptedInput = new MockRelayerEncryptedInput(
@@ -69,12 +71,12 @@ describe("e2e TestACL", () => {
         );
         const encryptedInputProof = hexlify(encryptedValues["inputProof"]);
 
-        const increment1 = contract["increment1"];
+        const increment1 = getRequiredMethod(contract, "increment1");
         await waitForWaitableTransaction(
           increment1(hexlify(encryptedHandle), encryptedInputProof),
         );
 
-        const encryptedCountAfterAliceIncrement = await contract.getCount();
+        const encryptedCountAfterAliceIncrement = await getCount();
         const clearTextValuesAfterAliceIncrement = await coprocessor.queryHandlesBytes32AsHex([
           encryptedCountAfterAliceIncrement,
         ]);
@@ -96,7 +98,7 @@ describe("e2e TestACL", () => {
         );
 
         const bobContract = contractFactory.connect(bob).attach(contractAddress);
-        const bobIncrement1 = bobContract["increment1"];
+        const bobIncrement1 = getRequiredMethod(bobContract, "increment1");
         await assert.rejects(
           async () => {
             await waitForWaitableTransaction(
@@ -109,7 +111,7 @@ describe("e2e TestACL", () => {
           /unrecognized custom error/,
         );
 
-        const bobIncrement2 = bobContract["increment2"];
+        const bobIncrement2 = getRequiredMethod(bobContract, "increment2");
         await waitForWaitableTransaction(
           bobIncrement2(
             alice.address,
@@ -118,7 +120,7 @@ describe("e2e TestACL", () => {
           ),
         );
 
-        const encryptedCountAfterBobIncrement = await contract.getCount();
+        const encryptedCountAfterBobIncrement = await getCount();
         const clearTextValuesAfterBobIncrement = await coprocessor.queryHandlesBytes32AsHex([
           encryptedCountAfterBobIncrement,
         ]);
