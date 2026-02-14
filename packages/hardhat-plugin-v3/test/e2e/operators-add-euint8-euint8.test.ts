@@ -99,6 +99,20 @@ function getRequiredContractMethod(
   return method as unknown as ContractMethod;
 }
 
+function getRequiredTestOperatorAddMethod<
+  MethodName extends keyof TestOperatorAddContract,
+>(
+  contract: TestOperatorAddContract,
+  methodName: MethodName,
+): TestOperatorAddContract[MethodName] {
+  const method = contract[methodName];
+  if (typeof method !== "function") {
+    throw new Error(`Expected method ${methodName}`);
+  }
+
+  return method;
+}
+
 function assertWaitableTransaction(value: unknown): asserts value is WaitableTransaction {
   if (isRecord(value) === false) {
     throw new Error("Expected transaction response object");
@@ -358,7 +372,10 @@ describe("e2e operators add_euint8_euint8", () => {
           "Expected second encrypted handle for add_euint8_euint8",
         );
 
-        const addEuint8Euint8 = contract["add_euint8_euint8"];
+        const addEuint8Euint8 = getRequiredTestOperatorAddMethod(
+          contract,
+          "add_euint8_euint8",
+        );
         await waitForWaitableTransaction(
           addEuint8Euint8(
             hexlify(firstHandle),
@@ -367,7 +384,8 @@ describe("e2e operators add_euint8_euint8", () => {
           ),
         );
 
-        const encryptedResult = await contract["resEuint8"]();
+        const resEuint8 = getRequiredTestOperatorAddMethod(contract, "resEuint8");
+        const encryptedResult = await resEuint8();
         const clearTextValues = await coprocessor.queryHandlesBytes32AsHex([
           encryptedResult,
         ]);
