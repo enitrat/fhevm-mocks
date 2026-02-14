@@ -1,1 +1,1 @@
-export { fhevmContext } from "./hre.ts";
+export { default, fhevmContext } from "./hre.ts";
