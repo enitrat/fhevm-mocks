@@ -84,8 +84,11 @@ const constants = {
 Object.freeze(constants);
 Object.freeze(constants.ZAMA_FHE_RELAYER_SDK_PACKAGE);
 Object.freeze(constants.ZAMA_FHE_RELAYER_SDK_PACKAGE.sepolia);
+Object.freeze(constants.ZAMA_FHE_RELAYER_SDK_PACKAGE.mainnet);
 Object.freeze(constants.FHEVM_HOST_CONTRACTS_PACKAGE);
 Object.freeze(constants.FHEVM_SOLIDITY_PACKAGE);
+Object.freeze(constants.FHEVM_SOLIDITY_PACKAGE.EthereumConfig);
 Object.freeze(constants.FHEVM_SOLIDITY_PACKAGE.SepoliaConfig);
+Object.freeze(constants.FHEVM_SOLIDITY_PACKAGE.LocalConfig);
 
 export default constants;

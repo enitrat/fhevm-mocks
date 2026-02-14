@@ -29,12 +29,15 @@ describe("internal constants", () => {
     assert.equal(constants.ZAMA_FHE_RELAYER_SDK_PACKAGE.mainnet.chainId, 1);
   });
 
-  it("freezes exported constants and selected nested objects", () => {
+  it("freezes exported constants and nested package config objects", () => {
     assert.equal(Object.isFrozen(constants), true);
     assert.equal(Object.isFrozen(constants.FHEVM_SOLIDITY_PACKAGE), true);
+    assert.equal(Object.isFrozen(constants.FHEVM_SOLIDITY_PACKAGE.EthereumConfig), true);
     assert.equal(Object.isFrozen(constants.FHEVM_SOLIDITY_PACKAGE.SepoliaConfig), true);
+    assert.equal(Object.isFrozen(constants.FHEVM_SOLIDITY_PACKAGE.LocalConfig), true);
     assert.equal(Object.isFrozen(constants.FHEVM_HOST_CONTRACTS_PACKAGE), true);
     assert.equal(Object.isFrozen(constants.ZAMA_FHE_RELAYER_SDK_PACKAGE), true);
     assert.equal(Object.isFrozen(constants.ZAMA_FHE_RELAYER_SDK_PACKAGE.sepolia), true);
+    assert.equal(Object.isFrozen(constants.ZAMA_FHE_RELAYER_SDK_PACKAGE.mainnet), true);
   });
 });
