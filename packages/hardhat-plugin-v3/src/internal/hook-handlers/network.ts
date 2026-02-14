@@ -911,13 +911,17 @@ function serializeAsHex(value: unknown): string {
   }
 
   if (typeof value === "bigint") {
+    if (value < 0n) {
+      return "0x";
+    }
     return ensureEvenLengthHex(`0x${value.toString(16)}`);
   }
 
   if (
     typeof value === "number" &&
     Number.isFinite(value) &&
-    Number.isInteger(value)
+    Number.isInteger(value) &&
+    value >= 0
   ) {
     return ensureEvenLengthHex(`0x${BigInt(value).toString(16)}`);
   }

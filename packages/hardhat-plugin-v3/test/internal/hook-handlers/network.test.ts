@@ -878,6 +878,50 @@ describe("network hook handlers", () => {
     });
   });
 
+  it("serializes negative numeric decrypt outputs as 0x", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async publicDecrypt() {
+          return [-1n, -2n];
+        },
+      }),
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      {
+        ...jsonRpcRequest,
+        params: [
+          {
+            ciphertextHandles: ["0x1111", "0x2222"],
+            extraData: "0x",
+          },
+        ],
+      },
+      async (): Promise<JsonRpcResponse> => {
+        throw new Error("Expected relayer decrypt request to be intercepted");
+      },
+    );
+
+    assert.deepEqual(actualResponse, {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: {
+        decrypted_value: AbiCoder.defaultAbiCoder().encode(
+          ["bytes[]"],
+          [["0x", "0x"]],
+        ),
+        signatures: [],
+      },
+    });
+  });
+
   it("serializes non-hex string user decrypt outputs as utf8 hex", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
