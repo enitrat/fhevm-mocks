@@ -20,9 +20,7 @@ const resolveUserConfig: ConfigHooks["resolveUserConfig"] = async (
   next,
 ): Promise<HardhatConfig> => next(userConfig, resolveConfigurationVariable);
 
-export default async function configHookHandlersFactory(): Promise<
-  Partial<ConfigHooks>
-> {
+export default async function configHookHandlersFactory(): Promise<ConfigHooks> {
   return {
     extendUserConfig,
     validateUserConfig,
