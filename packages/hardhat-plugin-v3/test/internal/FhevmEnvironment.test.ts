@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import { FhevmEnvironment } from "../../src/internal/FhevmEnvironment.ts";
+import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
@@ -37,16 +37,3 @@ describe("FhevmEnvironment", () => {
     assert.equal(await debuggerApi.decryptEaddress(1), ZERO_ADDRESS);
   });
 });
-
-function createHardhatRuntimeEnvironment(): HardhatRuntimeEnvironment {
-  return {
-    config: {},
-    userConfig: {},
-    globalOptions: {},
-    interruptions: {},
-    versions: {
-      hardhat: "3.0.0",
-      edr: "0.0.0",
-    },
-  } as HardhatRuntimeEnvironment;
-}
