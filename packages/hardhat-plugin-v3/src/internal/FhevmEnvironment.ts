@@ -76,32 +76,19 @@ export class FhevmEnvironment {
       },
       createEncryptedInput() {
         const values: unknown[] = [];
+        const addEncryptedValue = (value: unknown): void => {
+          values.push(value);
+        };
 
         return {
-          add8(value: unknown) {
-            values.push(value);
-          },
-          add16(value: unknown) {
-            values.push(value);
-          },
-          add32(value: unknown) {
-            values.push(value);
-          },
-          add64(value: unknown) {
-            values.push(value);
-          },
-          add128(value: unknown) {
-            values.push(value);
-          },
-          add256(value: unknown) {
-            values.push(value);
-          },
-          addBool(value: unknown) {
-            values.push(value);
-          },
-          addAddress(value: unknown) {
-            values.push(value);
-          },
+          add8: addEncryptedValue,
+          add16: addEncryptedValue,
+          add32: addEncryptedValue,
+          add64: addEncryptedValue,
+          add128: addEncryptedValue,
+          add256: addEncryptedValue,
+          addBool: addEncryptedValue,
+          addAddress: addEncryptedValue,
           async encrypt() {
             return {
               handles: values.map(() => ZERO_HASH),
