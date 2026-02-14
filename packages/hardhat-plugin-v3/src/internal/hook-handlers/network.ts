@@ -13,6 +13,10 @@ import { HardhatError } from "@nomicfoundation/hardhat-errors";
 
 import { relayer } from "@fhevm/mock-utils";
 import type { HardhatFhevmRuntimeEnvironment } from "../../types.js";
+import {
+  clearLatestProvider,
+  setLatestProvider,
+} from "../provider-context.js";
 import { fhevmContext } from "./hre.js";
 
 const ETH_ESTIMATE_GAS_METHOD = "eth_estimateGas" as const;
@@ -63,6 +67,12 @@ type ErrorWithMessage = {
   message: string;
 };
 
+function syncLatestProvider<ChainTypeT extends ChainType | string>(
+  networkConnection: NetworkConnection<ChainTypeT>,
+): void {
+  setLatestProvider(networkConnection["provider"]);
+}
+
 export default async function networkHookHandlersFactory(): Promise<
   Partial<NetworkHooks>
 > {
@@ -80,7 +90,12 @@ const newConnection: NetworkHooks["newConnection"] = async <
   next: (
     nextContext: HookContext,
   ) => Promise<NetworkConnection<ChainTypeT>>,
-): Promise<NetworkConnection<ChainTypeT>> => next(context);
+): Promise<NetworkConnection<ChainTypeT>> => {
+  const networkConnection = await next(context);
+  syncLatestProvider(networkConnection);
+
+  return networkConnection;
+};
 
 const onRequest: NetworkHooks["onRequest"] = async <
   ChainTypeT extends ChainType | string,
@@ -90,6 +105,8 @@ const onRequest: NetworkHooks["onRequest"] = async <
   jsonRpcRequest: JsonRpcRequest,
   next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> => {
+  syncLatestProvider(networkConnection);
+
   switch (jsonRpcRequest.method) {
     case ETH_SEND_TRANSACTION_METHOD:
       return handleEthSendTransactionRequest(
@@ -162,7 +179,10 @@ const closeConnection: NetworkHooks["closeConnection"] = async <
     nextContext: HookContext,
     nextNetworkConnection: NetworkConnection<ChainTypeT>,
   ) => Promise<void>,
-): Promise<void> => next(context, networkConnection);
+): Promise<void> => {
+  await next(context, networkConnection);
+  clearLatestProvider(networkConnection["provider"]);
+};
 
 function increaseEstimateGasResult(
   jsonRpcResponse: JsonRpcResponse,
