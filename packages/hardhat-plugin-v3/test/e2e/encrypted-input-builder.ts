@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import { isRecord } from "./type-guards.ts";
+
 /**
  * Result shape returned by encrypted input builders used in E2E tests.
  */
@@ -16,10 +18,6 @@ export type EncryptedInputBuilder<AddMethodName extends string> = {
 } & {
   readonly encrypt: () => Promise<EncryptedInputResult>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function assertEncryptedInputBuilderShape<AddMethodName extends string>(
   value: unknown,

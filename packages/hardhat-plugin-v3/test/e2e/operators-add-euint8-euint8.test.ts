@@ -29,6 +29,7 @@ import {
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
+import { isRecord } from "./type-guards.ts";
 
 const LOCAL_ACL_ADDRESS = "0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D" as const;
 const LOCAL_COPROCESSOR_ADDRESS = "0xe3a9105a3a932253A70F126eb1E3b589C643dD24" as const;
@@ -45,10 +46,6 @@ type JsonRpcRequestArguments = {
   readonly method: string;
   readonly params?: readonly unknown[];
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function asContractArtifact(value: unknown, label: string): ContractArtifact {
   if (isRecord(value) === false) {
