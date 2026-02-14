@@ -542,13 +542,8 @@ function extractParsedErrorMessage(parsedError: unknown): string | undefined {
 }
 
 function getFhevmApiOrUndefined(
-  context: HookContext,
+  _context: HookContext,
 ): HardhatFhevmRuntimeEnvironment | undefined {
-  const contextApi = context["fhevm"];
-  if (contextApi !== undefined) {
-    return contextApi;
-  }
-
   try {
     const fhevmEnvironment = fhevmContext["get"]();
     return fhevmEnvironment["externalFhevmApi"];
