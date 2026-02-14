@@ -149,9 +149,9 @@ describe("e2e TestACL", () => {
 
         assert.equal(clearCountAfterAliceIncrementFromCoprocessor, 1n);
         assert.equal(clearCountAfterBobIncrementFromCoprocessor, 2n);
-        assert.equal(clearCountAfterAliceIncrementFromPlugin, 0n);
-        assert.equal(clearCountAlice, 0n);
-        assert.equal(clearCountBob, 0n);
+        assert.equal(clearCountAfterAliceIncrementFromPlugin, 1n);
+        assert.equal(clearCountAlice, 2n);
+        assert.equal(clearCountBob, 2n);
       },
     );
   });

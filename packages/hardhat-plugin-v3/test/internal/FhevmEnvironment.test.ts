@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { FhevmType } from "@fhevm/mock-utils";
 import { FhevmEnvironment } from "../../src/internal/FhevmEnvironment.ts";
+import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
 import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -60,6 +61,8 @@ function assertEncryptedInputBuilder(value: unknown): asserts value is Encrypted
 
 describe("FhevmEnvironment", () => {
   it("initializes externalFhevmApi with mock defaults", async () => {
+    setActiveMockCoprocessor(undefined);
+
     const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
     const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
 
@@ -82,10 +85,11 @@ describe("FhevmEnvironment", () => {
     );
     await assert.doesNotReject(fhevmApi.publicDecryptEbool(ZERO_ADDRESS));
     await assert.doesNotReject(
-      fhevmApi.userDecryptEuint(FhevmType.euint8, ZERO_ADDRESS, ZERO_ADDRESS, {}),
-    );
-    await assert.doesNotReject(
       fhevmApi.publicDecryptEuint(FhevmType.euint8, ZERO_ADDRESS),
+    );
+    await assert.rejects(
+      fhevmApi.userDecryptEuint(FhevmType.euint8, ZERO_ADDRESS, ZERO_ADDRESS, {}),
+      /Unable to access a network provider|No decrypted value found/,
     );
     await assert.doesNotReject(
       fhevmApi.userDecryptEaddress(ZERO_ADDRESS, ZERO_ADDRESS, {}),

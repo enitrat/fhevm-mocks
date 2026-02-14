@@ -32,7 +32,7 @@ type TestOperatorAddContract = {
 };
 
 describe("e2e operators add_euint8_euint8", () => {
-  it("decrypts concrete clear result for encrypted euint8 + euint8 while preserving plugin runtime defaults", async () => {
+  it("decrypts concrete clear result for encrypted euint8 + euint8", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
         const { alice, inputVerifier, coprocessor, relayerProvider } =
@@ -104,7 +104,7 @@ describe("e2e operators add_euint8_euint8", () => {
         const clearResult = BigInt(clearResultHex);
 
         assert.equal(clearResult, 213n);
-        assert.equal(pluginDecryptedResult, 0n);
+        assert.equal(pluginDecryptedResult, 213n);
       },
     );
   });

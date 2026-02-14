@@ -19,6 +19,7 @@ import { Contract, getBytes, isAddress } from "ethers";
 import type { InterfaceAbi } from "ethers";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
+import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   getRequiredFirstSigner,
@@ -330,6 +331,7 @@ export async function setupMockInfrastructure(
       db,
     },
   );
+  setActiveMockCoprocessor(coprocessor);
 
   const relayerProvider = createRelayerProvider(coprocessor, harnessName);
 

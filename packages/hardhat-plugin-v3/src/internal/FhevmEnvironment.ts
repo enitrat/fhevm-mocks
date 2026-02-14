@@ -1,10 +1,12 @@
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import {
   FhevmHandleCoder,
+  FhevmDBMap,
   getCoprocessorConfig as readCoprocessorConfig,
+  MockCoprocessor,
 } from "@fhevm/mock-utils";
 import type { CoprocessorConfig, MinimalProvider } from "@fhevm/mock-utils";
-import { Interface, ZeroAddress } from "ethers";
+import { BrowserProvider, Contract, Interface, ZeroAddress, getAddress, isAddress } from "ethers";
 
 import { HardhatFhevmError } from "../error.js";
 import type {
@@ -12,6 +14,7 @@ import type {
   HardhatFhevmRuntimeEnvironment,
 } from "../types.js";
 import constants from "./constants.js";
+import { getActiveMockCoprocessor } from "./mock-coprocessor-context.js";
 import { getLatestProvider } from "./provider-context.js";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
@@ -26,6 +29,15 @@ const ZERO_COPROCESSOR_CONFIG: CoprocessorConfig = {
 type ProviderConnection = {
   readonly provider: MinimalProvider;
   close(): Promise<void>;
+};
+
+type Eip1193RequestArguments = {
+  readonly method: string;
+  readonly params?: readonly unknown[] | Record<string, unknown>;
+};
+
+type Eip1193Provider = {
+  request(args: Eip1193RequestArguments): Promise<unknown>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -77,6 +89,30 @@ function getProviderConnectorOrUndefined(
   };
 }
 
+async function withProviderConnection<Result>(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  run: (provider: MinimalProvider) => Promise<Result>,
+): Promise<Result> {
+  const latestProvider = getLatestProvider();
+  if (latestProvider !== undefined) {
+    return run(latestProvider);
+  }
+
+  const providerConnector = getProviderConnectorOrUndefined(hardhatRuntimeEnvironment);
+  if (providerConnector === undefined) {
+    throw new HardhatFhevmError(
+      "Unable to access a network provider for fhevm decrypt operations",
+    );
+  }
+
+  const connection = await providerConnector();
+  try {
+    return await run(connection["provider"]);
+  } finally {
+    await connection.close();
+  }
+}
+
 async function loadCoprocessorConfigOrUndefined(
   hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   contractAddress: string,
@@ -126,6 +162,124 @@ function createCoprocessorInitializationErrorMessage(
   const contractLabel = formatContractLabel(contractAddress, contractName);
   const configFile = `${constants.FHEVM_SOLIDITY_PACKAGE.name}/${constants.FHEVM_SOLIDITY_PACKAGE.configFile}`;
   return `${contractLabel} is not initialized for FHE operations. Make sure it either inherits from ${configFile}:${constants.FHEVM_SOLIDITY_PACKAGE.configContractName} or explicitly calls FHE.setCoprocessor() in its constructor.`;
+}
+
+function toEip1193Provider(provider: MinimalProvider): Eip1193Provider {
+  if ("request" in provider && typeof provider["request"] === "function") {
+    return {
+      request: (args) => provider["request"](args),
+    };
+  }
+
+  if ("send" in provider && typeof provider["send"] === "function") {
+    return {
+      request: async (args) => {
+        const params = args["params"];
+        const normalizedParams = Array.isArray(params)
+          ? [...params]
+          : params === undefined
+            ? []
+            : [params];
+        return provider["send"](args["method"], normalizedParams);
+      },
+    };
+  }
+
+  throw new HardhatFhevmError(
+    "Expected provider.request(...) or provider.send(...) for fhevm decrypt operations",
+  );
+}
+
+async function resolveInputVerifierAddress(
+  provider: BrowserProvider,
+  coprocessorAddress: string,
+): Promise<`0x${string}`> {
+  const coprocessor = new Contract(
+    coprocessorAddress,
+    ["function getInputVerifierAddress() view returns (address)"],
+    provider,
+  );
+
+  const getInputVerifierAddress = coprocessor["getInputVerifierAddress"];
+  if (typeof getInputVerifierAddress !== "function") {
+    throw new HardhatFhevmError(
+      "Unable to resolve InputVerifier address method from coprocessor contract",
+    );
+  }
+
+  const rawInputVerifierAddress = await getInputVerifierAddress.call(coprocessor);
+  if (typeof rawInputVerifierAddress !== "string" || isAddress(rawInputVerifierAddress) === false) {
+    throw new HardhatFhevmError(
+      "Unable to resolve InputVerifier address from coprocessor contract",
+    );
+  }
+
+  return getAddress(rawInputVerifierAddress) as `0x${string}`;
+}
+
+async function queryHandleClearTextHex(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  contractAddress: string,
+  handleBytes32: string,
+): Promise<string> {
+  const activeMockCoprocessor = getActiveMockCoprocessor();
+  if (activeMockCoprocessor !== undefined) {
+    const clearTextHexValues = await activeMockCoprocessor.queryHandlesBytes32AsHex([
+      handleBytes32,
+    ]);
+    const clearTextHex = clearTextHexValues[0];
+
+    if (clearTextHex === undefined || clearTextHex === "0x") {
+      throw new HardhatFhevmError(
+        `No decrypted value found for handle '${handleBytes32}'`,
+      );
+    }
+
+    return clearTextHex;
+  }
+
+  return withProviderConnection(hardhatRuntimeEnvironment, async (provider) => {
+    const coprocessorConfig = await readCoprocessorConfig(provider, contractAddress);
+    if (isCoprocessorUninitialized(coprocessorConfig)) {
+      throw new HardhatFhevmError(
+        createCoprocessorInitializationErrorMessage(contractAddress),
+      );
+    }
+
+    const eip1193Provider = toEip1193Provider(provider);
+    const readonlyProvider = new BrowserProvider(eip1193Provider);
+    const signer = await readonlyProvider.getSigner(0);
+    const coprocessorAddress = getAddress(
+      coprocessorConfig["CoprocessorAddress"],
+    ) as `0x${string}`;
+    const inputVerifierAddress = await resolveInputVerifierAddress(
+      readonlyProvider,
+      coprocessorAddress,
+    );
+
+    const db = new FhevmDBMap();
+    await db.init(0);
+
+    const coprocessor = await MockCoprocessor.create(readonlyProvider, {
+      coprocessorContractAddress: coprocessorAddress,
+      coprocessorSigners: [signer],
+      inputVerifierContractAddress: inputVerifierAddress,
+      db,
+    });
+
+    const clearTextHexValues = await coprocessor.queryHandlesBytes32AsHex([
+      handleBytes32,
+    ]);
+    const clearTextHex = clearTextHexValues[0];
+
+    if (clearTextHex === undefined || clearTextHex === "0x") {
+      throw new HardhatFhevmError(
+        `No decrypted value found for handle '${handleBytes32}'`,
+      );
+    }
+
+    return clearTextHex;
+  });
 }
 
 export class FhevmEnvironment {
@@ -264,8 +418,17 @@ export class FhevmEnvironment {
       async publicDecryptEbool() {
         return false;
       },
-      async userDecryptEuint() {
-        return 0n;
+      async userDecryptEuint(
+        _fhevmType,
+        handleBytes32: string,
+        contractAddress: string,
+      ) {
+        const clearTextHex = await queryHandleClearTextHex(
+          hardhatRuntimeEnvironment,
+          contractAddress,
+          handleBytes32,
+        );
+        return BigInt(clearTextHex);
       },
       async publicDecryptEuint() {
         return 0n;
