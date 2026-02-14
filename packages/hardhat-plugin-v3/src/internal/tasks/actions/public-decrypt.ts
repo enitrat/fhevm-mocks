@@ -7,6 +7,7 @@ import {
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
 
 import { HardhatFhevmError } from "../../../error.js";
+import { requireTaskOption } from "./task-options.js";
 
 type PublicDecryptTaskArgs = {
   readonly type: string | undefined;
@@ -17,8 +18,8 @@ const publicDecryptTaskAction: NewTaskActionFunction<PublicDecryptTaskArgs> = as
   publicDecryptTaskArgs,
   hre,
 ) => {
-  const typeName = requireDefinedOption(publicDecryptTaskArgs["type"], "type");
-  const handle = requireDefinedOption(publicDecryptTaskArgs["handle"], "handle");
+  const typeName = requireTaskOption(publicDecryptTaskArgs["type"], "type");
+  const handle = requireTaskOption(publicDecryptTaskArgs["handle"], "handle");
 
   const fhevmType = tryParseFhevmType(typeName);
   if (fhevmType === undefined) {
@@ -45,18 +46,5 @@ const publicDecryptTaskAction: NewTaskActionFunction<PublicDecryptTaskArgs> = as
 
   throw new HardhatFhevmError(`Unsupported FHE type '${typeName}'.`);
 };
-
-function requireDefinedOption(
-  value: string | undefined,
-  optionName: string,
-): string {
-  if (value === undefined) {
-    throw new HardhatFhevmError(
-      `Missing required option '--${optionName}'.`,
-    );
-  }
-
-  return value;
-}
 
 export default publicDecryptTaskAction;

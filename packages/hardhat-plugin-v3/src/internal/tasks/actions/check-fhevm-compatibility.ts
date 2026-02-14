@@ -1,6 +1,6 @@
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
 
-import { HardhatFhevmError } from "../../../error.js";
+import { requireTaskOption } from "./task-options.js";
 
 type CheckFhevmCompatibilityTaskArgs = {
   readonly address: string | undefined;
@@ -9,10 +9,10 @@ type CheckFhevmCompatibilityTaskArgs = {
 const checkFhevmCompatibilityTaskAction: NewTaskActionFunction<
   CheckFhevmCompatibilityTaskArgs
 > = async (checkFhevmCompatibilityTaskArgs, hre) => {
-  const contractAddress = checkFhevmCompatibilityTaskArgs["address"];
-  if (contractAddress === undefined) {
-    throw new HardhatFhevmError("Missing required option '--address'.");
-  }
+  const contractAddress = requireTaskOption(
+    checkFhevmCompatibilityTaskArgs["address"],
+    "address",
+  );
 
   const coprocessorConfig = await hre.fhevm.getCoprocessorConfig(contractAddress);
 

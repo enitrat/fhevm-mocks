@@ -1,6 +1,6 @@
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
 
-import { HardhatFhevmError } from "../../../error.js";
+import { requireTaskOption } from "./task-options.js";
 
 type ResolveFhevmConfigTaskArgs = {
   readonly acl: string | undefined;
@@ -11,15 +11,8 @@ const resolveFhevmConfigTaskAction: NewTaskActionFunction<ResolveFhevmConfigTask
   resolveFhevmConfigTaskArgs,
   hre,
 ) => {
-  const aclAddress = resolveFhevmConfigTaskArgs["acl"];
-  const kmsAddress = resolveFhevmConfigTaskArgs["kms"];
-
-  if (aclAddress === undefined) {
-    throw new HardhatFhevmError("Missing required option '--acl'.");
-  }
-  if (kmsAddress === undefined) {
-    throw new HardhatFhevmError("Missing required option '--kms'.");
-  }
+  const aclAddress = requireTaskOption(resolveFhevmConfigTaskArgs["acl"], "acl");
+  const kmsAddress = requireTaskOption(resolveFhevmConfigTaskArgs["kms"], "kms");
 
   const relayerMetadata = await hre.fhevm.getRelayerMetadata();
   console.log(
