@@ -15,6 +15,18 @@ type E2EConnectionWithSigners<SignerType extends SignerWithAddress> = {
   };
 };
 
+type EncryptedHandleInputs = {
+  readonly handles: readonly string[];
+  readonly inputProof: string;
+};
+
+/**
+ * Minimal transaction response contract methods return in E2E tests.
+ */
+export type WaitableTransaction = {
+  wait(): Promise<unknown>;
+};
+
 /**
  * Returns the signer at a given index and throws when it does not exist.
  */
@@ -44,6 +56,48 @@ export async function getRequiredFirstSigner<SignerType extends SignerWithAddres
   return getRequiredSignerAtIndex(networkConnection, 0);
 }
 
+function getRequiredHandle(
+  handles: readonly string[],
+  index: number,
+  missingHandleMessage: string,
+): string {
+  const handle = handles[index];
+
+  if (handle === undefined) {
+    throw new Error(missingHandleMessage);
+  }
+
+  return handle;
+}
+
+async function encryptHandleInputs<AddMethodName extends string>(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  contractAddress: string,
+  userAddress: string,
+  addMethodName: AddMethodName,
+  values: readonly number[],
+): Promise<EncryptedHandleInputs> {
+  const encryptedInputBuilder = asEncryptedInputBuilder(
+    hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
+      contractAddress,
+      userAddress,
+    ),
+    addMethodName,
+  );
+  const addValue = encryptedInputBuilder[addMethodName];
+  for (const value of values) {
+    addValue(value);
+  }
+
+  const encryptedInput = await encryptedInputBuilder.encrypt();
+  assert.equal(encryptedInput["inputProof"], ZeroHash);
+
+  return {
+    handles: encryptedInput["handles"],
+    inputProof: encryptedInput["inputProof"],
+  };
+}
+
 /**
  * Creates and encrypts a single input handle, asserting the mock proof default.
  */
@@ -58,27 +112,61 @@ export async function encryptSingleHandleInput<AddMethodName extends string>(
   readonly handle: string;
   readonly inputProof: string;
 }> {
-  const encryptedInputBuilder = asEncryptedInputBuilder(
-    hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
-      contractAddress,
-      userAddress,
-    ),
+  const encryptedInput = await encryptHandleInputs(
+    hardhatRuntimeEnvironment,
+    contractAddress,
+    userAddress,
     addMethodName,
+    [value],
   );
-  const addValue = encryptedInputBuilder[addMethodName];
-  addValue(value);
-
-  const encryptedInput = await encryptedInputBuilder.encrypt();
-  const handle = encryptedInput["handles"][0];
-
-  if (handle === undefined) {
-    throw new Error(missingHandleMessage);
-  }
-
-  assert.equal(encryptedInput["inputProof"], ZeroHash);
+  const handle = getRequiredHandle(
+    encryptedInput["handles"],
+    0,
+    missingHandleMessage,
+  );
 
   return {
     handle,
+    inputProof: encryptedInput["inputProof"],
+  };
+}
+
+/**
+ * Creates and encrypts two input handles, asserting the mock proof default.
+ */
+export async function encryptTwoHandleInputs<AddMethodName extends string>(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  contractAddress: string,
+  userAddress: string,
+  addMethodName: AddMethodName,
+  firstValue: number,
+  secondValue: number,
+  missingFirstHandleMessage: string,
+  missingSecondHandleMessage: string,
+): Promise<{
+  readonly firstHandle: string;
+  readonly secondHandle: string;
+  readonly inputProof: string;
+}> {
+  const encryptedInput = await encryptHandleInputs(
+    hardhatRuntimeEnvironment,
+    contractAddress,
+    userAddress,
+    addMethodName,
+    [firstValue, secondValue],
+  );
+
+  return {
+    firstHandle: getRequiredHandle(
+      encryptedInput["handles"],
+      0,
+      missingFirstHandleMessage,
+    ),
+    secondHandle: getRequiredHandle(
+      encryptedInput["handles"],
+      1,
+      missingSecondHandleMessage,
+    ),
     inputProof: encryptedInput["inputProof"],
   };
 }

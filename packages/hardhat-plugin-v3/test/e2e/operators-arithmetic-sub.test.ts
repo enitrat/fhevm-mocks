@@ -1,15 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { ZeroHash } from "ethers";
-
-import { asEncryptedInputBuilder } from "./encrypted-input-builder.ts";
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import { getRequiredFirstSigner } from "./scenario-helpers.ts";
-
-type WaitableTransaction = {
-  wait(): Promise<unknown>;
-};
+import {
+  encryptTwoHandleInputs,
+  getRequiredFirstSigner,
+  type WaitableTransaction,
+} from "./scenario-helpers.ts";
 
 type TestOperatorArithmeticContract = {
   waitForDeployment(): Promise<unknown>;
@@ -35,29 +32,23 @@ describe("e2e TestOperatorArithmetic", () => {
         "TestOperatorArithmetic",
       );
 
-      const encryptedInputBuilder = asEncryptedInputBuilder(
-        hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(contractAddress, alice.address),
+      const encryptedInput = await encryptTwoHandleInputs(
+        hardhatRuntimeEnvironment,
+        contractAddress,
+        alice.address,
         "add8",
+        34,
+        30,
+        "Expected first encrypted handle for arithmetic sub input",
+        "Expected second encrypted handle for arithmetic sub input",
       );
-      const add8 = encryptedInputBuilder["add8"];
-      add8(34);
-      add8(30);
-
-      const encryptedInput = await encryptedInputBuilder.encrypt();
-      assert.equal(encryptedInput["inputProof"], ZeroHash);
-
-      const inputA = encryptedInput["handles"][0];
-      if (inputA === undefined) {
-        throw new Error("Expected first encrypted handle for arithmetic sub input");
-      }
-
-      const inputB = encryptedInput["handles"][1];
-      if (inputB === undefined) {
-        throw new Error("Expected second encrypted handle for arithmetic sub input");
-      }
 
       const sub = contract["sub_euint8_euint8"];
-      const transaction = await sub(inputA, inputB, encryptedInput["inputProof"]);
+      const transaction = await sub(
+        encryptedInput["firstHandle"],
+        encryptedInput["secondHandle"],
+        encryptedInput["inputProof"],
+      );
       await transaction.wait();
 
       const resEuint8 = contract["resEuint8"];

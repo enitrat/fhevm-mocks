@@ -11,11 +11,8 @@ import {
   encryptSingleHandleInput,
   getRequiredFirstSigner,
   getRequiredSignerAtIndex,
+  type WaitableTransaction,
 } from "./scenario-helpers.ts";
-
-type WaitableTransaction = {
-  wait(): Promise<unknown>;
-};
 
 type TestACLContract = {
   waitForDeployment(): Promise<unknown>;

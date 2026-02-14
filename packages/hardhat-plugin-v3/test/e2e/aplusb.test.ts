@@ -9,11 +9,8 @@ import {
 import {
   encryptSingleHandleInput,
   getRequiredFirstSigner,
+  type WaitableTransaction,
 } from "./scenario-helpers.ts";
-
-type WaitableTransaction = {
-  wait(): Promise<unknown>;
-};
 
 type APlusBContract = {
   waitForDeployment(): Promise<unknown>;
