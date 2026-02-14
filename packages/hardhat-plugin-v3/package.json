@@ -65,7 +65,7 @@
     "clean": "rm -rf dist artifacts cache typechain-types fhevmTemp",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "typecheck:build": "tsc --project tsconfig.build.json --noEmit",
-    "test": "node --test ./test/**/*.test.ts",
+    "test": "node --test \"./test/**/*.test.ts\"",
     "check": "npm run typecheck && npm run test",
     "lint": "eslint ."
   },
