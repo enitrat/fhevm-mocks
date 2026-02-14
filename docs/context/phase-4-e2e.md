@@ -1,31 +1,58 @@
 # Phase 4 E2E Context ([pass 1/5] phase-4-e2e)
 
-## Scope and Goals (from PRD)
-Source: `scripts/smithers-hh-v3/prompts/prd.md` (Phase 4, sections 4.2-4.7)
+## Sources Read
+- `scripts/smithers-hh-v3/prompts/prd.md`
+- `scripts/smithers-hh-v3/prompts/codebase-context.md`
+- `scripts/smithers-hh-v3/prompts/v2-v3-mapping.md`
+- `packages/hardhat-plugin/src/index.ts`
+- `packages/hardhat-plugin/src/tasks/builtin-tasks.ts`
+- `packages/hardhat-plugin/src/tasks/fhevm.ts`
+- `packages/hardhat-plugin/src/internal/ProviderExtender.ts`
+- `packages/hardhat-plugin/src/internal/provider/FhevmProviderExtender.ts`
+- `packages/mock-utils/src/index.ts`
+- `packages/mock-utils/src/fhevm/MockFhevmInstance.ts`
+- `packages/mock-utils/src/fhevm/MockRelayerEncryptedInput.ts`
+- `packages/mock-utils/src/fhevm/userDecrypt.ts`
+- `packages/mock-utils/src/fhevm/coprocessor/MockCoprocessor.ts`
+- `packages/mock-utils/src/fhevm/db/FhevmDBMap.ts`
+- `packages/mock-utils/src/fhevm/relayer/methods.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/plugins.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/hooks.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/tasks.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/network.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/config.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/index.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/config.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/hre.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/network.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/test/index.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/node/index.ts`
 
-This pass targets E2E completion gaps. Required outcomes:
-- Keep decrypt-and-assert as a hard requirement in every E2E:
-  - `createEncryptedInput(...)` -> on-chain FHE operation -> `userDecryptEuint()` or `publicDecryptEuint()` -> assert clear result
-- Complete operator coverage required by `4.4`:
+## PRD Goals for [pass 1/5] phase-4-e2e
+From `scripts/smithers-hh-v3/prompts/prd.md` sections 4.3 to 4.6:
+- Preserve decrypt-and-assert as mandatory test shape:
+  - encrypted inputs via `createEncryptedInput(...)`
+  - execute on-chain FHE operation
+  - decrypt via `userDecryptEuint()` or `publicDecryptEuint()`
+  - assert clear value equals expected computation
+- Deliver core flow coverage (APlusB, public decrypt, user decrypt, ACL, init guard).
+- Expand operator coverage to full required set:
   - Arithmetic: `add`, `sub`, `mul`, `div`, `rem`
   - Comparison: `eq`, `ne`, `ge`, `gt`, `le`, `lt`
   - Bitwise: `and`, `or`, `xor`, `shl`, `shr`
   - Special: `min`, `max`, `neg`, `not`, `select`
-- Add multi-width coverage (2-3 widths per operator category, not just `euint8`)
-- Add randomness coverage from `4.5` (`rand`, bounded randomness, snapshot/revert compatibility)
-- Add one application-level smoke suite from `4.6` (`ConfidentialERC20`)
+- Add multi-width checks (at least 2 to 3 widths per category, not only `euint8`).
+- Add randomness coverage (`rand`, bounded rand, snapshot/revert behavior).
+- Add one application-level smoke suite (`ConfidentialERC20`).
 
-Quality gates to enforce:
-- No encrypted-handle-only assertions like `assert.equal(BigInt(encryptedResult), 0n)`
-- Every E2E validates actual computation results after decryption
+Phase status note from feedback:
+- Core 4.3 foundation is already in place.
+- Remaining scope is concentrated in 4.4, 4.5, and 4.6.
+- Next operator in plan order is `div`.
 
-## Prompt References Read
-- `scripts/smithers-hh-v3/prompts/prd.md`
-- `scripts/smithers-hh-v3/prompts/codebase-context.md`
-- `scripts/smithers-hh-v3/prompts/v2-v3-mapping.md`
-
-## v2 Plugin Source Inventory
-From `ls packages/hardhat-plugin/src` and subfolders:
+## v2 Plugin Inventory (`packages/hardhat-plugin/src/`)
+From `ls packages/hardhat-plugin/src` and recursive listing:
 - `packages/hardhat-plugin/src/index.ts`
 - `packages/hardhat-plugin/src/error.ts`
 - `packages/hardhat-plugin/src/task-names.ts`
@@ -37,80 +64,168 @@ From `ls packages/hardhat-plugin/src` and subfolders:
 - `packages/hardhat-plugin/src/internal/FhevmEnvironment.ts`
 - `packages/hardhat-plugin/src/internal/FhevmExternalAPI.ts`
 - `packages/hardhat-plugin/src/internal/provider/FhevmProviderExtender.ts`
+- `packages/hardhat-plugin/src/internal/deploy/setup.ts`
 - `packages/hardhat-plugin/src/tasks/builtin-tasks.ts`
 - `packages/hardhat-plugin/src/tasks/fhevm.ts`
 
-## v2 Entry Point Summary
-Source: `packages/hardhat-plugin/src/index.ts`
-
+### v2 Entry Point Behavior (`packages/hardhat-plugin/src/index.ts`)
 The v2 plugin is imperative and side-effect based:
-- `extendConfig(configExtender)`
-- `extendEnvironment(envExtender)`
-- `extendProvider(providerExtender)`
-- side-effect task registration via `./tasks/builtin-tasks` and `./tasks/fhevm`
-- HRE type augmentation via `./type-extensions`
+- imports `@nomicfoundation/hardhat-ethers` at module top
+- registers extenders:
+  - `extendConfig(configExtender)`
+  - `extendEnvironment(envExtender)`
+  - `extendProvider(providerExtender)`
+- imports task modules for side effects:
+  - `./tasks/builtin-tasks`
+  - `./tasks/fhevm`
+- loads HRE augmentations through `./type-extensions`
 
-This is the baseline behavior to preserve in v3 with declarative hooks/tasks.
+### v2 Runtime/Task Responsibilities to Preserve
+- Builtin overrides (`tasks/builtin-tasks.ts`):
+  - `TASK_TEST`: deploy FHEVM stack before tests
+  - `TASK_CLEAN`: remove plugin cache directory
+  - `TASK_COMPILE_GET_REMAPPINGS`: inject `@fhevm/solidity` remappings
+  - `TASK_COMPILE_SOLIDITY_GET_SOURCE_PATHS`: append plugin solidity sources
+  - `TASK_NODE_GET_PROVIDER` and `TASK_NODE_SERVER_READY`: deploy on node startup
+- Provider interception (`FhevmProviderExtender.ts`):
+  - custom RPC methods: `fhevm_relayer_metadata`, `fhevm_relayer_v1_user_decrypt`, `fhevm_relayer_v1_public_decrypt`, `fhevm_relayer_v1_input_proof`, `fhevm_getClearText`
+  - wraps `eth_estimateGas` and `eth_sendTransaction`
 
-## Hardhat v3 Reference Source Inventory
-Requested path in task text:
-- `/Users/msaug/zama/hardhat/v-next/packages/hardhat/` (not present locally)
+## Hardhat v3 Reference Inventory
+Requested path in task prompt:
+- `/Users/msaug/zama/hardhat/v-next/packages/hardhat/`
 
-Resolved local v3 source path:
+Observed local path:
 - `/Users/msaug/zama/hardhat/v-next/hardhat/`
 
-Files reviewed for declarative plugin API and hook/task implementation patterns:
+Directory listing captured:
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/`
+
+Key API files reviewed:
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/plugins.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/hooks.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/tasks.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/config.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/plugins.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/network.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/config.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/index.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/config.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/hre.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/index.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/network.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/hre.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/config.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/test/index.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/node/index.ts`
 
-## Confirmed v2 -> v3 API Mapping
-From `scripts/smithers-hh-v3/prompts/v2-v3-mapping.md` and HH v3 source:
-- `extendConfig(...)` -> plugin `hookHandlers.config` (`extendUserConfig`, `validateUserConfig`, `resolveUserConfig`)
-- `extendEnvironment(...)` -> plugin `hookHandlers.hre.created(...)`
-- `extendProvider(...)`/`ProviderWrapper` -> plugin `hookHandlers.network` (`newConnection`, `onRequest`, `closeConnection`)
-- imperative tasks -> declarative `tasks: TaskDefinition[]` using builders from `hardhat/config` (`task`, `overrideTask`, `emptyTask`) and `.build()`
-- plugin entry -> `HardhatPlugin` object with lazy hook handler modules (`() => import("./hook-handlers/*.js")`)
-- plugin errors -> `HardhatPluginError`/`HardhatError` from `@nomicfoundation/hardhat-errors` (via v3 APIs)
+## v2 -> v3 Mapping Confirmed from Sources
+- Plugin registration:
+  - v2: imperative `extend*` and side-effect task files
+  - v3: declarative `HardhatPlugin` object (`types/plugins.ts`) with `hookHandlers`, `tasks`, optional `dependencies`
+- Config extension:
+  - v2: `extendConfig`
+  - v3: `hookHandlers.config` with `extendUserConfig`, `validateUserConfig`, `resolveUserConfig`
+- HRE extension:
+  - v2: `extendEnvironment`
+  - v3: `hookHandlers.hre.created(context, hre)`
+- Provider interception:
+  - v2: `extendProvider` + `ProviderWrapper.request`
+  - v3: network hooks from network-manager extension:
+    - `network.newConnection`
+    - `network.onRequest`
+    - `network.closeConnection`
+- Tasks:
+  - v2: `task(...).setAction(...)`, `subtask(...)`, overrides through builtin task names
+  - v3: builders from `internal/core/config.ts`:
+    - `task(...).setAction(async () => import("./task-action.js")).build()`
+    - `overrideTask(...)`
+    - `emptyTask(...)`
+- Error type:
+  - hardhat package exports `HardhatPluginError` from `@nomicfoundation/hardhat-errors` (`src/plugins.ts`)
 
-## Mock Utils Inventory and E2E-Relevant Utilities
-From `ls`/`fd` under `packages/mock-utils/src` and focused reads:
+## v2 E2E Oracle References for Porting
+Core/internal suites:
+- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/AplusB.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/FHECounterPublicDecrypt.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/FHECounterUserDecrypt.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/TestACL.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/TestFHENotInitialized.test.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/Rand.ts`
+
+Operator suites:
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations1.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations2.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations3.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations4.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations5.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations6.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations7.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations8.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations9.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations10.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations11.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations12.ts`
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations13.ts`
+
+Application smoke target:
+- `packages/hardhat-plugin/test/hardhat-mock-engine/confidentialERC20/ConfidentialERC20.test.ts`
+
+## Mock Utils Inventory (`packages/mock-utils/src/`)
+Top-level modules:
 - `packages/mock-utils/src/index.ts`
+- `packages/mock-utils/src/fhevm/`
+- `packages/mock-utils/src/ethers/`
+- `packages/mock-utils/src/relayer-sdk/`
+- `packages/mock-utils/src/utils/`
+
+E2E-relevant files:
 - `packages/mock-utils/src/fhevm/MockFhevmInstance.ts`
 - `packages/mock-utils/src/fhevm/MockRelayerEncryptedInput.ts`
 - `packages/mock-utils/src/fhevm/userDecrypt.ts`
 - `packages/mock-utils/src/fhevm/coprocessor/MockCoprocessor.ts`
 - `packages/mock-utils/src/fhevm/db/FhevmDBMap.ts`
-- `packages/mock-utils/src/ethers/FhevmMockProvider.ts`
 - `packages/mock-utils/src/fhevm/relayer/methods.ts`
+- `packages/mock-utils/src/ethers/FhevmMockProvider.ts`
 
-Key utilities available for v3 E2E implementation:
-- Encrypted input builder chain:
+### Mock APIs Available for E2E
+- Input creation:
   - `createEncryptedInput(contractAddress, userAddress)`
-  - `.addBool/.add8/.add16/.add32/.add64/.add128/.add256/.addAddress()`
-  - `.encrypt()` -> `{ handles, inputProof }`
-- Decryption support:
-  - user-decrypt flow in `fhevm/userDecrypt.ts`
-  - public decrypt/user decrypt support in `MockFhevmInstance`
-- Mock coprocessor + DB for handle/cleartext lifecycle:
-  - `MockCoprocessor`, `FhevmDBMap`
-- Relayer RPC method constants used by plugin/provider interception:
-  - `fhevm_relayer_v1_public_decrypt`, `fhevm_relayer_v1_user_decrypt`, `fhevm_relayer_v1_input_proof`, `fhevm_relayer_metadata`
+  - builder methods `.addBool()`, `.add8()`, `.add16()`, `.add32()`, `.add64()`, `.add128()`, `.add256()`, `.addAddress()`
+  - `.encrypt()` returns encrypted handles + input proof
+- Decrypt support:
+  - user decrypt helpers in `fhevm/userDecrypt.ts`
+  - public/user decrypt flow inside `MockFhevmInstance`
+- RPC method names used by provider interception:
+  - `fhevm_relayer_metadata`
+  - `fhevm_relayer_v1_public_decrypt`
+  - `fhevm_relayer_v1_user_decrypt`
+  - `fhevm_relayer_v1_input_proof`
+  - `fhevm_getClearText`
+- Random-state support hook points:
+  - `FheType` includes `rand` and `randBounded`
+  - DB random counter in `FhevmDBMap`
 
-## Implementation Guidance for Next Units
-- Use v2 E2E patterns as behavioral oracle, but implement in v3 harness conventions.
-- For each new E2E suite, assert clear decrypted outputs only (no encrypted-handle sentinel assertions).
-- Prioritize missing scope called out by feedback:
-  - operator breadth (full required set)
-  - multi-width coverage
-  - randomness suites
-  - `ConfidentialERC20` smoke
-- Keep tests compatible with Node 24 test runner conventions used in `packages/hardhat-plugin-v3`.
+## Current v3 E2E Baseline (Observed)
+From `packages/hardhat-plugin-v3/test/e2e/` listing:
+- Core flows already present:
+  - `aplusb.test.ts`
+  - `fhe-counter-public-decrypt.test.ts`
+  - `fhe-counter-user-decrypt.test.ts`
+  - `test-acl.test.ts`
+  - `test-fhe-not-initialized.test.ts`
+- Operator tests currently present for a subset and `euint8` only:
+  - `operators-add-euint8-euint8.test.ts`
+  - `operators-sub-euint8-euint8.test.ts`
+  - `operators-mul-euint8-euint8.test.ts`
+  - `operators-and-euint8-euint8.test.ts`
+  - `operators-or-euint8-euint8.test.ts`
+  - `operators-xor-euint8-euint8.test.ts`
+  - `operators-eq-euint8-euint8.test.ts`
+  - `operators-ne-euint8-euint8.test.ts`
+  - `operators-ge-euint8-euint8.test.ts`
+
+## Immediate Guidance for Next Implementation Units
+- Continue in PRD order starting with missing arithmetic `div`, then `rem`.
+- Expand each operator category across additional widths (minimum `euint8`, `euint32`, `euint64`).
+- Add randomness suites next (`rand`, `randBounded`, snapshot/revert).
+- Add `ConfidentialERC20` smoke last.
+- Keep decrypt-and-assert mandatory in every E2E; avoid encrypted-handle-only assertions.
