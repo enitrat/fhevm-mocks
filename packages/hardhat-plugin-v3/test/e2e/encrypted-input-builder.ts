@@ -5,7 +5,7 @@ import { isRecord } from "./type-guards.ts";
 /**
  * Result shape returned by encrypted input builders used in E2E tests.
  */
-export type EncryptedInputResult = {
+type EncryptedInputResult = {
   readonly handles: readonly string[];
   readonly inputProof: string;
 };
@@ -13,7 +13,7 @@ export type EncryptedInputResult = {
 /**
  * Narrowed encrypted input builder exposing one add method and encrypt.
  */
-export type EncryptedInputBuilder<AddMethodName extends string> = {
+type EncryptedInputBuilder<AddMethodName extends string> = {
   readonly [MethodName in AddMethodName]: (value: number) => void;
 } & {
   readonly encrypt: () => Promise<EncryptedInputResult>;
