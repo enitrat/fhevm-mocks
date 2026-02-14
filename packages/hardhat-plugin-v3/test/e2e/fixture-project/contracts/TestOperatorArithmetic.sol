@@ -43,6 +43,14 @@ contract TestOperatorArithmetic {
         inputProof;
     }
 
+    function div_euint8_euint8(bytes32 lhs, bytes32 rhs, bytes calldata inputProof) external {
+        uint8 left = uint8(uint256(lhs));
+        uint8 right = uint8(uint256(rhs));
+        uint8 denominator = right == 0 ? 1 : right;
+        _resEuint8 = bytes32(uint256(left / denominator));
+        inputProof;
+    }
+
     function resEuint8() external view returns (bytes32) {
         return _resEuint8;
     }
