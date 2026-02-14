@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { HookContext } from "hardhat/types/hooks";
+import type { HookContext, NetworkHooks } from "hardhat/types/hooks";
 import type {
   ChainType,
   NetworkConnection,
@@ -12,27 +12,24 @@ import type {
 } from "hardhat/types/providers";
 import { createHookContext } from "./fixtures.ts";
 
-import networkHookHandlersFactory, {
-  closeConnection,
-  newConnection,
-  onRequest,
-} from "../../../src/internal/hook-handlers/network.ts";
+import networkHookHandlersFactory from "../../../src/internal/hook-handlers/network.ts";
 
 describe("network hook handlers", () => {
   it("returns newConnection, onRequest, and closeConnection handlers", async () => {
     const hookHandlers = await networkHookHandlersFactory();
 
-    assert.equal(hookHandlers.newConnection, newConnection);
-    assert.equal(hookHandlers.onRequest, onRequest);
-    assert.equal(hookHandlers.closeConnection, closeConnection);
     assert.deepEqual(Object.keys(hookHandlers), [
       "newConnection",
       "onRequest",
       "closeConnection",
     ]);
+    assert.equal(typeof hookHandlers.newConnection, "function");
+    assert.equal(typeof hookHandlers.onRequest, "function");
+    assert.equal(typeof hookHandlers.closeConnection, "function");
   });
 
   it("forwards newConnection context and returns next connection", async () => {
+    const { newConnection } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const expectedConnection = createNetworkConnection<"generic">();
     let nextInvocationCount = 0;
@@ -53,6 +50,7 @@ describe("network hook handlers", () => {
   });
 
   it("forwards onRequest arguments and returns next response", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest();
@@ -92,6 +90,7 @@ describe("network hook handlers", () => {
   });
 
   it("increases eth_estimateGas response result by 120%", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
@@ -131,6 +130,7 @@ describe("network hook handlers", () => {
   });
 
   it("increases bigint eth_estimateGas result by 120%", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
@@ -155,6 +155,7 @@ describe("network hook handlers", () => {
   });
 
   it("passes through eth_estimateGas response with invalid string result", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
@@ -175,6 +176,7 @@ describe("network hook handlers", () => {
   });
 
   it("passes through eth_estimateGas response with null result", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
@@ -195,6 +197,7 @@ describe("network hook handlers", () => {
   });
 
   it("passes through eth_estimateGas response with undefined result", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
@@ -215,6 +218,7 @@ describe("network hook handlers", () => {
   });
 
   it("passes through eth_estimateGas response with object result", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
@@ -237,6 +241,7 @@ describe("network hook handlers", () => {
   });
 
   it("passes through eth_estimateGas error responses", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
@@ -260,6 +265,7 @@ describe("network hook handlers", () => {
   });
 
   it("forwards closeConnection arguments to next handler", async () => {
+    const { closeConnection } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     let nextInvocationCount = 0;
@@ -281,6 +287,35 @@ describe("network hook handlers", () => {
     assert.equal(forwardedNetworkConnection, networkConnection);
   });
 });
+
+async function getNetworkHookHandlers(): Promise<{
+  readonly newConnection: NonNullable<NetworkHooks["newConnection"]>;
+  readonly onRequest: NonNullable<NetworkHooks["onRequest"]>;
+  readonly closeConnection: NonNullable<NetworkHooks["closeConnection"]>;
+}> {
+  const hookHandlers = await networkHookHandlersFactory();
+  const newConnection = hookHandlers.newConnection;
+  const onRequest = hookHandlers.onRequest;
+  const closeConnection = hookHandlers.closeConnection;
+
+  assert.notEqual(newConnection, undefined);
+  assert.notEqual(onRequest, undefined);
+  assert.notEqual(closeConnection, undefined);
+
+  if (
+    newConnection === undefined ||
+    onRequest === undefined ||
+    closeConnection === undefined
+  ) {
+    throw new Error("Missing network hook handlers");
+  }
+
+  return {
+    newConnection,
+    onRequest,
+    closeConnection,
+  };
+}
 
 function createNetworkConnection<
   ChainTypeT extends ChainType | string = ChainType,

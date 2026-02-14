@@ -23,7 +23,7 @@ export default async function networkHookHandlersFactory(): Promise<
   };
 }
 
-export const newConnection: NetworkHooks["newConnection"] = async <
+const newConnection: NetworkHooks["newConnection"] = async <
   ChainTypeT extends ChainType | string,
 >(
   context: HookContext,
@@ -32,7 +32,7 @@ export const newConnection: NetworkHooks["newConnection"] = async <
   ) => Promise<NetworkConnection<ChainTypeT>>,
 ): Promise<NetworkConnection<ChainTypeT>> => next(context);
 
-export const onRequest: NetworkHooks["onRequest"] = async <
+const onRequest: NetworkHooks["onRequest"] = async <
   ChainTypeT extends ChainType | string,
 >(
   context: HookContext,
@@ -53,7 +53,7 @@ export const onRequest: NetworkHooks["onRequest"] = async <
   return increaseEstimateGasResult(jsonRpcResponse);
 };
 
-export const closeConnection: NetworkHooks["closeConnection"] = async <
+const closeConnection: NetworkHooks["closeConnection"] = async <
   ChainTypeT extends ChainType | string,
 >(
   context: HookContext,
