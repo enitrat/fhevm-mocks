@@ -4,17 +4,8 @@ import { describe, it } from "node:test";
 import { FhevmType } from "@fhevm/mock-utils";
 import { ZeroHash } from "ethers";
 
+import { asEncryptedInputBuilder } from "./encrypted-input-builder.ts";
 import { createE2EFixtureHardhatRuntimeEnvironment } from "./hre-bootstrap.ts";
-
-type EncryptedInputResult = {
-  readonly handles: readonly string[];
-  readonly inputProof: string;
-};
-
-type Uint8EncryptedInputBuilder = {
-  add8(value: number): void;
-  encrypt(): Promise<EncryptedInputResult>;
-};
 
 type WaitableTransaction = {
   wait(): Promise<unknown>;
@@ -28,27 +19,6 @@ type APlusBContract = {
   computeAPlusB(): Promise<WaitableTransaction>;
   aplusb(): Promise<string>;
 };
-
-function asUint8EncryptedInputBuilder(value: unknown): Uint8EncryptedInputBuilder {
-  assert.equal(typeof value, "object");
-  assert.notEqual(value, null);
-
-  const builder = value as Partial<Uint8EncryptedInputBuilder>;
-  const add8 = builder["add8"];
-  const encrypt = builder["encrypt"];
-
-  if (typeof add8 !== "function") {
-    throw new Error("Expected encrypted input builder to expose add8");
-  }
-  if (typeof encrypt !== "function") {
-    throw new Error("Expected encrypted input builder to expose encrypt");
-  }
-
-  return {
-    add8,
-    encrypt,
-  };
-}
 
 describe("e2e AplusB", () => {
   it("runs encrypt -> compute -> decrypt through the Hardhat v3 runtime using mock decrypt defaults", async () => {
@@ -77,11 +47,12 @@ describe("e2e AplusB", () => {
         "APlusB",
       );
 
-      const encryptedInputABuilder = asUint8EncryptedInputBuilder(
+      const encryptedInputABuilder = asEncryptedInputBuilder(
         hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
         ),
+        "add8",
       );
       encryptedInputABuilder.add8(80);
       const encryptedInputA = await encryptedInputABuilder.encrypt();
@@ -96,11 +67,12 @@ describe("e2e AplusB", () => {
       let transaction = await setA(encryptedA, encryptedInputA.inputProof);
       await transaction.wait();
 
-      const encryptedInputBBuilder = asUint8EncryptedInputBuilder(
+      const encryptedInputBBuilder = asEncryptedInputBuilder(
         hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
         ),
+        "add8",
       );
       encryptedInputBBuilder.add8(123);
       const encryptedInputB = await encryptedInputBBuilder.encrypt();
