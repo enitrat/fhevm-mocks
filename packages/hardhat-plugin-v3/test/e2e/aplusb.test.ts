@@ -12,6 +12,7 @@ import {
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
+  getRequiredMethod,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -24,18 +25,6 @@ type APlusBContract = {
   computeAPlusB(): Promise<WaitableTransaction>;
   aplusb(): Promise<string>;
 };
-
-function getRequiredAPlusBMethod<MethodName extends keyof APlusBContract>(
-  contract: APlusBContract,
-  methodName: MethodName,
-): APlusBContract[MethodName] {
-  const method = contract[methodName];
-  if (typeof method !== "function") {
-    throw new Error(`Expected method ${methodName}`);
-  }
-
-  return method;
-}
 
 describe("e2e AplusB", () => {
   it("decrypts uint8 add result as 80 + 123 = 203", async () => {
@@ -70,7 +59,7 @@ describe("e2e AplusB", () => {
           "Expected first encrypted handle for A input",
         );
 
-        const setA = getRequiredAPlusBMethod(contract, "setA");
+        const setA = getRequiredMethod(contract, "setA");
         await waitForWaitableTransaction(
           setA(hexlify(handleA), hexlify(encryptedValuesA["inputProof"])),
         );
@@ -91,15 +80,15 @@ describe("e2e AplusB", () => {
           "Expected first encrypted handle for B input",
         );
 
-        const setB = getRequiredAPlusBMethod(contract, "setB");
+        const setB = getRequiredMethod(contract, "setB");
         await waitForWaitableTransaction(
           setB(hexlify(handleB), hexlify(encryptedValuesB["inputProof"])),
         );
 
-        const computeAPlusB = getRequiredAPlusBMethod(contract, "computeAPlusB");
+        const computeAPlusB = getRequiredMethod(contract, "computeAPlusB");
         await waitForWaitableTransaction(computeAPlusB());
 
-        const aplusb = getRequiredAPlusBMethod(contract, "aplusb");
+        const aplusb = getRequiredMethod(contract, "aplusb");
         const encryptedAPlusB = await aplusb();
         const clearTextValues = await coprocessor.queryHandlesBytes32AsHex([
           encryptedAPlusB,

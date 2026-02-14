@@ -21,12 +21,33 @@ type EncryptedHandleInputs = {
   readonly inputProof: string;
 };
 
+type UnknownFunction = (...args: readonly unknown[]) => unknown;
+
 /**
  * Minimal transaction response contract methods return in E2E tests.
  */
 export type WaitableTransaction = {
   wait(): Promise<unknown>;
 };
+
+/**
+ * Returns a required method from an object and throws when the member is missing
+ * or not callable.
+ */
+export function getRequiredMethod<
+  ObjectType extends object,
+  MethodName extends keyof ObjectType,
+>(
+  value: ObjectType,
+  methodName: MethodName,
+): ObjectType[MethodName] & UnknownFunction {
+  const method = value[methodName];
+  if (typeof method !== "function") {
+    throw new Error(`Expected method ${String(methodName)}`);
+  }
+
+  return method as ObjectType[MethodName] & UnknownFunction;
+}
 
 /**
  * Awaits a transaction promise and waits for its receipt.

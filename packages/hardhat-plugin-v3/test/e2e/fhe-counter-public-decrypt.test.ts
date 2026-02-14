@@ -17,6 +17,7 @@ import {
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
+  getRequiredMethod,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -33,20 +34,6 @@ type RelayerPublicDecryptResponse = {
   readonly decrypted_value: string;
   readonly signatures: readonly unknown[];
 };
-
-function getRequiredCounterMethod<
-  MethodName extends keyof FHECounterPublicDecryptContract,
->(
-  contract: FHECounterPublicDecryptContract,
-  methodName: MethodName,
-): FHECounterPublicDecryptContract[MethodName] {
-  const method = contract[methodName];
-  if (typeof method !== "function") {
-    throw new Error(`Expected method ${methodName}`);
-  }
-
-  return method;
-}
 
 function assertIsRelayerPublicDecryptResponse(
   value: unknown,
@@ -103,12 +90,12 @@ describe("e2e FHECounterPublicDecrypt", () => {
           "Expected first encrypted handle for counter increment",
         );
 
-        const increment = getRequiredCounterMethod(contract, "increment");
+        const increment = getRequiredMethod(contract, "increment");
         await waitForWaitableTransaction(
           increment(hexlify(encryptedHandle), hexlify(encryptedValues["inputProof"])),
         );
 
-        const getCount = getRequiredCounterMethod(contract, "getCount");
+        const getCount = getRequiredMethod(contract, "getCount");
         const encryptedCountAfterIncrement = await getCount();
         const clearCountHexList = await coprocessor.queryHandlesBytes32AsHex([
           encryptedCountAfterIncrement,

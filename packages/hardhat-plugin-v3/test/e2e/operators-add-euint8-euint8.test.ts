@@ -15,6 +15,7 @@ import {
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
+  getRequiredMethod,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -29,20 +30,6 @@ type TestOperatorAddContract = {
   ): Promise<WaitableTransaction>;
   resEuint8(): Promise<string>;
 };
-
-function getRequiredTestOperatorAddMethod<
-  MethodName extends keyof TestOperatorAddContract,
->(
-  contract: TestOperatorAddContract,
-  methodName: MethodName,
-): TestOperatorAddContract[MethodName] {
-  const method = contract[methodName];
-  if (typeof method !== "function") {
-    throw new Error(`Expected method ${methodName}`);
-  }
-
-  return method;
-}
 
 describe("e2e operators add_euint8_euint8", () => {
   it("decrypts concrete clear result for encrypted euint8 + euint8 while preserving plugin runtime defaults", async () => {
@@ -84,7 +71,7 @@ describe("e2e operators add_euint8_euint8", () => {
           "Expected second encrypted handle for add_euint8_euint8",
         );
 
-        const addEuint8Euint8 = getRequiredTestOperatorAddMethod(
+        const addEuint8Euint8 = getRequiredMethod(
           contract,
           "add_euint8_euint8",
         );
@@ -96,7 +83,7 @@ describe("e2e operators add_euint8_euint8", () => {
           ),
         );
 
-        const resEuint8 = getRequiredTestOperatorAddMethod(contract, "resEuint8");
+        const resEuint8 = getRequiredMethod(contract, "resEuint8");
         const encryptedResult = await resEuint8();
         const pluginDecryptedResult = await hardhatRuntimeEnvironment[
           "fhevm"
