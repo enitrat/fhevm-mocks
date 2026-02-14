@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 
 import { expectComparisonGtOperatorFlow } from "./operators-comparison-helpers.ts";
 
-describe("e2e TestOperatorComparison", () => {
+describe("e2e TestOperatorComparison (gt)", () => {
   it("documents current mock limitation for ordered encrypted inputs", async () => {
     // TODO(#phase-4-e2e): Expect 1n here once the test runtime emits distinct
     // encrypted handles instead of always returning ZeroHash placeholders.

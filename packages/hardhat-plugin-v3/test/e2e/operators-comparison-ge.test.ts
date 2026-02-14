@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 
 import { expectComparisonGeOperatorFlow } from "./operators-comparison-helpers.ts";
 
-describe("e2e TestOperatorComparison", () => {
+describe("e2e TestOperatorComparison (ge)", () => {
   it("executes one comparison ge operator flow with ordered encrypted inputs", async () => {
     await expectComparisonGeOperatorFlow({
       firstValue: 223,
