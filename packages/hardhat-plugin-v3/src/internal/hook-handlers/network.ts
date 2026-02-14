@@ -48,6 +48,12 @@ type RelayerV1InputProofResponse = {
   readonly signatures: readonly string[];
 };
 
+type OnRequestNext<ChainTypeT extends ChainType | string> = (
+  nextContext: HookContext,
+  nextNetworkConnection: NetworkConnection<ChainTypeT>,
+  nextJsonRpcRequest: JsonRpcRequest,
+) => Promise<JsonRpcResponse>;
+
 export default async function networkHookHandlersFactory(): Promise<
   Partial<NetworkHooks>
 > {
@@ -73,11 +79,7 @@ const onRequest: NetworkHooks["onRequest"] = async <
   context: HookContext,
   networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: (
-    nextContext: HookContext,
-    nextNetworkConnection: NetworkConnection<ChainTypeT>,
-    nextJsonRpcRequest: JsonRpcRequest,
-  ) => Promise<JsonRpcResponse>,
+  next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> => {
   switch (jsonRpcRequest.method) {
     case ETH_SEND_TRANSACTION_METHOD:
@@ -191,15 +193,16 @@ async function handleRelayerMetadataRequest<
   context: HookContext,
   networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: (
-    nextContext: HookContext,
-    nextNetworkConnection: NetworkConnection<ChainTypeT>,
-    nextJsonRpcRequest: JsonRpcRequest,
-  ) => Promise<JsonRpcResponse>,
+  next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
   if (relayerMetadataMethod === undefined) {
-    return next(context, networkConnection, jsonRpcRequest);
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
   }
 
   const result = await relayerMetadataMethod();
@@ -212,17 +215,18 @@ async function handleRelayerV1UserDecryptRequest<
   context: HookContext,
   networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: (
-    nextContext: HookContext,
-    nextNetworkConnection: NetworkConnection<ChainTypeT>,
-    nextJsonRpcRequest: JsonRpcRequest,
-  ) => Promise<JsonRpcResponse>,
+  next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   const payload = parseRelayerV1UserDecryptPayload(
     getSingleRequestParam(jsonRpcRequest),
   );
   if (payload === undefined) {
-    return next(context, networkConnection, jsonRpcRequest);
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
   }
 
   const decryptedResults = await fhevmContext
@@ -262,17 +266,18 @@ async function handleRelayerV1PublicDecryptRequest<
   context: HookContext,
   networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: (
-    nextContext: HookContext,
-    nextNetworkConnection: NetworkConnection<ChainTypeT>,
-    nextJsonRpcRequest: JsonRpcRequest,
-  ) => Promise<JsonRpcResponse>,
+  next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   const payload = parseRelayerV1PublicDecryptPayload(
     getSingleRequestParam(jsonRpcRequest),
   );
   if (payload === undefined) {
-    return next(context, networkConnection, jsonRpcRequest);
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
   }
 
   const decryptedValues = await fhevmContext
@@ -297,15 +302,16 @@ async function handleRelayerV1InputProofRequest<
   context: HookContext,
   networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: (
-    nextContext: HookContext,
-    nextNetworkConnection: NetworkConnection<ChainTypeT>,
-    nextJsonRpcRequest: JsonRpcRequest,
-  ) => Promise<JsonRpcResponse>,
+  next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   const payload = getSingleRequestParam(jsonRpcRequest);
   if (isRecord(payload) === false) {
-    return next(context, networkConnection, jsonRpcRequest);
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
   }
 
   const response: RelayerV1InputProofResponse = {
@@ -322,15 +328,16 @@ async function handleFhevmGetClearTextRequest<
   context: HookContext,
   networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: (
-    nextContext: HookContext,
-    nextNetworkConnection: NetworkConnection<ChainTypeT>,
-    nextJsonRpcRequest: JsonRpcRequest,
-  ) => Promise<JsonRpcResponse>,
+  next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   const payload = getSingleRequestParam(jsonRpcRequest);
   if (isStringArray(payload) === false) {
-    return next(context, networkConnection, jsonRpcRequest);
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
   }
 
   const clearTextValues = payload.map(() => "0x");
@@ -376,6 +383,15 @@ function getSingleRequestParam(jsonRpcRequest: JsonRpcRequest): unknown {
   }
 
   return params[0];
+}
+
+function passthroughRequest<ChainTypeT extends ChainType | string>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  jsonRpcRequest: JsonRpcRequest,
+  next: OnRequestNext<ChainTypeT>,
+): Promise<JsonRpcResponse> {
+  return next(context, networkConnection, jsonRpcRequest);
 }
 
 function parseRelayerV1UserDecryptPayload(
