@@ -49,6 +49,25 @@ describe("network hook handlers", () => {
     assert.equal(actualConnection, expectedConnection);
   });
 
+  it("propagates newConnection errors from next handler", async () => {
+    const { newConnection } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const expectedError = new Error("newConnection failed");
+
+    await assert.rejects(
+      newConnection(
+        hookContext,
+        async (): Promise<NetworkConnection<"generic">> => {
+          throw expectedError;
+        },
+      ),
+      (error: unknown): boolean => {
+        assert.equal(error, expectedError);
+        return true;
+      },
+    );
+  });
+
   it("forwards onRequest arguments and returns next response", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
