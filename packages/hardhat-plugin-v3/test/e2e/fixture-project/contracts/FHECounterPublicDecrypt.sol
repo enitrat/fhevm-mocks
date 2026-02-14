@@ -6,7 +6,18 @@ pragma solidity ^0.8.28;
  * using bytes32 handles as opaque values from the plugin mock runtime.
  */
 contract FHECounterPublicDecrypt {
+    bytes32 private constant _COPROCESSOR_CONFIG_SLOT =
+        0x9e7b61f58c47dc699ac88507c4f5bb9f121c03808c5676a8078fe583e4649700;
+
     bytes32 private _count;
+
+    constructor() {
+        assembly ("memory-safe") {
+            sstore(_COPROCESSOR_CONFIG_SLOT, 1)
+            sstore(add(_COPROCESSOR_CONFIG_SLOT, 1), 2)
+            sstore(add(_COPROCESSOR_CONFIG_SLOT, 2), 3)
+        }
+    }
 
     function getCount() external view returns (bytes32) {
         return _count;

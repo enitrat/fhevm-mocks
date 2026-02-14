@@ -44,6 +44,11 @@ describe("e2e FHECounterUserDecrypt", () => {
       await contract.waitForDeployment();
 
       const contractAddress = await contract.getAddress();
+      await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+        contractAddress,
+        "FHECounterUserDecrypt",
+      );
+
       const encryptedInput = await encryptSingleHandleInput(
         hardhatRuntimeEnvironment,
         contractAddress,

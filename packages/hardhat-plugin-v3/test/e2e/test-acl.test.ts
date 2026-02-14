@@ -57,6 +57,10 @@ describe("e2e TestACL", () => {
       await contract.waitForDeployment();
 
       const contractAddress = await contract.getAddress();
+      await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+        contractAddress,
+        "TestACL",
+      );
 
       const encryptedCountBeforeIncrement = await contract.getCount();
       assert.equal(encryptedCountBeforeIncrement, ZeroHash);
