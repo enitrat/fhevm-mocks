@@ -324,8 +324,8 @@ async function handleFhevmGetClearTextRequest<
     nextJsonRpcRequest: JsonRpcRequest,
   ) => Promise<JsonRpcResponse>,
 ): Promise<JsonRpcResponse> {
-  const payload = parseStringArray(getSingleRequestParam(jsonRpcRequest));
-  if (payload === undefined) {
+  const payload = getSingleRequestParam(jsonRpcRequest);
+  if (isStringArray(payload) === false) {
     return next(context, networkConnection, jsonRpcRequest);
   }
 
@@ -460,14 +460,6 @@ function isRequestValidity(
       typeof startTimestamp === "number") &&
     (typeof durationDays === "string" || typeof durationDays === "number")
   );
-}
-
-function parseStringArray(payload: unknown): readonly string[] | undefined {
-  if (isStringArray(payload) === false) {
-    return undefined;
-  }
-
-  return payload;
 }
 
 function isStringArray(value: unknown): value is readonly string[] {
