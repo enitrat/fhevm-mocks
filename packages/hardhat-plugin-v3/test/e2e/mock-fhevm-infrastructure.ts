@@ -122,6 +122,17 @@ function getRequiredContractMethod(
   return method as unknown as ContractMethod;
 }
 
+async function callRequiredAddressMethod(
+  contract: Contract,
+  methodName: string,
+  label: string,
+): Promise<`0x${string}`> {
+  const method = getRequiredContractMethod(contract, methodName);
+  const value = await method();
+  assertIsAddress(value, label);
+  return value;
+}
+
 function assertWaitableTransaction(
   value: unknown,
 ): asserts value is WaitableTransaction {
@@ -246,32 +257,24 @@ export async function setupMockInfrastructure(
     alice,
   );
 
-  const getACLAddress = getRequiredContractMethod(
+  const aclAddress = await callRequiredAddressMethod(
     fhevmExecutorContract,
     "getACLAddress",
+    "FHEVMExecutor.getACLAddress()",
   );
-  const aclAddress = await getACLAddress();
-  assertIsAddress(aclAddress, "FHEVMExecutor.getACLAddress()");
   assert.equal(aclAddress, LOCAL_ACL_ADDRESS);
 
-  const getInputVerifierAddress = getRequiredContractMethod(
+  const inputVerifierAddress = await callRequiredAddressMethod(
     fhevmExecutorContract,
     "getInputVerifierAddress",
-  );
-  const inputVerifierAddressValue = await getInputVerifierAddress();
-  assertIsAddress(
-    inputVerifierAddressValue,
     "FHEVMExecutor.getInputVerifierAddress()",
   );
-  const inputVerifierAddress = inputVerifierAddressValue;
 
-  const getHCULimitAddress = getRequiredContractMethod(
+  const hcuLimitAddress = await callRequiredAddressMethod(
     fhevmExecutorContract,
     "getHCULimitAddress",
+    "FHEVMExecutor.getHCULimitAddress()",
   );
-  const hcuLimitAddressValue = await getHCULimitAddress();
-  assertIsAddress(hcuLimitAddressValue, "FHEVMExecutor.getHCULimitAddress()");
-  const hcuLimitAddress = hcuLimitAddressValue;
 
   await minimalProviderSend(provider, "hardhat_setCode", [
     LOCAL_ACL_ADDRESS,
