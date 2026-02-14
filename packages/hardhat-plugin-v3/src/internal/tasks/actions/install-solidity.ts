@@ -1,14 +1,11 @@
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
+import initializeCliApiTaskAction from "./initialize-cli-api.js";
 
 type InstallSolidityTaskArgs = {
   readonly ignoreCache: boolean;
 };
 
-const installSolidityTaskAction: NewTaskActionFunction<InstallSolidityTaskArgs> = async (
-  _taskArgs,
-  hre,
-) => {
-  await hre.fhevm.initializeCLIApi();
-};
+const installSolidityTaskAction: NewTaskActionFunction<InstallSolidityTaskArgs> =
+  initializeCliApiTaskAction;
 
 export default installSolidityTaskAction;

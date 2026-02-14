@@ -1,7 +1,7 @@
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
 
-const setupTaskAction: NewTaskActionFunction = async (_taskArgs, hre) => {
-  await hre.fhevm.initializeCLIApi();
-};
+import initializeCliApiTaskAction from "./initialize-cli-api.js";
+
+const setupTaskAction: NewTaskActionFunction = initializeCliApiTaskAction;
 
 export default setupTaskAction;
