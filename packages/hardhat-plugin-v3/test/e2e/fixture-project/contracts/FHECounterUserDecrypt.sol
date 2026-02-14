@@ -1,32 +1,20 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.28;
 
-/**
- * Minimal E2E fixture contract that models a user-decrypt counter flow by
- * using bytes32 handles as opaque values from the plugin mock runtime.
- */
-contract FHECounterUserDecrypt {
-    bytes32 private constant _COPROCESSOR_CONFIG_SLOT =
-        0x9e7b61f58c47dc699ac88507c4f5bb9f121c03808c5676a8078fe583e4649700;
+import { FHE, euint32, externalEuint32 } from "@fhevm/solidity/lib/FHE.sol";
+import { ZamaEthereumConfig } from "@fhevm/solidity/config/ZamaConfig.sol";
 
-    bytes32 private _count;
+contract FHECounterUserDecrypt is ZamaEthereumConfig {
+    euint32 private _count;
 
-    constructor() {
-        assembly ("memory-safe") {
-            sstore(_COPROCESSOR_CONFIG_SLOT, 1)
-            sstore(add(_COPROCESSOR_CONFIG_SLOT, 1), 2)
-            sstore(add(_COPROCESSOR_CONFIG_SLOT, 2), 3)
-        }
-    }
-
-    function getCount() external view returns (bytes32) {
+    function getCount() external view returns (euint32) {
         return _count;
     }
 
-    function increment(bytes32 inputEuint32, bytes calldata inputProof) external {
-        uint32 incrementValue = uint32(uint256(inputEuint32));
-        uint32 nextCount = uint32(uint256(_count)) + incrementValue;
-        _count = bytes32(uint256(nextCount));
-        inputProof;
+    function increment(externalEuint32 inputEuint32, bytes calldata inputProof) external {
+        euint32 encryptedEuint32 = FHE.fromExternal(inputEuint32, inputProof);
+        _count = FHE.add(_count, encryptedEuint32);
+        FHE.allowThis(_count);
+        FHE.allow(_count, msg.sender);
     }
 }

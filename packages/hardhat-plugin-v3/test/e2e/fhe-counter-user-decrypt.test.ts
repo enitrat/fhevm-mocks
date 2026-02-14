@@ -1,15 +1,22 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { FhevmType } from "@fhevm/mock-utils";
-import { ZeroHash } from "ethers";
+import {
+  FhevmType,
+  MockRelayerEncryptedInput,
+} from "@fhevm/mock-utils";
+import { ZeroHash, hexlify } from "ethers";
 
 import {
   withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
 import {
+  LOCAL_ACL_ADDRESS,
+  setupMockInfrastructure,
+} from "./mock-fhevm-infrastructure.ts";
+import { getRequiredArrayValue } from "./required-array-value.ts";
+import {
   deployInitializedE2EContract,
-  encryptSingleHandleInput,
   getRequiredFirstSigner,
   type WaitableTransaction,
   waitForWaitableTransaction,
@@ -23,9 +30,11 @@ type FHECounterUserDecryptContract = {
 };
 
 describe("e2e FHECounterUserDecrypt", () => {
-  it("runs user decrypt flow through the Hardhat v3 runtime using mock decrypt defaults", async () => {
+  it("verifies encrypted uint32 increments as 1 then 3 via coprocessor query and exercises user decrypt plugin paths", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+      const { inputVerifier, coprocessor, relayerProvider } =
+        await setupMockInfrastructure(networkConnection, "FHECounterUserDecrypt");
       const alice = await getRequiredFirstSigner(networkConnection);
 
       const contractFactory = await networkConnection["ethers"].getContractFactory<
@@ -38,28 +47,46 @@ describe("e2e FHECounterUserDecrypt", () => {
         "FHECounterUserDecrypt",
       );
 
-      const encryptedInputOne = await encryptSingleHandleInput(
-        hardhatRuntimeEnvironment,
+      const encryptedInputBuilderOne = new MockRelayerEncryptedInput(
+        relayerProvider,
+        31337,
         contractAddress,
         alice.address,
-        "add32",
-        1,
+        LOCAL_ACL_ADDRESS,
+        inputVerifier,
+      );
+      encryptedInputBuilderOne.add32(1n);
+      const encryptedInputOne = await encryptedInputBuilderOne.encrypt();
+      const handleOne = getRequiredArrayValue(
+        encryptedInputOne["handles"],
+        0,
         "Expected first encrypted handle for first counter increment",
       );
-      const encryptedInputTwo = await encryptSingleHandleInput(
-        hardhatRuntimeEnvironment,
+
+      const encryptedInputBuilderTwo = new MockRelayerEncryptedInput(
+        relayerProvider,
+        31337,
         contractAddress,
         alice.address,
-        "add32",
-        2,
+        LOCAL_ACL_ADDRESS,
+        inputVerifier,
+      );
+      encryptedInputBuilderTwo.add32(2n);
+      const encryptedInputTwo = await encryptedInputBuilderTwo.encrypt();
+      const handleTwo = getRequiredArrayValue(
+        encryptedInputTwo["handles"],
+        0,
         "Expected first encrypted handle for second counter increment",
       );
+
+      const encryptedCountBeforeIncrement = await contract.getCount();
+      assert.equal(encryptedCountBeforeIncrement, ZeroHash);
 
       const increment = contract["increment"];
       await waitForWaitableTransaction(
         increment(
-          encryptedInputOne["handle"],
-          encryptedInputOne["inputProof"],
+          hexlify(handleOne),
+          hexlify(encryptedInputOne["inputProof"]),
         ),
       );
 
@@ -67,12 +94,34 @@ describe("e2e FHECounterUserDecrypt", () => {
 
       await waitForWaitableTransaction(
         increment(
-          encryptedInputTwo["handle"],
-          encryptedInputTwo["inputProof"],
+          hexlify(handleTwo),
+          hexlify(encryptedInputTwo["inputProof"]),
         ),
       );
 
       const encryptedCountAfterIncrementTwo = await contract.getCount();
+      const clearTextValuesAfterIncrementOne = await coprocessor.queryHandlesBytes32AsHex([
+        encryptedCountAfterIncrementOne,
+      ]);
+      const clearTextValueAfterIncrementOneHex = getRequiredArrayValue(
+        clearTextValuesAfterIncrementOne,
+        0,
+        "Expected clear text value after first increment",
+      );
+      const clearCountAfterIncrementOneFromCoprocessor = BigInt(
+        clearTextValueAfterIncrementOneHex,
+      );
+      const clearTextValuesAfterIncrementTwo = await coprocessor.queryHandlesBytes32AsHex([
+        encryptedCountAfterIncrementTwo,
+      ]);
+      const clearTextValueAfterIncrementTwoHex = getRequiredArrayValue(
+        clearTextValuesAfterIncrementTwo,
+        0,
+        "Expected clear text value after second increment",
+      );
+      const clearCountAfterIncrementTwoFromCoprocessor = BigInt(
+        clearTextValueAfterIncrementTwoHex,
+      );
 
       const clearCountAfterIncrementOne = await hardhatRuntimeEnvironment[
         "fhevm"
@@ -112,6 +161,8 @@ describe("e2e FHECounterUserDecrypt", () => {
         365,
       );
 
+      assert.equal(clearCountAfterIncrementOneFromCoprocessor, 1n);
+      assert.equal(clearCountAfterIncrementTwoFromCoprocessor, 3n);
       assert.equal(clearCountAfterIncrementOne, 0n);
       assert.equal(clearCountAfterIncrementTwo, 0n);
       assert.deepEqual(decryptedResults, {});
