@@ -3,6 +3,12 @@ import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import type { HardhatFhevmRuntimeEnvironment } from "../../../../src/types.ts";
 import { createMockFhevmApi } from "../../fhevm-api.ts";
 
+type ConsoleLogCall = readonly unknown[];
+
+/**
+ * Creates a minimal task runtime environment fixture with optional fhevm API
+ * overrides for action-level tests.
+ */
 export function createTaskRuntimeEnvironment(
   fhevmOverrides: Partial<HardhatFhevmRuntimeEnvironment> = {},
 ): HardhatRuntimeEnvironment {
@@ -11,8 +17,8 @@ export function createTaskRuntimeEnvironment(
   } as unknown as HardhatRuntimeEnvironment;
 }
 
-export function captureConsoleLog(): {
-  readonly calls: readonly (readonly unknown[])[];
+function captureConsoleLog(): {
+  readonly calls: readonly ConsoleLogCall[];
   readonly restore: () => void;
 } {
   const calls: unknown[][] = [];
@@ -29,9 +35,13 @@ export function captureConsoleLog(): {
   };
 }
 
+/**
+ * Runs an async action and captures all `console.log` argument lists emitted
+ * during that action.
+ */
 export async function runWithCapturedConsoleLog(
   action: () => Promise<void>,
-): Promise<readonly (readonly unknown[])[]> {
+): Promise<readonly ConsoleLogCall[]> {
   const { calls, restore } = captureConsoleLog();
 
   try {
@@ -43,8 +53,11 @@ export async function runWithCapturedConsoleLog(
   return calls;
 }
 
+/**
+ * Returns the first argument from the first captured `console.log` call.
+ */
 export function getFirstConsoleArgument(
-  calls: readonly (readonly unknown[])[],
+  calls: readonly ConsoleLogCall[],
 ): unknown {
   const firstCall = calls[0];
   if (firstCall === undefined) {

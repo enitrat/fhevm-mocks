@@ -33,6 +33,10 @@ function createRuntimeFixtureBase(): RuntimeFixtureBase {
   };
 }
 
+/**
+ * Creates a hook context fixture with a mock fhevm API and empty hook/network
+ * containers suitable for hook-handler unit tests.
+ */
 export function createHookContext(): HookContext {
   const hookContext: HookContext = {
     ...createRuntimeFixtureBase(),
@@ -44,6 +48,10 @@ export function createHookContext(): HookContext {
   return hookContext;
 }
 
+/**
+ * Creates a minimal Hardhat runtime environment fixture with a mock fhevm API
+ * for unit tests that instantiate `FhevmEnvironment`.
+ */
 export function createHardhatRuntimeEnvironment(): HardhatRuntimeEnvironment {
   const hardhatRuntimeEnvironment: HardhatRuntimeEnvironment = {
     ...createRuntimeFixtureBase(),
