@@ -1,23 +1,76 @@
 # Phase 4 Context: E2E Testing (pass 1/5 - phase-4-e2e)
 
+## ⚠️ CRITICAL STATUS UPDATE ⚠️
+
+**The existing operator tests are FUNDAMENTALLY BROKEN and must be DELETED and rewritten.**
+
+### What's Wrong
+
+All currently implemented operator tests in `packages/hardhat-plugin-v3/test/e2e/operators-*.test.ts`:
+1. Use fixture contracts that perform plaintext arithmetic on zero bytes
+2. Assert `encryptedResult === 0n` which always passes
+3. Never decrypt results, so FHE computation is never validated
+4. Provide ZERO functional assurance
+
+**Example of broken test:**
+```typescript
+// Fixture operates on plaintext (WRONG)
+function add_euint8_euint8(bytes32 lhs, bytes32 rhs, ...) external {
+    uint8 left = uint8(uint256(lhs));   // Mock handles are 0x0
+    uint8 right = uint8(uint256(rhs));  // Mock handles are 0x0
+    _resEuint8 = bytes32(uint256(left + right));  // 0 + 0 = 0
+}
+
+// Test asserts zero (WRONG)
+const encryptedResult = await contract.resEuint8();
+assert.equal(BigInt(encryptedResult), 0n);  // ❌ Always passes
+```
+
+### Required Pattern (from v2)
+
+```typescript
+// Use real FHE operations
+const input = hre.fhevm.createEncryptedInput(contractAddress, alice.address);
+input.add8(80).add8(123);
+const encrypted = await input.encrypt();
+
+await contract.add_euint8_euint8(encrypted.handles[0], encrypted.handles[1], encrypted.inputProof);
+
+// Decrypt and verify computation
+const result = await contract.getResult();
+const clearResult = await hre.fhevm.userDecryptEuint(FhevmType.euint8, result, contractAddress, alice);
+expect(clearResult).to.eq(203);  // ✅ Verifies 80 + 123 = 203
+```
+
+### Immediate Actions Required
+
+1. **DELETE** all broken operator tests and helpers
+2. **STOP** generating new operator tests until this is fixed
+3. **PORT** v2's test contracts that use real FHE operations
+4. **REWRITE** tests to follow decrypt-and-assert pattern
+
+See updated PRD sections 4.2, 4.3, 4.4, and 4.7 for complete requirements.
+
+---
+
 ## Phase Goal (PRD 4.4-4.6)
 This pass captures implementation context for remaining phase-4 E2E work in
 `packages/hardhat-plugin-v3`.
 
 From `scripts/smithers-hh-v3/prompts/prd.md`, the remaining deliverables are:
-- 4.4 operator coverage expansion (comparison + bitwise + special operators)
+- **4.4 operator coverage** - ALL existing tests must be deleted and rewritten with real FHE operations
 - 4.5 randomness tests (including bounded random and snapshot/revert behavior)
 - 4.6 ConfidentialERC20 smoke test
 
 Updated status from workflow feedback:
-- Phase 4 is approximately 40% complete.
-- 4.1 README: complete.
-- 4.2 E2E infrastructure: complete.
-- 4.3 core FHE flow tests: complete.
-- 4.4 operator coverage: ~35% complete (8/21 operators implemented).
-- 4.5 randomness: 0% complete.
-- 4.6 ConfidentialERC20: 0% complete.
-- Next smallest unit: implement `gt`.
+- Phase 4 is approximately **0% complete** (all operator tests are invalid)
+- 4.1 README: complete
+- 4.2 E2E infrastructure: complete
+- 4.3 core FHE flow tests: **NEEDS AUDIT** - may also use broken pattern
+- 4.4 operator coverage: **0% complete** (all 8 operators are smoke tests, not functional tests)
+- 4.5 randomness: 0% complete
+- 4.6 ConfidentialERC20: 0% complete
+- Next smallest unit: **DELETE broken tests, then implement first REAL operator test**
 
 ## Inputs Read
 - `scripts/smithers-hh-v3/prompts/prd.md`
@@ -136,20 +189,35 @@ Current checkout path is `/Users/msaug/zama/hardhat/v-next/hardhat`.
 - `packages/hardhat-plugin/test/hardhat-mock-engine/confidentialERC20/ConfidentialERC20.fixture.ts`
 
 ## Current v3 E2E Coverage Snapshot
+
+**⚠️ ALL OPERATOR TESTS BELOW ARE BROKEN AND MUST BE DELETED ⚠️**
+
 From `packages/hardhat-plugin-v3/test/e2e`:
-- Core flow completed:
-  - `aplusb.test.ts`
-  - `fhe-counter-public-decrypt.test.ts`
-  - `fhe-counter-user-decrypt.test.ts`
-  - `test-acl.test.ts`
-  - `test-fhe-not-initialized.test.ts`
-- Operators implemented (8):
-  - arithmetic: `add`, `sub`, `mul`, `div`, `rem`
-  - comparison: `eq`, `ne`, `ge`
-- Missing operators:
-  - comparison: `gt`, `le`, `lt`
-  - bitwise: `and`, `or`, `xor`, `shl`, `shr`
-  - special: `min`, `max`, `neg`, `not`, `select`
+- Core flow tests (needs audit for decrypt-and-assert):
+  - `aplusb.test.ts` - **AUDIT REQUIRED**: verify uses userDecryptEuint + asserts 203
+  - `fhe-counter-public-decrypt.test.ts` - **AUDIT REQUIRED**: verify uses publicDecryptEuint + asserts incrementing values
+  - `fhe-counter-user-decrypt.test.ts` - **AUDIT REQUIRED**: verify uses userDecryptEuint + asserts incrementing values
+  - `test-acl.test.ts` - **AUDIT REQUIRED**: verify tests both authorized (success) and unauthorized (revert)
+  - `test-fhe-not-initialized.test.ts` - **AUDIT REQUIRED**: verify tests assertCoprocessorInitialized revert
+- Operators implemented (ALL BROKEN - DELETE):
+  - ❌ `operators-arithmetic-add.test.ts` - asserts 0, no decrypt
+  - ❌ `operators-arithmetic-sub.test.ts` - asserts 0, no decrypt
+  - ❌ `operators-arithmetic-mul.test.ts` - asserts 0, no decrypt
+  - ❌ `operators-arithmetic-div.test.ts` - asserts 0, no decrypt
+  - ❌ `operators-arithmetic-rem.test.ts` - asserts 0, no decrypt
+  - ❌ `operators-comparison-eq.test.ts` - asserts 0, no decrypt
+  - ❌ `operators-comparison-ne.test.ts` - asserts 0, no decrypt
+  - ❌ `operators-comparison-ge.test.ts` - asserts 0, no decrypt
+- Files to DELETE:
+  - All `operators-*.test.ts` files
+  - `operators-arithmetic-helpers.ts`
+  - `operators-comparison-helpers.ts`
+  - `fixture-project/contracts/TestOperatorArithmetic.sol`
+- Missing operators (to implement AFTER deletion):
+  - arithmetic: add, sub, mul, div, rem (5 total - rewrite from scratch)
+  - comparison: eq, ne, ge, gt, le, lt (6 total - rewrite from scratch)
+  - bitwise: and, or, xor, shl, shr (5 total)
+  - special: min, max, neg, not, select (5 total)
 - Missing suites:
   - randomness suite (PRD 4.5)
   - ConfidentialERC20 smoke suite (PRD 4.6)
@@ -165,7 +233,8 @@ From `packages/hardhat-plugin-v3/test/e2e`:
   - stable export surface for contracts/relayer/utils imports in E2E tests
 
 ## Next Smallest Unit
-Implement `gt` operator test next in
-`packages/hardhat-plugin-v3/test/e2e/operators-comparison-gt.test.ts`,
-mirroring helper usage from
-`packages/hardhat-plugin-v3/test/e2e/operators-comparison-helpers.ts`.
+**DELETE all broken operator tests first**, then audit core flow tests (4.3) to verify
+they use decrypt-and-assert pattern. If core flow tests are valid, proceed to rewrite
+first operator test using v2's pattern.
+
+Reference v2's `AplusB.ts` for correct E2E test structure with real FHE operations.
