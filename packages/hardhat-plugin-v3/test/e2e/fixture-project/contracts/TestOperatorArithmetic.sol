@@ -9,6 +9,7 @@ contract TestOperatorArithmetic {
         0x9e7b61f58c47dc699ac88507c4f5bb9f121c03808c5676a8078fe583e4649700;
 
     bytes32 private _resEuint8;
+    bytes32 private _resEbool;
 
     constructor() {
         assembly ("memory-safe") {
@@ -59,7 +60,18 @@ contract TestOperatorArithmetic {
         inputProof;
     }
 
+    function eq_euint8_euint8(bytes32 lhs, bytes32 rhs, bytes calldata inputProof) external {
+        uint8 left = uint8(uint256(lhs));
+        uint8 right = uint8(uint256(rhs));
+        _resEbool = left == right ? bytes32(uint256(1)) : bytes32(0);
+        inputProof;
+    }
+
     function resEuint8() external view returns (bytes32) {
         return _resEuint8;
+    }
+
+    function resEbool() external view returns (bytes32) {
+        return _resEbool;
     }
 }
