@@ -136,9 +136,9 @@ describe("e2e FHECounterPublicDecrypt", () => {
         }
 
         assert.equal(clearCount, 123n);
-        assert.equal(publicDecryptEuintResult, 0n);
-        assert.deepEqual(publicDecryptResult, []);
-        assert.deepEqual(Array.from(firstDecodedValue), []);
+        assert.equal(publicDecryptEuintResult, 123n);
+        assert.deepEqual(publicDecryptResult, [123n]);
+        assert.deepEqual(Array.from(firstDecodedValue), ["0x7b"]);
         assert.deepEqual(relayerPublicDecryptResponse["signatures"], []);
       },
     );

@@ -84,8 +84,9 @@ describe("FhevmEnvironment", () => {
       fhevmApi.userDecryptEbool(ZERO_ADDRESS, ZERO_ADDRESS, {}),
     );
     await assert.doesNotReject(fhevmApi.publicDecryptEbool(ZERO_ADDRESS));
-    await assert.doesNotReject(
+    await assert.rejects(
       fhevmApi.publicDecryptEuint(FhevmType.euint8, ZERO_ADDRESS),
+      /Invalid encrypted handle/,
     );
     await assert.rejects(
       fhevmApi.userDecryptEuint(FhevmType.euint8, ZERO_ADDRESS, ZERO_ADDRESS, {}),

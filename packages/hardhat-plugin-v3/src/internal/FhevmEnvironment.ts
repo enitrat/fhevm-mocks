@@ -1,12 +1,15 @@
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import {
   FhevmHandleCoder,
+  FhevmHandle,
+  FhevmType,
   FhevmDBMap,
   getCoprocessorConfig as readCoprocessorConfig,
   MockCoprocessor,
+  relayer,
 } from "@fhevm/mock-utils";
 import type { CoprocessorConfig, MinimalProvider } from "@fhevm/mock-utils";
-import { BrowserProvider, Contract, Interface, ZeroAddress, getAddress, isAddress } from "ethers";
+import { BrowserProvider, Contract, Interface, ZeroAddress, getAddress, hexlify, isAddress } from "ethers";
 
 import { HardhatFhevmError } from "../error.js";
 import type {
@@ -282,6 +285,95 @@ async function queryHandleClearTextHex(
   });
 }
 
+function normalizeHandleBytes32Hex(handle: string | Uint8Array): string {
+  const handleBytes32Hex = hexlify(handle);
+  if (handleBytes32Hex.length !== ZERO_HASH.length) {
+    throw new HardhatFhevmError(
+      `Invalid encrypted handle '${handleBytes32Hex}', expected a bytes32 hex string`,
+    );
+  }
+
+  return handleBytes32Hex;
+}
+
+async function queryHandlesClearTextHex(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  handlesBytes32: readonly string[],
+): Promise<readonly string[]> {
+  if (handlesBytes32.length === 0) {
+    return [];
+  }
+
+  const activeMockCoprocessor = getActiveMockCoprocessor();
+  if (activeMockCoprocessor !== undefined) {
+    return activeMockCoprocessor.queryHandlesBytes32AsHex([...handlesBytes32]);
+  }
+
+  return withProviderConnection(hardhatRuntimeEnvironment, async (provider) => {
+    const eip1193Provider = toEip1193Provider(provider);
+    const result = await eip1193Provider.request({
+      method: relayer.FHEVM_GET_CLEAR_TEXT,
+      params: [handlesBytes32],
+    });
+
+    if (Array.isArray(result) === false) {
+      throw new HardhatFhevmError(
+        `Expected ${relayer.FHEVM_GET_CLEAR_TEXT} response to be an array`,
+      );
+    }
+
+    return result.map((value, index) => {
+      const handleBytes32 = handlesBytes32[index];
+      if (handleBytes32 === undefined) {
+        throw new HardhatFhevmError(
+          `Expected ${relayer.FHEVM_GET_CLEAR_TEXT} clear text handle at index ${index}`,
+        );
+      }
+
+      if (typeof value !== "string") {
+        throw new HardhatFhevmError(
+          `Expected ${relayer.FHEVM_GET_CLEAR_TEXT} clear text for handle '${handleBytes32}' to be a hex string`,
+        );
+      }
+      return value;
+    });
+  });
+}
+
+function toPublicDecryptScalar(
+  handleBytes32: string,
+  clearTextHex: string,
+): bigint | boolean | string {
+  if (clearTextHex === "0x") {
+    throw new HardhatFhevmError(
+      `No decrypted value found for handle '${handleBytes32}'`,
+    );
+  }
+
+  let fhevmType: FhevmType;
+  try {
+    fhevmType = FhevmHandle.fromBytes32Hex(handleBytes32)["fhevmType"];
+  } catch (error) {
+    const parentError = error instanceof Error ? error : undefined;
+    throw new HardhatFhevmError(
+      `Invalid encrypted handle '${handleBytes32}'`,
+      parentError,
+    );
+  }
+
+  const clearTextValue = BigInt(clearTextHex);
+  if (fhevmType === FhevmType.ebool) {
+    return clearTextValue === 1n;
+  }
+
+  if (fhevmType === FhevmType.eaddress) {
+    const clearAddress = `0x${clearTextValue.toString(16).padStart(40, "0")}`;
+    return getAddress(clearAddress);
+  }
+
+  return clearTextValue;
+}
+
 export class FhevmEnvironment {
   public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 
@@ -409,8 +501,29 @@ export class FhevmEnvironment {
       async userDecrypt() {
         return {};
       },
-      async publicDecrypt() {
-        return [];
+      async publicDecrypt(handles) {
+        if (handles.length === 0) {
+          return [];
+        }
+
+        const handlesBytes32 = handles.map((handle) =>
+          normalizeHandleBytes32Hex(handle),
+        );
+        const clearTextHexValues = await queryHandlesClearTextHex(
+          hardhatRuntimeEnvironment,
+          handlesBytes32,
+        );
+
+        return clearTextHexValues.map((clearTextHex, index) => {
+          const handleBytes32 = handlesBytes32[index];
+          if (handleBytes32 === undefined) {
+            throw new HardhatFhevmError(
+              "Encountered unexpected decrypted handle index mismatch",
+            );
+          }
+
+          return toPublicDecryptScalar(handleBytes32, clearTextHex);
+        });
       },
       async userDecryptEbool() {
         return false;
@@ -430,8 +543,18 @@ export class FhevmEnvironment {
         );
         return BigInt(clearTextHex);
       },
-      async publicDecryptEuint() {
-        return 0n;
+      async publicDecryptEuint(
+        _fhevmType,
+        handleBytes32: string,
+      ) {
+        const [decryptedValue] = await this.publicDecrypt([handleBytes32]);
+        if (typeof decryptedValue !== "bigint") {
+          throw new HardhatFhevmError(
+            `Unexpected decrypted value type for handle '${handleBytes32}', expected bigint`,
+          );
+        }
+
+        return decryptedValue;
       },
       async userDecryptEaddress() {
         return ZERO_ADDRESS;
