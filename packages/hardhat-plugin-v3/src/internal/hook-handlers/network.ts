@@ -8,10 +8,11 @@ import type {
   JsonRpcResponse,
   SuccessfulJsonRpcResponse,
 } from "hardhat/types/providers";
-import { HardhatError } from "@nomicfoundation/hardhat-errors";
 import { AbiCoder } from "ethers";
+import { HardhatError } from "@nomicfoundation/hardhat-errors";
 
 import { relayer } from "@fhevm/mock-utils";
+import type { HardhatFhevmRuntimeEnvironment } from "../../types.js";
 import { fhevmContext } from "./hre.js";
 
 const ETH_ESTIMATE_GAS_METHOD = "eth_estimateGas" as const;
@@ -214,7 +215,7 @@ async function handleRelayerMetadataRequest<
   jsonRpcRequest: JsonRpcRequest,
   next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
-  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
+  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined(context);
   if (relayerMetadataMethod === undefined) {
     return passthroughRequest(
       context,
@@ -248,9 +249,17 @@ async function handleRelayerV1UserDecryptRequest<
     );
   }
 
-  const decryptedResults = await fhevmContext
-    .get()
-    .externalFhevmApi.userDecrypt(
+  const fhevmApi = getFhevmApiOrUndefined(context);
+  if (fhevmApi === undefined) {
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
+  }
+
+  const decryptedResults = await fhevmApi.userDecrypt(
       payload.handleContractPairs,
       "",
       payload.publicKey,
@@ -299,9 +308,17 @@ async function handleRelayerV1PublicDecryptRequest<
     );
   }
 
-  const decryptedValues = await fhevmContext
-    .get()
-    .externalFhevmApi.publicDecrypt(payload.ciphertextHandles);
+  const fhevmApi = getFhevmApiOrUndefined(context);
+  if (fhevmApi === undefined) {
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
+  }
+
+  const decryptedValues = await fhevmApi.publicDecrypt(payload.ciphertextHandles);
   const normalizedDecryptedValues = decryptedValues.map((decryptedValue) =>
     serializeAsHex(decryptedValue),
   );
@@ -374,34 +391,22 @@ function createSuccessfulResponse(
   };
 }
 
-function getRelayerMetadataMethodOrUndefined():
+function getRelayerMetadataMethodOrUndefined(
+  context: HookContext,
+):
   | RelayerMetadataMethod
   | undefined {
-  try {
-    const runtimeEnvironment: unknown = fhevmContext.get().externalFhevmApi;
-    if (isRecord(runtimeEnvironment) === false) {
-      return undefined;
-    }
-
-    const method = runtimeEnvironment[METHOD_GET_RELAYER_METADATA];
-
-    if (typeof method !== "function") {
-      return undefined;
-    }
-
-    return async () => method.call(runtimeEnvironment);
-  } catch (error) {
-    if (
-      HardhatError.isHardhatError(
-        error,
-        HardhatError.ERRORS.CORE.INTERNAL.ASSERTION_ERROR,
-      )
-    ) {
-      return undefined;
-    }
-
-    throw error;
+  const runtimeEnvironment: unknown = getFhevmApiOrUndefined(context);
+  if (isRecord(runtimeEnvironment) === false) {
+    return undefined;
   }
+
+  const method = runtimeEnvironment[METHOD_GET_RELAYER_METADATA];
+  if (typeof method !== "function") {
+    return undefined;
+  }
+
+  return async () => method.call(runtimeEnvironment);
 }
 
 function getSingleRequestParam(jsonRpcRequest: JsonRpcRequest): unknown {
@@ -438,19 +443,20 @@ async function handleEthSendTransactionRequest<
       next,
     );
   } catch (error) {
-    await mutateEthSendTransactionErrorMessage(error);
+    await mutateEthSendTransactionErrorMessage(context, error);
     throw error;
   }
 }
 
 async function mutateEthSendTransactionErrorMessage(
+  context: HookContext,
   error: unknown,
 ): Promise<void> {
   if (isErrorWithMessage(error) === false) {
     return;
   }
 
-  const fhevmApi = getFhevmApiOrUndefined();
+  const fhevmApi = getFhevmApiOrUndefined(context);
   if (fhevmApi === undefined) {
     return;
   }
@@ -483,7 +489,7 @@ async function handleEvmRevertRequest<ChainTypeT extends ChainType | string>(
     next,
   );
 
-  const handleEvmRevertMethod = getHandleEvmRevertMethodOrUndefined();
+  const handleEvmRevertMethod = getHandleEvmRevertMethodOrUndefined(context);
   if (handleEvmRevertMethod === undefined) {
     return jsonRpcResponse;
   }
@@ -535,9 +541,17 @@ function extractParsedErrorMessage(parsedError: unknown): string | undefined {
   return undefined;
 }
 
-function getFhevmApiOrUndefined() {
+function getFhevmApiOrUndefined(
+  context: HookContext,
+): HardhatFhevmRuntimeEnvironment | undefined {
+  const contextApi = context["fhevm"];
+  if (contextApi !== undefined) {
+    return contextApi;
+  }
+
   try {
-    return fhevmContext.get().externalFhevmApi;
+    const fhevmEnvironment = fhevmContext["get"]();
+    return fhevmEnvironment["externalFhevmApi"];
   } catch (error) {
     if (
       HardhatError.isHardhatError(
@@ -552,10 +566,12 @@ function getFhevmApiOrUndefined() {
   }
 }
 
-function getHandleEvmRevertMethodOrUndefined():
+function getHandleEvmRevertMethodOrUndefined(
+  context: HookContext,
+):
   | HandleEvmRevertMethod
   | undefined {
-  const runtimeEnvironment: unknown = getFhevmApiOrUndefined();
+  const runtimeEnvironment: unknown = getFhevmApiOrUndefined(context);
   if (isRecord(runtimeEnvironment) === false) {
     return undefined;
   }
