@@ -73,9 +73,27 @@ export function defineBinaryEuint8OperatorE2ETest(
 }
 
 /**
+ * Registers an E2E test case for a binary `euint32 -> euint32` operator.
+ */
+export function defineBinaryEuint32OperatorE2ETest(
+  definition: BinaryOperatorE2ETestDefinition<bigint>,
+): void {
+  defineBinaryOperatorE2ETest(definition);
+}
+
+/**
  * Registers an E2E test case for a binary `euint8 -> ebool` operator.
  */
 export function defineBinaryEboolOperatorE2ETest(
+  definition: BinaryOperatorE2ETestDefinition<boolean>,
+): void {
+  defineBinaryOperatorE2ETest(definition);
+}
+
+/**
+ * Registers an E2E test case for a binary `euint32 -> ebool` operator.
+ */
+export function defineBinaryEboolFromEuint32OperatorE2ETest(
   definition: BinaryOperatorE2ETestDefinition<boolean>,
 ): void {
   defineBinaryOperatorE2ETest(definition);
