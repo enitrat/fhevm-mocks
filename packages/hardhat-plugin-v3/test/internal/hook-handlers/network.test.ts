@@ -1053,36 +1053,38 @@ describe("network hook handlers", () => {
       readonly metadata: Record<string, unknown>;
     }[] = [];
 
-    setActiveMockCoprocessor({
-      async computeCoprocessorSignatures(
-        _handlesBytes32List: readonly Uint8Array[],
-        contractChainId: number,
-        contractAddress: string,
-        userAddress: string,
-        extraData: string,
-      ) {
-        observedContractChainId = contractChainId;
-        observedContractAddress = contractAddress;
-        observedUserAddress = userAddress;
-        observedExtraData = extraData;
+    setActiveMockCoprocessor(
+      createMockCoprocessor({
+        async computeCoprocessorSignatures(
+          _handlesBytes32List: readonly Uint8Array[],
+          contractChainId: number,
+          contractAddress: string,
+          userAddress: string,
+          extraData: string,
+        ) {
+          observedContractChainId = contractChainId;
+          observedContractAddress = contractAddress;
+          observedUserAddress = userAddress;
+          observedExtraData = extraData;
 
-        return {
-          handles: ["1111"],
-          signatures: ["0xdeadbeef"],
-        };
-      },
-      async insertHandleBytes32(
-        handle: string,
-        clearTextValue: string,
-        metadata: unknown,
-      ) {
-        insertedHandles.push({
-          handle,
-          clearTextValue,
-          metadata: metadata as Record<string, unknown>,
-        });
-      },
-    } as unknown as MockCoprocessor);
+          return {
+            handles: ["1111"],
+            signatures: ["0xdeadbeef"],
+          };
+        },
+        async insertHandleBytes32(
+          handle: string,
+          clearTextValue: string,
+          metadata: unknown,
+        ) {
+          insertedHandles.push({
+            handle,
+            clearTextValue,
+            metadata: metadata as Record<string, unknown>,
+          });
+        },
+      }),
+    );
 
     const actualResponse = await onRequest(
       hookContext,
@@ -1148,13 +1150,15 @@ describe("network hook handlers", () => {
       }),
     };
 
-    setActiveMockCoprocessor({
-      async computeCoprocessorSignatures() {
-        throw new Error(
-          "Expected ACL mismatch to fail before coprocessor signature computation",
-        );
-      },
-    } as unknown as MockCoprocessor);
+    setActiveMockCoprocessor(
+      createMockCoprocessor({
+        async computeCoprocessorSignatures() {
+          throw new Error(
+            "Expected ACL mismatch to fail before coprocessor signature computation",
+          );
+        },
+      }),
+    );
 
     await assert.rejects(
       onRequest(
@@ -1224,12 +1228,14 @@ describe("network hook handlers", () => {
     let nextInvocationCount = 0;
     let queriedHandles: readonly string[] | undefined;
 
-    setActiveMockCoprocessor({
-      async queryHandlesBytes32AsHex(handles: readonly string[]) {
-        queriedHandles = handles;
-        return ["0x01", "0x02"];
-      },
-    } as unknown as MockCoprocessor);
+    setActiveMockCoprocessor(
+      createMockCoprocessor({
+        async queryHandlesBytes32AsHex(handles: readonly string[]) {
+          queriedHandles = handles;
+          return ["0x01", "0x02"];
+        },
+      }),
+    );
 
     const actualResponse = await onRequest(
       hookContext,
@@ -1327,6 +1333,30 @@ describe("network hook handlers", () => {
     );
   });
 });
+
+type MockCoprocessorMethods = Pick<
+  MockCoprocessor,
+  "computeCoprocessorSignatures" | "insertHandleBytes32" | "queryHandlesBytes32AsHex"
+>;
+
+function createMockCoprocessor(
+  overrides: Partial<MockCoprocessorMethods>,
+): MockCoprocessor {
+  const defaults: MockCoprocessorMethods = {
+    async computeCoprocessorSignatures() {
+      throw new Error("Mock coprocessor signature computation was not configured");
+    },
+    async insertHandleBytes32() {},
+    async queryHandlesBytes32AsHex() {
+      return [];
+    },
+  };
+
+  return {
+    ...defaults,
+    ...overrides,
+  } as unknown as MockCoprocessor;
+}
 
 async function getNetworkHookHandlers(): Promise<{
   readonly newConnection: NonNullable<NetworkHooks["newConnection"]>;
