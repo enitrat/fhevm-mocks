@@ -1,6 +1,6 @@
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
-import type { HardhatFhevmRuntimeEnvironment } from "../../../../src/types.js";
+import type { HardhatFhevmRuntimeEnvironment } from "../../../../src/types.ts";
 import { createMockFhevmApi } from "../../fhevm-api.ts";
 
 export function createTaskRuntimeEnvironment(

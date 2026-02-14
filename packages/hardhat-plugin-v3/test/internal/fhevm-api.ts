@@ -1,6 +1,6 @@
 import { FhevmHandleCoder } from "@fhevm/mock-utils";
 
-import type { HardhatFhevmRuntimeEnvironment } from "../../src/types.js";
+import type { HardhatFhevmRuntimeEnvironment } from "../../src/types.ts";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
 const ZERO_PRIVATE_KEY =
