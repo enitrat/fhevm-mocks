@@ -4,8 +4,7 @@ import { describe, it } from "node:test";
 import { FhevmType } from "@fhevm/mock-utils";
 
 import {
-  compileE2EFixtureProject,
-  createE2EFixtureHardhatRuntimeEnvironment,
+  withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
 import {
   encryptSingleHandleInput,
@@ -27,14 +26,8 @@ type APlusBContract = {
 
 describe("e2e AplusB", () => {
   it("runs encrypt -> compute -> decrypt through the Hardhat v3 runtime using mock decrypt defaults", async () => {
-    const hardhatRuntimeEnvironment =
-      await createE2EFixtureHardhatRuntimeEnvironment();
-
-    await compileE2EFixtureProject(hardhatRuntimeEnvironment);
-
-    const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
-
-    try {
+    await withE2EFixtureNetworkConnection(
+      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
       const alice = await getRequiredFirstSigner(networkConnection);
       const contractFactory = await networkConnection["ethers"].getContractFactory<
         [],
@@ -90,8 +83,7 @@ describe("e2e AplusB", () => {
       );
 
       assert.equal(clearAPlusB, 0n);
-    } finally {
-      await networkConnection.close();
-    }
+      },
+    );
   });
 });

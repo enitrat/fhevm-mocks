@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  compileE2EFixtureProject,
-  createE2EFixtureHardhatRuntimeEnvironment,
+  withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
 import { getRequiredFirstSigner } from "./scenario-helpers.ts";
 
@@ -17,14 +16,8 @@ const NOT_INITIALIZED_ERROR_PATTERN =
 
 describe("e2e TestFHENotInitialized", () => {
   it("fails coprocessor initialization checks for uninitialized contracts", async () => {
-    const hardhatRuntimeEnvironment =
-      await createE2EFixtureHardhatRuntimeEnvironment();
-
-    await compileE2EFixtureProject(hardhatRuntimeEnvironment);
-
-    const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
-
-    try {
+    await withE2EFixtureNetworkConnection(
+      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
       const alice = await getRequiredFirstSigner(networkConnection);
 
       const contractFactory = await networkConnection["ethers"].getContractFactory<
@@ -50,8 +43,7 @@ describe("e2e TestFHENotInitialized", () => {
         ),
         NOT_INITIALIZED_ERROR_PATTERN,
       );
-    } finally {
-      await networkConnection.close();
-    }
+      },
+    );
   });
 });

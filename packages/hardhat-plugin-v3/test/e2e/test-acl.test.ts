@@ -5,8 +5,7 @@ import { FhevmType } from "@fhevm/mock-utils";
 import { ZeroHash } from "ethers";
 
 import {
-  compileE2EFixtureProject,
-  createE2EFixtureHardhatRuntimeEnvironment,
+  withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
 import {
   encryptSingleHandleInput,
@@ -32,14 +31,8 @@ type TestACLContract = {
 
 describe("e2e TestACL", () => {
   it("enforces signer ownership for encrypted input and allows delegated increment", async () => {
-    const hardhatRuntimeEnvironment =
-      await createE2EFixtureHardhatRuntimeEnvironment();
-
-    await compileE2EFixtureProject(hardhatRuntimeEnvironment);
-
-    const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
-
-    try {
+    await withE2EFixtureNetworkConnection(
+      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
       const alice = await getRequiredFirstSigner(networkConnection);
       const bob = await getRequiredSignerAtIndex(networkConnection, 1);
 
@@ -120,8 +113,7 @@ describe("e2e TestACL", () => {
 
       assert.equal(clearCountAlice, 0n);
       assert.equal(clearCountBob, 0n);
-    } finally {
-      await networkConnection.close();
-    }
+      },
+    );
   });
 });

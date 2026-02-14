@@ -88,3 +88,33 @@ export async function compileE2EFixtureProject(
     await releaseCompileLock();
   }
 }
+
+type E2EFixtureNetworkConnection = Awaited<
+  ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
+>;
+
+/**
+ * Creates a fixture runtime, compiles the fixture project, opens a network
+ * connection, and guarantees the connection is closed after the callback.
+ */
+export async function withE2EFixtureNetworkConnection<Result>(
+  run: (params: {
+    readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+    readonly networkConnection: E2EFixtureNetworkConnection;
+  }) => Promise<Result>,
+): Promise<Result> {
+  const hardhatRuntimeEnvironment =
+    await createE2EFixtureHardhatRuntimeEnvironment();
+  await compileE2EFixtureProject(hardhatRuntimeEnvironment);
+
+  const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
+
+  try {
+    return await run({
+      hardhatRuntimeEnvironment,
+      networkConnection,
+    });
+  } finally {
+    await networkConnection.close();
+  }
+}

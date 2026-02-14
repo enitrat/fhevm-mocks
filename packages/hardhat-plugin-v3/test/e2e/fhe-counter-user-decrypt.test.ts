@@ -5,8 +5,7 @@ import { FhevmType } from "@fhevm/mock-utils";
 import { ZeroHash } from "ethers";
 
 import {
-  compileE2EFixtureProject,
-  createE2EFixtureHardhatRuntimeEnvironment,
+  withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
 import {
   encryptSingleHandleInput,
@@ -26,14 +25,8 @@ type FHECounterUserDecryptContract = {
 
 describe("e2e FHECounterUserDecrypt", () => {
   it("runs user decrypt flow through the Hardhat v3 runtime using mock decrypt defaults", async () => {
-    const hardhatRuntimeEnvironment =
-      await createE2EFixtureHardhatRuntimeEnvironment();
-
-    await compileE2EFixtureProject(hardhatRuntimeEnvironment);
-
-    const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
-
-    try {
+    await withE2EFixtureNetworkConnection(
+      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
       const alice = await getRequiredFirstSigner(networkConnection);
 
       const contractFactory = await networkConnection["ethers"].getContractFactory<
@@ -124,8 +117,7 @@ describe("e2e FHECounterUserDecrypt", () => {
       assert.equal(clearCountAfterIncrementOne, 0n);
       assert.equal(clearCountAfterIncrementTwo, 0n);
       assert.deepEqual(decryptedResults, {});
-    } finally {
-      await networkConnection.close();
-    }
+      },
+    );
   });
 });
