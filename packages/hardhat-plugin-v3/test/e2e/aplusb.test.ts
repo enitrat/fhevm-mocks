@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { MockRelayerEncryptedInput } from "@fhevm/mock-utils";
 import { hexlify } from "ethers";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import {
-  LOCAL_ACL_ADDRESS,
-  LOCAL_CHAIN_ID,
-  setupMockInfrastructure,
-} from "./mock-fhevm-infrastructure.ts";
+import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
@@ -32,8 +27,8 @@ describe("e2e AplusB", () => {
   it("decrypts uint8 add result as 80 + 123 = 203", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-        const { alice, inputVerifier, coprocessor, relayerProvider } =
-          await setupMockInfrastructure(networkConnection, "APlusB");
+        const { alice, coprocessor } =
+          await setupMockInfrastructure(networkConnection);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
           [],
@@ -45,13 +40,9 @@ describe("e2e AplusB", () => {
           "APlusB",
         );
 
-        const encryptedInputA = new MockRelayerEncryptedInput(
-          relayerProvider,
-          LOCAL_CHAIN_ID,
+        const encryptedInputA = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
-          LOCAL_ACL_ADDRESS,
-          inputVerifier,
         );
         encryptedInputA.add8(80n);
         const encryptedValuesA = await encryptedInputA.encrypt();
@@ -66,13 +57,9 @@ describe("e2e AplusB", () => {
           setA(hexlify(handleA), hexlify(encryptedValuesA["inputProof"])),
         );
 
-        const encryptedInputB = new MockRelayerEncryptedInput(
-          relayerProvider,
-          LOCAL_CHAIN_ID,
+        const encryptedInputB = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
-          LOCAL_ACL_ADDRESS,
-          inputVerifier,
         );
         encryptedInputB.add8(123n);
         const encryptedValuesB = await encryptedInputB.encrypt();

@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 
 import {
-  contracts,
   FhevmDBMap,
-  FhevmHandle,
   MockCoprocessor,
   minimalProviderSend,
-  relayer,
   setInitializableStorage,
   setOwnableStorage,
   type MinimalProvider,
@@ -15,12 +12,11 @@ import aclArtifactJson from "@fhevm/host-contracts/artifacts/contracts/ACL.sol/A
 import fhevmExecutorArtifactJson from "@fhevm/host-contracts/artifacts/contracts/FHEVMExecutor.sol/FHEVMExecutor.json" with { type: "json" };
 import hcuLimitArtifactJson from "@fhevm/host-contracts/artifacts/contracts/HCULimit.sol/HCULimit.json" with { type: "json" };
 import inputVerifierArtifactJson from "@fhevm/host-contracts/artifacts/contracts/InputVerifier.sol/InputVerifier.json" with { type: "json" };
-import { Contract, getBytes, isAddress } from "ethers";
+import { Contract, isAddress } from "ethers";
 import type { InterfaceAbi } from "ethers";
 
 import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
 import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   getRequiredFirstSigner,
   waitForUnknownWaitableTransaction,
@@ -58,7 +54,6 @@ type SignerType = Awaited<
   ReturnType<E2EFixtureNetworkConnection["ethers"]["getSigners"]>
 >[number];
 
-type InputVerifierType = Awaited<ReturnType<typeof contracts.InputVerifier.create>>;
 type CoprocessorType = Awaited<ReturnType<typeof MockCoprocessor.create>>;
 
 /**
@@ -67,9 +62,7 @@ type CoprocessorType = Awaited<ReturnType<typeof MockCoprocessor.create>>;
 export type FhevmMockInfrastructure = {
   readonly alice: SignerType;
   readonly provider: MinimalProvider;
-  readonly inputVerifier: InputVerifierType;
   readonly coprocessor: CoprocessorType;
-  readonly relayerProvider: MinimalProvider;
 };
 
 function asContractArtifact(value: unknown, label: string): ContractArtifact {
@@ -142,82 +135,11 @@ function assertIsAddress(
   }
 }
 
-function createRelayerProvider(
-  coprocessor: CoprocessorType,
-  harnessName: string,
-): MinimalProvider {
-  return {
-    request: async (request): Promise<unknown> => {
-      if (request.method !== relayer.RELAYER_V1_INPUT_PROOF) {
-        throw new Error(
-          `Unsupported relayer method ${request.method} in ${harnessName} E2E harness`,
-        );
-      }
-
-      const params = request.params;
-      if (Array.isArray(params) === false) {
-        throw new Error("Expected relayer input-proof params array");
-      }
-
-      const payloadCandidate = params[0];
-      if (payloadCandidate === undefined) {
-        throw new Error("Expected relayer input-proof payload");
-      }
-      relayer.assertIsMockRelayerV1InputProofPayload(payloadCandidate);
-      const payload = payloadCandidate;
-
-      const contractChainId = Number(BigInt(payload["contractChainId"]));
-      const handlesBytes32List = FhevmHandle.computeHandles(
-        getBytes(payload["ciphertextWithInputVerification"]),
-        payload["mockData"]["fhevmTypes"],
-        payload["mockData"]["aclContractAddress"],
-        contractChainId,
-        0,
-      );
-
-      const response = await coprocessor.computeCoprocessorSignatures(
-        handlesBytes32List,
-        contractChainId,
-        payload["contractAddress"],
-        payload["userAddress"],
-        payload["extraData"],
-      );
-
-      for (let index = 0; index < response["handles"].length; index += 1) {
-        const handle = getRequiredArrayValue(
-          response["handles"],
-          index,
-          "Expected coprocessor response handle",
-        );
-        const clearTextValue = getRequiredArrayValue(
-          payload["mockData"]["clearTextValuesBigIntHex"],
-          index,
-          "Expected clear text value for handle",
-        );
-        const metadata = getRequiredArrayValue(
-          payload["mockData"]["metadatas"],
-          index,
-          "Expected metadata for handle",
-        );
-
-        await coprocessor.insertHandleBytes32(
-          `0x${handle}`,
-          clearTextValue,
-          metadata,
-        );
-      }
-
-      return response;
-    },
-  };
-}
-
 /**
- * Boots the local mock FHEVM contracts and relayer provider for an E2E scenario.
+ * Boots the local mock FHEVM contracts and coprocessor for an E2E scenario.
  */
 export async function setupMockInfrastructure(
   networkConnection: E2EFixtureNetworkConnection,
-  harnessName: string,
 ): Promise<FhevmMockInfrastructure> {
   const alice = await getRequiredFirstSigner(networkConnection);
   const provider = asMinimalProvider(networkConnection["provider"]);
@@ -302,15 +224,6 @@ export async function setupMockInfrastructure(
     "InputVerifier.initializeFromEmptyProxy() transaction response",
   );
 
-  const inputVerifier = await contracts.InputVerifier.create(
-    networkConnection["ethers"]["provider"],
-    inputVerifierAddress,
-    undefined,
-    {
-      signers: [alice],
-    },
-  );
-
   const db = new FhevmDBMap();
   await db.init(0);
 
@@ -325,13 +238,9 @@ export async function setupMockInfrastructure(
   );
   setActiveMockCoprocessor(coprocessor);
 
-  const relayerProvider = createRelayerProvider(coprocessor, harnessName);
-
   return {
     alice,
     provider,
-    inputVerifier,
     coprocessor,
-    relayerProvider,
   };
 }

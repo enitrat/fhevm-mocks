@@ -3,18 +3,13 @@ import { describe, it } from "node:test";
 
 import {
   FhevmType,
-  MockRelayerEncryptedInput,
 } from "@fhevm/mock-utils";
 import { ZeroHash, hexlify } from "ethers";
 
 import {
   withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
-import {
-  LOCAL_ACL_ADDRESS,
-  LOCAL_CHAIN_ID,
-  setupMockInfrastructure,
-} from "./mock-fhevm-infrastructure.ts";
+import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
@@ -35,8 +30,8 @@ describe("e2e FHECounterUserDecrypt", () => {
   it("verifies encrypted uint32 increments as 1 then 3 via coprocessor query and exercises user decrypt plugin paths", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-        const { alice, inputVerifier, coprocessor, relayerProvider } =
-          await setupMockInfrastructure(networkConnection, "FHECounterUserDecrypt");
+        const { alice, coprocessor } =
+          await setupMockInfrastructure(networkConnection);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
           [],
@@ -48,13 +43,11 @@ describe("e2e FHECounterUserDecrypt", () => {
           "FHECounterUserDecrypt",
         );
 
-        const encryptedInputBuilderOne = new MockRelayerEncryptedInput(
-          relayerProvider,
-          LOCAL_CHAIN_ID,
+        const encryptedInputBuilderOne = hardhatRuntimeEnvironment[
+          "fhevm"
+        ].createEncryptedInput(
           contractAddress,
           alice.address,
-          LOCAL_ACL_ADDRESS,
-          inputVerifier,
         );
         encryptedInputBuilderOne.add32(1n);
         const encryptedInputOne = await encryptedInputBuilderOne.encrypt();
@@ -64,13 +57,11 @@ describe("e2e FHECounterUserDecrypt", () => {
           "Expected first encrypted handle for first counter increment",
         );
 
-        const encryptedInputBuilderTwo = new MockRelayerEncryptedInput(
-          relayerProvider,
-          LOCAL_CHAIN_ID,
+        const encryptedInputBuilderTwo = hardhatRuntimeEnvironment[
+          "fhevm"
+        ].createEncryptedInput(
           contractAddress,
           alice.address,
-          LOCAL_ACL_ADDRESS,
-          inputVerifier,
         );
         encryptedInputBuilderTwo.add32(2n);
         const encryptedInputTwo = await encryptedInputBuilderTwo.encrypt();

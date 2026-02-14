@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { FhevmType, MockRelayerEncryptedInput } from "@fhevm/mock-utils";
+import { FhevmType } from "@fhevm/mock-utils";
 import { ZeroHash, hexlify } from "ethers";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import {
-  LOCAL_ACL_ADDRESS,
-  LOCAL_CHAIN_ID,
-  setupMockInfrastructure,
-} from "./mock-fhevm-infrastructure.ts";
+import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
@@ -36,8 +32,8 @@ describe("e2e TestACL", () => {
   it("enforces signer ownership for encrypted input with FHE ACL semantics and delegated increment", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-        const { alice, inputVerifier, coprocessor, relayerProvider } =
-          await setupMockInfrastructure(networkConnection, "TestACL");
+        const { alice, coprocessor } =
+          await setupMockInfrastructure(networkConnection);
         const bob = await getRequiredSignerAtIndex(networkConnection, 1);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
@@ -54,13 +50,9 @@ describe("e2e TestACL", () => {
         const encryptedCountBeforeIncrement = await getCount();
         assert.equal(encryptedCountBeforeIncrement, ZeroHash);
 
-        const encryptedInput = new MockRelayerEncryptedInput(
-          relayerProvider,
-          LOCAL_CHAIN_ID,
+        const encryptedInput = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
-          LOCAL_ACL_ADDRESS,
-          inputVerifier,
         );
         encryptedInput.add32(1n);
         const encryptedValues = await encryptedInput.encrypt();

@@ -67,7 +67,40 @@ export function createMockFhevmApi(
     },
     async handleEvmRevert() {},
     createEncryptedInput() {
-      return {};
+      const builder = {
+        add8() {
+          return builder;
+        },
+        add16() {
+          return builder;
+        },
+        add32() {
+          return builder;
+        },
+        add64() {
+          return builder;
+        },
+        add128() {
+          return builder;
+        },
+        add256() {
+          return builder;
+        },
+        addBool() {
+          return builder;
+        },
+        addAddress() {
+          return builder;
+        },
+        async encrypt() {
+          return {
+            handles: [],
+            inputProof: new Uint8Array(),
+          };
+        },
+      };
+
+      return builder;
     },
     createEIP712() {
       return {};

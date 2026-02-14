@@ -3,18 +3,13 @@ import { describe, it } from "node:test";
 
 import {
   FhevmType,
-  MockRelayerEncryptedInput,
   minimalProviderSend,
   relayer,
 } from "@fhevm/mock-utils";
 import { AbiCoder, ZeroHash, getAddress, hexlify } from "ethers";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import {
-  LOCAL_ACL_ADDRESS,
-  LOCAL_CHAIN_ID,
-  setupMockInfrastructure,
-} from "./mock-fhevm-infrastructure.ts";
+import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
@@ -60,8 +55,8 @@ describe("e2e FHECounterPublicDecrypt", () => {
   it("verifies encrypted uint32 increment result as 123 via coprocessor query and exercises public decrypt plugin paths", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-        const { alice, inputVerifier, coprocessor, provider, relayerProvider } =
-          await setupMockInfrastructure(networkConnection, "FHECounterPublicDecrypt");
+        const { alice, coprocessor, provider } =
+          await setupMockInfrastructure(networkConnection);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
           [],
@@ -76,13 +71,9 @@ describe("e2e FHECounterPublicDecrypt", () => {
         const encryptedCountBeforeIncrement = await contract.getCount();
         assert.equal(encryptedCountBeforeIncrement, ZeroHash);
 
-        const encryptedInput = new MockRelayerEncryptedInput(
-          relayerProvider,
-          LOCAL_CHAIN_ID,
+        const encryptedInput = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
-          LOCAL_ACL_ADDRESS,
-          inputVerifier,
         );
         encryptedInput.add32(123n);
         const encryptedValues = await encryptedInput.encrypt();
@@ -111,13 +102,9 @@ describe("e2e FHECounterPublicDecrypt", () => {
           [encryptedCountAfterIncrement],
         );
 
-        const encryptedBoolInput = new MockRelayerEncryptedInput(
-          relayerProvider,
-          LOCAL_CHAIN_ID,
+        const encryptedBoolInput = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
-          LOCAL_ACL_ADDRESS,
-          inputVerifier,
         );
         encryptedBoolInput.addBool(true);
         const encryptedBoolValues = await encryptedBoolInput.encrypt();
@@ -128,13 +115,9 @@ describe("e2e FHECounterPublicDecrypt", () => {
         );
         const encryptedBoolHandleHex = hexlify(encryptedBoolHandle);
 
-        const encryptedAddressInput = new MockRelayerEncryptedInput(
-          relayerProvider,
-          LOCAL_CHAIN_ID,
+        const encryptedAddressInput = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
-          LOCAL_ACL_ADDRESS,
-          inputVerifier,
         );
         encryptedAddressInput.addAddress(alice.address);
         const encryptedAddressValues = await encryptedAddressInput.encrypt();

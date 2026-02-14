@@ -6,6 +6,24 @@ import type { FhevmHandleCoder, FhevmTypeEuint } from "@fhevm/mock-utils";
 export type FhevmScalar = bigint | boolean | string;
 
 /**
+ * Builder used to pack clear values and produce encrypted handles + input proof.
+ */
+export interface HardhatFhevmEncryptedInput {
+  add8(value: number | bigint): HardhatFhevmEncryptedInput;
+  add16(value: number | bigint): HardhatFhevmEncryptedInput;
+  add32(value: number | bigint): HardhatFhevmEncryptedInput;
+  add64(value: number | bigint): HardhatFhevmEncryptedInput;
+  add128(value: number | bigint): HardhatFhevmEncryptedInput;
+  add256(value: number | bigint): HardhatFhevmEncryptedInput;
+  addBool(value: number | bigint | boolean): HardhatFhevmEncryptedInput;
+  addAddress(value: string): HardhatFhevmEncryptedInput;
+  encrypt(): Promise<{
+    readonly handles: readonly Uint8Array[];
+    readonly inputProof: Uint8Array;
+  }>;
+}
+
+/**
  * Debug-only decryption helpers exposed by the mock FHE runtime.
  */
 export interface HardhatFhevmRuntimeDebugger {
@@ -116,7 +134,10 @@ export interface HardhatFhevmRuntimeEnvironment {
   /**
    * Starts constructing encrypted input payloads for a contract and user.
    */
-  createEncryptedInput(contractAddress: string, userAddress: string): unknown;
+  createEncryptedInput(
+    contractAddress: string,
+    userAddress: string,
+  ): HardhatFhevmEncryptedInput;
   /**
    * Produces the EIP-712 payload required by relayer user decrypt requests.
    */

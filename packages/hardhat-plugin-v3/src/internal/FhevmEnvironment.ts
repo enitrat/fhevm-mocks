@@ -1,15 +1,27 @@
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import {
+  contracts,
   FhevmHandleCoder,
   FhevmHandle,
   FhevmType,
   FhevmDBMap,
   getCoprocessorConfig as readCoprocessorConfig,
   MockCoprocessor,
+  MockRelayerEncryptedInput,
+  minimalProviderSend,
   relayer,
 } from "@fhevm/mock-utils";
 import type { CoprocessorConfig, MinimalProvider } from "@fhevm/mock-utils";
-import { BrowserProvider, Contract, Interface, ZeroAddress, getAddress, hexlify, isAddress } from "ethers";
+import {
+  BrowserProvider,
+  Contract,
+  Interface,
+  ZeroAddress,
+  getAddress,
+  getBytes,
+  hexlify,
+  isAddress,
+} from "ethers";
 
 import { HardhatFhevmError } from "../error.js";
 import type {
@@ -47,6 +59,31 @@ type Eip1193Provider = {
 type UserDecryptHandleContractPair = {
   readonly handle: string | Uint8Array;
   readonly contractAddress: string;
+};
+
+type BufferedEncryptedInputOperation =
+  | { readonly kind: "add8"; readonly value: number | bigint }
+  | { readonly kind: "add16"; readonly value: number | bigint }
+  | { readonly kind: "add32"; readonly value: number | bigint }
+  | { readonly kind: "add64"; readonly value: number | bigint }
+  | { readonly kind: "add128"; readonly value: number | bigint }
+  | { readonly kind: "add256"; readonly value: number | bigint }
+  | { readonly kind: "addBool"; readonly value: number | bigint | boolean }
+  | { readonly kind: "addAddress"; readonly value: string };
+
+type BufferedEncryptedInputBuilder = {
+  add8(value: number | bigint): BufferedEncryptedInputBuilder;
+  add16(value: number | bigint): BufferedEncryptedInputBuilder;
+  add32(value: number | bigint): BufferedEncryptedInputBuilder;
+  add64(value: number | bigint): BufferedEncryptedInputBuilder;
+  add128(value: number | bigint): BufferedEncryptedInputBuilder;
+  add256(value: number | bigint): BufferedEncryptedInputBuilder;
+  addBool(value: number | bigint | boolean): BufferedEncryptedInputBuilder;
+  addAddress(value: string): BufferedEncryptedInputBuilder;
+  encrypt(): Promise<{
+    readonly handles: readonly Uint8Array[];
+    readonly inputProof: Uint8Array;
+  }>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -321,6 +358,221 @@ function normalizeHandleBytes32Hex(handle: string | Uint8Array): string {
   return handleBytes32Hex;
 }
 
+function createRelayerInputProofProvider(
+  provider: MinimalProvider,
+  activeMockCoprocessor: MockCoprocessor | undefined,
+): MinimalProvider {
+  const eip1193Provider = toEip1193Provider(provider);
+  if (activeMockCoprocessor === undefined) {
+    return {
+      request: async (args) => eip1193Provider.request(args),
+    };
+  }
+
+  return {
+    request: async (args) => {
+      if (args["method"] !== relayer.RELAYER_V1_INPUT_PROOF) {
+        return eip1193Provider.request(args);
+      }
+
+      const params = args["params"];
+      if (Array.isArray(params) === false) {
+        throw new HardhatFhevmError(
+          "Expected relayer input-proof params array",
+        );
+      }
+
+      const payloadCandidate = params[0];
+      if (payloadCandidate === undefined) {
+        throw new HardhatFhevmError(
+          "Expected relayer input-proof payload",
+        );
+      }
+
+      relayer.assertIsMockRelayerV1InputProofPayload(payloadCandidate);
+      const payload = payloadCandidate;
+      const requestChainId = Number(BigInt(payload["contractChainId"]));
+      if (
+        Number.isSafeInteger(requestChainId) === false ||
+        requestChainId < 0
+      ) {
+        throw new HardhatFhevmError(
+          `Expected relayer input-proof contract chainId to be a non-negative safe integer, received '${payload["contractChainId"]}'`,
+        );
+      }
+
+      const handlesBytes32List = FhevmHandle.computeHandles(
+        getBytes(payload["ciphertextWithInputVerification"]),
+        payload["mockData"]["fhevmTypes"],
+        payload["mockData"]["aclContractAddress"],
+        requestChainId,
+        constants.FHEVM_HANDLE_VERSION,
+      );
+
+      const response = await activeMockCoprocessor.computeCoprocessorSignatures(
+        handlesBytes32List,
+        requestChainId,
+        payload["contractAddress"],
+        payload["userAddress"],
+        payload["extraData"],
+      );
+
+      for (let index = 0; index < response["handles"].length; index += 1) {
+        const handle = response["handles"][index];
+        const clearTextValue =
+          payload["mockData"]["clearTextValuesBigIntHex"][index];
+        const metadata = payload["mockData"]["metadatas"][index];
+
+        if (
+          handle === undefined ||
+          clearTextValue === undefined ||
+          metadata === undefined
+        ) {
+          throw new HardhatFhevmError(
+            `Expected relayer input-proof response data at index ${index}`,
+          );
+        }
+
+        await activeMockCoprocessor.insertHandleBytes32(
+          `0x${handle}`,
+          clearTextValue,
+          metadata,
+        );
+      }
+
+      return response;
+    },
+  };
+}
+
+function parseChainId(value: unknown): number {
+  if (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+  ) {
+    return value;
+  }
+
+  if (
+    typeof value === "bigint" &&
+    value >= 0n &&
+    value <= BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    return Number(value);
+  }
+
+  if (typeof value === "string") {
+    const parsedValue = Number(BigInt(value));
+    if (
+      Number.isSafeInteger(parsedValue) &&
+      parsedValue >= 0
+    ) {
+      return parsedValue;
+    }
+  }
+
+  throw new HardhatFhevmError(
+    `Expected chainId to be a non-negative safe integer, received '${String(value)}'`,
+  );
+}
+
+function applyBufferedEncryptedInputOperation(
+  encryptedInput: MockRelayerEncryptedInput,
+  operation: BufferedEncryptedInputOperation,
+): void {
+  switch (operation["kind"]) {
+    case "add8":
+      encryptedInput.add8(operation["value"]);
+      break;
+    case "add16":
+      encryptedInput.add16(operation["value"]);
+      break;
+    case "add32":
+      encryptedInput.add32(operation["value"]);
+      break;
+    case "add64":
+      encryptedInput.add64(operation["value"]);
+      break;
+    case "add128":
+      encryptedInput.add128(operation["value"]);
+      break;
+    case "add256":
+      encryptedInput.add256(operation["value"]);
+      break;
+    case "addBool":
+      encryptedInput.addBool(operation["value"]);
+      break;
+    case "addAddress":
+      encryptedInput.addAddress(operation["value"]);
+      break;
+    default:
+      break;
+  }
+}
+
+async function encryptBufferedInputValues(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  contractAddress: string,
+  userAddress: string,
+  operations: readonly BufferedEncryptedInputOperation[],
+): Promise<{
+  readonly handles: readonly Uint8Array[];
+  readonly inputProof: Uint8Array;
+}> {
+  return withProviderConnection(hardhatRuntimeEnvironment, async (provider) => {
+    const eip1193Provider = toEip1193Provider(provider);
+    const readonlyProvider = new BrowserProvider(eip1193Provider);
+    const signer = await readonlyProvider.getSigner(0);
+
+    const coprocessorConfig = await readCoprocessorConfig(provider, contractAddress);
+    if (isCoprocessorUninitialized(coprocessorConfig)) {
+      throw new HardhatFhevmError(
+        createCoprocessorInitializationErrorMessage(contractAddress),
+      );
+    }
+
+    const chainId = parseChainId(
+      await minimalProviderSend(provider, "eth_chainId", []),
+    );
+    const coprocessorAddress = getAddress(
+      coprocessorConfig["CoprocessorAddress"],
+    ) as `0x${string}`;
+    const aclAddress = getAddress(coprocessorConfig["ACLAddress"]);
+    const inputVerifierAddress = await resolveInputVerifierAddress(
+      readonlyProvider,
+      coprocessorAddress,
+    );
+
+    const inputVerifier = await contracts.InputVerifier.create(
+      readonlyProvider,
+      inputVerifierAddress,
+      undefined,
+      {
+        signers: [signer],
+      },
+    );
+    const relayerProvider = createRelayerInputProofProvider(
+      provider,
+      getActiveMockCoprocessor(),
+    );
+
+    const encryptedInput = new MockRelayerEncryptedInput(
+      relayerProvider,
+      chainId,
+      contractAddress,
+      userAddress,
+      aclAddress,
+      inputVerifier,
+    );
+    for (const operation of operations) {
+      applyBufferedEncryptedInputOperation(encryptedInput, operation);
+    }
+
+    return encryptedInput.encrypt();
+  });
+}
+
 async function queryHandlesClearTextHex(
   hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   handlesBytes32: readonly string[],
@@ -481,28 +733,90 @@ export class FhevmEnvironment {
         return undefined;
       },
       async handleEvmRevert() {},
-      createEncryptedInput() {
-        const values: unknown[] = [];
-        const addEncryptedValue = (value: unknown): void => {
-          values.push(value);
-        };
+      createEncryptedInput(contractAddress: string, userAddress: string) {
+        if (isAddress(contractAddress) === false) {
+          throw new HardhatFhevmError(
+            `createEncryptedInput: the 'contractAddress' argument is not a valid address. Expecting a valid string address. Got '${contractAddress}' instead.`,
+          );
+        }
+        if (isAddress(userAddress) === false) {
+          throw new HardhatFhevmError(
+            `createEncryptedInput: the 'userAddress' argument is not a valid address. Expecting a valid string address. Got '${userAddress}' instead.`,
+          );
+        }
 
-        return {
-          add8: addEncryptedValue,
-          add16: addEncryptedValue,
-          add32: addEncryptedValue,
-          add64: addEncryptedValue,
-          add128: addEncryptedValue,
-          add256: addEncryptedValue,
-          addBool: addEncryptedValue,
-          addAddress: addEncryptedValue,
+        const normalizedContractAddress = getAddress(contractAddress);
+        const normalizedUserAddress = getAddress(userAddress);
+        const operations: BufferedEncryptedInputOperation[] = [];
+
+        const encryptedInputBuilder: BufferedEncryptedInputBuilder = {
+          add8(value) {
+            operations.push({
+              kind: "add8",
+              value,
+            });
+            return encryptedInputBuilder;
+          },
+          add16(value) {
+            operations.push({
+              kind: "add16",
+              value,
+            });
+            return encryptedInputBuilder;
+          },
+          add32(value) {
+            operations.push({
+              kind: "add32",
+              value,
+            });
+            return encryptedInputBuilder;
+          },
+          add64(value) {
+            operations.push({
+              kind: "add64",
+              value,
+            });
+            return encryptedInputBuilder;
+          },
+          add128(value) {
+            operations.push({
+              kind: "add128",
+              value,
+            });
+            return encryptedInputBuilder;
+          },
+          add256(value) {
+            operations.push({
+              kind: "add256",
+              value,
+            });
+            return encryptedInputBuilder;
+          },
+          addBool(value) {
+            operations.push({
+              kind: "addBool",
+              value,
+            });
+            return encryptedInputBuilder;
+          },
+          addAddress(value) {
+            operations.push({
+              kind: "addAddress",
+              value,
+            });
+            return encryptedInputBuilder;
+          },
           async encrypt() {
-            return {
-              handles: values.map(() => ZERO_HASH),
-              inputProof: ZERO_HASH,
-            };
+            return encryptBufferedInputValues(
+              hardhatRuntimeEnvironment,
+              normalizedContractAddress,
+              normalizedUserAddress,
+              operations,
+            );
           },
         };
+
+        return encryptedInputBuilder;
       },
       createEIP712(
         publicKey: string,

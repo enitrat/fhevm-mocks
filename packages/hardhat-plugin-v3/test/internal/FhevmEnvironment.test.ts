@@ -9,23 +9,21 @@ import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-co
 import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
-const ZERO_HASH =
-  "0x0000000000000000000000000000000000000000000000000000000000000000";
 const SAMPLE_EUINT32_HANDLE =
   "0x1e1833da4594d39716eafa184c12b768f44035ac1aff0000000000007a690400";
 
 type EncryptedInputBuilder = {
-  readonly add8: (value: unknown) => void;
-  readonly add16: (value: unknown) => void;
-  readonly add32: (value: unknown) => void;
-  readonly add64: (value: unknown) => void;
-  readonly add128: (value: unknown) => void;
-  readonly add256: (value: unknown) => void;
-  readonly addBool: (value: unknown) => void;
-  readonly addAddress: (value: unknown) => void;
+  readonly add8: (value: unknown) => EncryptedInputBuilder;
+  readonly add16: (value: unknown) => EncryptedInputBuilder;
+  readonly add32: (value: unknown) => EncryptedInputBuilder;
+  readonly add64: (value: unknown) => EncryptedInputBuilder;
+  readonly add128: (value: unknown) => EncryptedInputBuilder;
+  readonly add256: (value: unknown) => EncryptedInputBuilder;
+  readonly addBool: (value: unknown) => EncryptedInputBuilder;
+  readonly addAddress: (value: unknown) => EncryptedInputBuilder;
   readonly encrypt: () => Promise<{
-    readonly handles: readonly string[];
-    readonly inputProof: string;
+    readonly handles: readonly Uint8Array[];
+    readonly inputProof: Uint8Array;
   }>;
 };
 
@@ -214,7 +212,7 @@ describe("FhevmEnvironment", () => {
     assert.equal(await debuggerApi.decryptEaddress(1), ZERO_ADDRESS);
   });
 
-  it("creates encrypted input builder with add methods and zeroed encrypt output", async () => {
+  it("creates encrypted input builder with add methods and fails to encrypt without provider access", async () => {
     const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
     const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
     const fhevmApi = fhevmEnvironment.externalFhevmApi;
@@ -225,27 +223,18 @@ describe("FhevmEnvironment", () => {
     );
     assertEncryptedInputBuilder(encryptedInputBuilder);
 
-    encryptedInputBuilder.add8(1n);
-    encryptedInputBuilder.add16(2n);
-    encryptedInputBuilder.add32(3n);
-    encryptedInputBuilder.add64(4n);
-    encryptedInputBuilder.add128(5n);
-    encryptedInputBuilder.add256(6n);
-    encryptedInputBuilder.addBool(true);
-    encryptedInputBuilder.addAddress(ZERO_ADDRESS);
+    assert.equal(encryptedInputBuilder.add8(1n), encryptedInputBuilder);
+    assert.equal(encryptedInputBuilder.add16(2n), encryptedInputBuilder);
+    assert.equal(encryptedInputBuilder.add32(3n), encryptedInputBuilder);
+    assert.equal(encryptedInputBuilder.add64(4n), encryptedInputBuilder);
+    assert.equal(encryptedInputBuilder.add128(5n), encryptedInputBuilder);
+    assert.equal(encryptedInputBuilder.add256(6n), encryptedInputBuilder);
+    assert.equal(encryptedInputBuilder.addBool(true), encryptedInputBuilder);
+    assert.equal(encryptedInputBuilder.addAddress(ZERO_ADDRESS), encryptedInputBuilder);
 
-    const encryptedInput = await encryptedInputBuilder.encrypt();
-    assert.equal(encryptedInput["handles"].length, 8);
-    assert.deepEqual(encryptedInput["handles"], [
-      ZERO_HASH,
-      ZERO_HASH,
-      ZERO_HASH,
-      ZERO_HASH,
-      ZERO_HASH,
-      ZERO_HASH,
-      ZERO_HASH,
-      ZERO_HASH,
-    ]);
-    assert.equal(encryptedInput["inputProof"], ZERO_HASH);
+    await assert.rejects(
+      encryptedInputBuilder.encrypt(),
+      /Unable to access a network provider/,
+    );
   });
 });

@@ -2,14 +2,11 @@ import assert from "node:assert/strict";
 
 import {
   FhevmType,
-  MockRelayerEncryptedInput,
 } from "@fhevm/mock-utils";
 import { hexlify } from "ethers";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import {
-  LOCAL_ACL_ADDRESS,
-  LOCAL_CHAIN_ID,
   setupMockInfrastructure,
 } from "./mock-fhevm-infrastructure.ts";
 import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
@@ -118,8 +115,8 @@ async function executeBinaryOperatorScenario(
     rightOperand,
     resultMethodName,
   } = params;
-  const { alice, inputVerifier, coprocessor, relayerProvider } =
-    await setupMockInfrastructure(networkConnection, "operator");
+  const { alice, coprocessor } =
+    await setupMockInfrastructure(networkConnection);
 
   const contractFactory = await networkConnection["ethers"].getContractFactory<
     [],
@@ -131,13 +128,11 @@ async function executeBinaryOperatorScenario(
     contractName,
   );
 
-  const encryptedInputBuilder = new MockRelayerEncryptedInput(
-    relayerProvider,
-    LOCAL_CHAIN_ID,
+  const encryptedInputBuilder = hardhatRuntimeEnvironment[
+    "fhevm"
+  ].createEncryptedInput(
     contractAddress,
     alice.address,
-    LOCAL_ACL_ADDRESS,
-    inputVerifier,
   );
   encryptedInputBuilder.add8(leftOperand);
   encryptedInputBuilder.add8(rightOperand);
@@ -220,8 +215,8 @@ export async function runScalarEuint8Uint8OperatorScenario(
     rightOperand,
     expectedResult,
   } = params;
-  const { alice, inputVerifier, coprocessor, relayerProvider } =
-    await setupMockInfrastructure(networkConnection, "operator");
+  const { alice, coprocessor } =
+    await setupMockInfrastructure(networkConnection);
 
   const contractFactory = await networkConnection["ethers"].getContractFactory<
     [],
@@ -233,13 +228,11 @@ export async function runScalarEuint8Uint8OperatorScenario(
     contractName,
   );
 
-  const encryptedInputBuilder = new MockRelayerEncryptedInput(
-    relayerProvider,
-    LOCAL_CHAIN_ID,
+  const encryptedInputBuilder = hardhatRuntimeEnvironment[
+    "fhevm"
+  ].createEncryptedInput(
     contractAddress,
     alice.address,
-    LOCAL_ACL_ADDRESS,
-    inputVerifier,
   );
   encryptedInputBuilder.add8(leftOperand);
   const encryptedInputs = await encryptedInputBuilder.encrypt();
