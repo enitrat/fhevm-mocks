@@ -41,6 +41,16 @@ describe("hardhat plugin", () => {
     );
   });
 
+  it("registers declarative fhevm tasks", async () => {
+    const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
+
+    assert.match(
+      indexModuleSource,
+      /import\s*{\s*fhevmTasks\s*}\s*from\s*"\.\/internal\/tasks\/index\.js";/,
+    );
+    assert.match(indexModuleSource, /tasks:\s*fhevmTasks,/);
+  });
+
   it("uses hardhatPlugin as default export", async () => {
     const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
 
