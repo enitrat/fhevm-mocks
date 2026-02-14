@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { FhevmHandleCoder } from "@fhevm/mock-utils";
 import { HardhatError } from "@nomicfoundation/hardhat-errors";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
-import type { HardhatFhevmRuntimeEnvironment } from "../../../src/types.js";
+import { createMockFhevmApi } from "../fhevm-api.ts";
 import {
   createHardhatRuntimeEnvironment,
   createHookContext,
@@ -36,12 +35,11 @@ describe("hre hook handlers", () => {
     let constructorHardhatRuntimeEnvironment: HardhatRuntimeEnvironment | undefined;
 
     class FakeFhevmEnvironment {
-      public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
+      public readonly externalFhevmApi = expectedFhevmApi;
 
       constructor(hre: HardhatRuntimeEnvironment) {
         constructorInvocationCount += 1;
         constructorHardhatRuntimeEnvironment = hre;
-        this.externalFhevmApi = expectedFhevmApi;
       }
     }
 
@@ -95,10 +93,9 @@ describe("hre hook handlers", () => {
 
   it("returns constructor when FhevmEnvironment module is valid", async () => {
     class FakeFhevmEnvironment {
-      public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
+      public readonly externalFhevmApi = createMockFhevmApi();
 
       public constructor(_hre: HardhatRuntimeEnvironment) {
-        this.externalFhevmApi = createMockFhevmApi();
       }
     }
 
@@ -111,10 +108,9 @@ describe("hre hook handlers", () => {
 
   it("returns true when FhevmEnvironment module shape is valid", () => {
     class FakeFhevmEnvironment {
-      public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
+      public readonly externalFhevmApi = createMockFhevmApi();
 
       public constructor(_hre: HardhatRuntimeEnvironment) {
-        this.externalFhevmApi = createMockFhevmApi();
       }
     }
 
@@ -173,102 +169,3 @@ describe("hre hook handlers", () => {
     );
   });
 });
-
-function createMockFhevmApi(): HardhatFhevmRuntimeEnvironment {
-  return {
-    isMock: true,
-    debugger: {
-      createHandleCoder() {
-        return new FhevmHandleCoder(
-          "0x0000000000000000000000000000000000000000",
-          31337,
-        );
-      },
-      async createDecryptionSignatures() {
-        return [];
-      },
-      async decryptEbool() {
-        return true;
-      },
-      async decryptEuint() {
-        return 7n;
-      },
-      async decryptEaddress() {
-        return "0x0000000000000000000000000000000000000000";
-      },
-    },
-    async initializeCLIApi() {},
-    parseCoprocessorEvents() {
-      return [];
-    },
-    computeTransactionHCU() {
-      return {
-        totalCost: 0n,
-      };
-    },
-    async assertCoprocessorInitialized() {},
-    async getCoprocessorConfig() {
-      return {
-        ACLAddress: "0x0000000000000000000000000000000000000000",
-        CoprocessorAddress: "0x0000000000000000000000000000000000000000",
-        KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
-      };
-    },
-    async getRelayerMetadata() {
-      return {
-        version: "0.0.0",
-        chainId: 31337,
-        gatewayChainId: 31337,
-        ACLAddress: "0x0000000000000000000000000000000000000000",
-        CoprocessorAddress: "0x0000000000000000000000000000000000000000",
-        KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
-        InputVerifierAddress: "0x0000000000000000000000000000000000000000",
-        relayerSignerAddress: "0x0000000000000000000000000000000000000000",
-      };
-    },
-    revertedWithCustomErrorArgs(_contractName: string, customErrorName: string) {
-      return [{ interface: {} }, customErrorName] as const;
-    },
-    async tryParseFhevmError() {
-      return undefined;
-    },
-    createEncryptedInput() {
-      return {};
-    },
-    createEIP712() {
-      return {};
-    },
-    generateKeypair() {
-      return {
-        publicKey:
-          "0x0000000000000000000000000000000000000000000000000000000000000000",
-        privateKey:
-          "0x0000000000000000000000000000000000000000000000000000000000000000",
-      };
-    },
-    async userDecrypt() {
-      return {};
-    },
-    async publicDecrypt() {
-      return [];
-    },
-    async userDecryptEbool() {
-      return true;
-    },
-    async publicDecryptEbool() {
-      return true;
-    },
-    async userDecryptEuint() {
-      return 7n;
-    },
-    async publicDecryptEuint() {
-      return 7n;
-    },
-    async userDecryptEaddress() {
-      return "0x0000000000000000000000000000000000000000";
-    },
-    async publicDecryptEaddress() {
-      return "0x0000000000000000000000000000000000000000";
-    },
-  };
-}

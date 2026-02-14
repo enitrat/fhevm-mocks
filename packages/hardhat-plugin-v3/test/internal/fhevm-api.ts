@@ -1,0 +1,106 @@
+import { FhevmHandleCoder } from "@fhevm/mock-utils";
+
+import type { HardhatFhevmRuntimeEnvironment } from "../../src/types.js";
+
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
+const ZERO_PRIVATE_KEY =
+  "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
+const DEFAULT_RELAYER_METADATA = {
+  version: "0.0.0",
+  chainId: 31337,
+  gatewayChainId: 31337,
+  ACLAddress: ZERO_ADDRESS,
+  CoprocessorAddress: ZERO_ADDRESS,
+  KMSVerifierAddress: ZERO_ADDRESS,
+  InputVerifierAddress: ZERO_ADDRESS,
+  relayerSignerAddress: ZERO_ADDRESS,
+} as const;
+const DEFAULT_COPROCESSOR_CONFIG = {
+  ACLAddress: ZERO_ADDRESS,
+  CoprocessorAddress: ZERO_ADDRESS,
+  KMSVerifierAddress: ZERO_ADDRESS,
+} as const;
+
+export function createMockFhevmApi(
+  overrides: Partial<HardhatFhevmRuntimeEnvironment> = {},
+): HardhatFhevmRuntimeEnvironment {
+  return {
+    isMock: true,
+    debugger: {
+      createHandleCoder() {
+        return new FhevmHandleCoder(ZERO_ADDRESS, 31337);
+      },
+      async createDecryptionSignatures() {
+        return [];
+      },
+      async decryptEbool() {
+        return false;
+      },
+      async decryptEuint() {
+        return 0n;
+      },
+      async decryptEaddress() {
+        return ZERO_ADDRESS;
+      },
+    },
+    async initializeCLIApi() {},
+    parseCoprocessorEvents() {
+      return [];
+    },
+    computeTransactionHCU() {
+      return {
+        totalCost: 0n,
+      };
+    },
+    async assertCoprocessorInitialized() {},
+    async getCoprocessorConfig() {
+      return DEFAULT_COPROCESSOR_CONFIG;
+    },
+    async getRelayerMetadata() {
+      return DEFAULT_RELAYER_METADATA;
+    },
+    revertedWithCustomErrorArgs(_contractName: string, customErrorName: string) {
+      return [{ interface: {} }, customErrorName] as const;
+    },
+    async tryParseFhevmError() {
+      return undefined;
+    },
+    createEncryptedInput() {
+      return {};
+    },
+    createEIP712() {
+      return {};
+    },
+    generateKeypair() {
+      return {
+        publicKey: ZERO_PRIVATE_KEY,
+        privateKey: ZERO_PRIVATE_KEY,
+      };
+    },
+    async userDecrypt() {
+      return {};
+    },
+    async publicDecrypt() {
+      return [];
+    },
+    async userDecryptEbool() {
+      return false;
+    },
+    async publicDecryptEbool() {
+      return false;
+    },
+    async userDecryptEuint() {
+      return 0n;
+    },
+    async publicDecryptEuint() {
+      return 0n;
+    },
+    async userDecryptEaddress() {
+      return ZERO_ADDRESS;
+    },
+    async publicDecryptEaddress() {
+      return ZERO_ADDRESS;
+    },
+    ...overrides,
+  };
+}
