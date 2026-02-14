@@ -12,6 +12,7 @@ import {
 } from "./hre-bootstrap.ts";
 import {
   LOCAL_ACL_ADDRESS,
+  LOCAL_CHAIN_ID,
   setupMockInfrastructure,
 } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
@@ -49,7 +50,7 @@ describe("e2e FHECounterUserDecrypt", () => {
 
         const encryptedInputBuilderOne = new MockRelayerEncryptedInput(
           relayerProvider,
-          31337,
+          LOCAL_CHAIN_ID,
           contractAddress,
           alice.address,
           LOCAL_ACL_ADDRESS,
@@ -65,7 +66,7 @@ describe("e2e FHECounterUserDecrypt", () => {
 
         const encryptedInputBuilderTwo = new MockRelayerEncryptedInput(
           relayerProvider,
-          31337,
+          LOCAL_CHAIN_ID,
           contractAddress,
           alice.address,
           LOCAL_ACL_ADDRESS,

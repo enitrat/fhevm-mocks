@@ -32,6 +32,10 @@ import { isRecord } from "./type-guards.ts";
  */
 export const LOCAL_ACL_ADDRESS =
   "0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D" as const;
+/**
+ * Chain ID used by the local Hardhat fixture network.
+ */
+export const LOCAL_CHAIN_ID = 31337 as const;
 const LOCAL_COPROCESSOR_ADDRESS =
   "0xe3a9105a3a932253A70F126eb1E3b589C643dD24" as const;
 const GATEWAY_CHAIN_ID = 10901;

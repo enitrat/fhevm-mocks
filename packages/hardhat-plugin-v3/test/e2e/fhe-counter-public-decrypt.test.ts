@@ -12,6 +12,7 @@ import { AbiCoder, ZeroHash, getAddress, hexlify } from "ethers";
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import {
   LOCAL_ACL_ADDRESS,
+  LOCAL_CHAIN_ID,
   setupMockInfrastructure,
 } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
@@ -77,7 +78,7 @@ describe("e2e FHECounterPublicDecrypt", () => {
 
         const encryptedInput = new MockRelayerEncryptedInput(
           relayerProvider,
-          31337,
+          LOCAL_CHAIN_ID,
           contractAddress,
           alice.address,
           LOCAL_ACL_ADDRESS,
@@ -112,7 +113,7 @@ describe("e2e FHECounterPublicDecrypt", () => {
 
         const encryptedBoolInput = new MockRelayerEncryptedInput(
           relayerProvider,
-          31337,
+          LOCAL_CHAIN_ID,
           contractAddress,
           alice.address,
           LOCAL_ACL_ADDRESS,
@@ -129,7 +130,7 @@ describe("e2e FHECounterPublicDecrypt", () => {
 
         const encryptedAddressInput = new MockRelayerEncryptedInput(
           relayerProvider,
-          31337,
+          LOCAL_CHAIN_ID,
           contractAddress,
           alice.address,
           LOCAL_ACL_ADDRESS,

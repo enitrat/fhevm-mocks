@@ -9,6 +9,7 @@ import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import {
   LOCAL_ACL_ADDRESS,
+  LOCAL_CHAIN_ID,
   setupMockInfrastructure,
 } from "./mock-fhevm-infrastructure.ts";
 import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
@@ -132,7 +133,7 @@ async function executeBinaryOperatorScenario(
 
   const encryptedInputBuilder = new MockRelayerEncryptedInput(
     relayerProvider,
-    31337,
+    LOCAL_CHAIN_ID,
     contractAddress,
     alice.address,
     LOCAL_ACL_ADDRESS,
@@ -238,7 +239,7 @@ export async function runScalarEuint8Uint8OperatorScenario(
 
   const encryptedInputBuilder = new MockRelayerEncryptedInput(
     relayerProvider,
-    31337,
+    LOCAL_CHAIN_ID,
     contractAddress,
     alice.address,
     LOCAL_ACL_ADDRESS,

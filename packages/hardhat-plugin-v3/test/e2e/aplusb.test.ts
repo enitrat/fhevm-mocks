@@ -7,6 +7,7 @@ import { hexlify } from "ethers";
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import {
   LOCAL_ACL_ADDRESS,
+  LOCAL_CHAIN_ID,
   setupMockInfrastructure,
 } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
@@ -46,7 +47,7 @@ describe("e2e AplusB", () => {
 
         const encryptedInputA = new MockRelayerEncryptedInput(
           relayerProvider,
-          31337,
+          LOCAL_CHAIN_ID,
           contractAddress,
           alice.address,
           LOCAL_ACL_ADDRESS,
@@ -67,7 +68,7 @@ describe("e2e AplusB", () => {
 
         const encryptedInputB = new MockRelayerEncryptedInput(
           relayerProvider,
-          31337,
+          LOCAL_CHAIN_ID,
           contractAddress,
           alice.address,
           LOCAL_ACL_ADDRESS,
