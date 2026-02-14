@@ -17,4 +17,17 @@ describe("install-solidity task action", () => {
 
     assert.equal(initializeCalls, 1);
   });
+
+  it("accepts ignoreCache for v2 cli compatibility", async () => {
+    let initializeCalls = 0;
+    const runtimeEnvironment = createTaskRuntimeEnvironment({
+      async initializeCLIApi() {
+        initializeCalls += 1;
+      },
+    });
+
+    await installSolidityTaskAction({ ignoreCache: true }, runtimeEnvironment);
+
+    assert.equal(initializeCalls, 1);
+  });
 });
