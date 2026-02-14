@@ -8,10 +8,45 @@ import type {
   JsonRpcResponse,
   SuccessfulJsonRpcResponse,
 } from "hardhat/types/providers";
+import { AbiCoder } from "ethers";
+
+import { relayer } from "@fhevm/mock-utils";
+import { fhevmContext } from "./hre.js";
 
 const ETH_ESTIMATE_GAS_METHOD = "eth_estimateGas" as const;
+const ETH_SEND_TRANSACTION_METHOD = "eth_sendTransaction" as const;
+const EVM_REVERT_METHOD = "evm_revert" as const;
+const ZERO_HASH =
+  "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
 const ESTIMATE_GAS_PERCENTAGE = 120n;
 const ONE_HUNDRED_PERCENT = 100n;
+const METHOD_GET_RELAYER_METADATA = "getRelayerMetadata" as const;
+
+type RelayerMetadataMethod = () => Promise<unknown>;
+
+type RelayerV1UserDecryptPayload = {
+  readonly handleContractPairs: readonly {
+    readonly handle: string;
+    readonly contractAddress: string;
+  }[];
+  readonly publicKey: string;
+  readonly signature: string;
+  readonly contractAddresses: readonly string[];
+  readonly userAddress: string;
+  readonly requestValidity: {
+    readonly startTimestamp: string | number;
+    readonly durationDays: string | number;
+  };
+};
+
+type RelayerV1PublicDecryptPayload = {
+  readonly ciphertextHandles: readonly string[];
+};
+
+type RelayerV1InputProofResponse = {
+  readonly handles: readonly string[];
+  readonly signatures: readonly string[];
+};
 
 export default async function networkHookHandlersFactory(): Promise<
   Partial<NetworkHooks>
@@ -44,6 +79,49 @@ const onRequest: NetworkHooks["onRequest"] = async <
     nextJsonRpcRequest: JsonRpcRequest,
   ) => Promise<JsonRpcResponse>,
 ): Promise<JsonRpcResponse> => {
+  switch (jsonRpcRequest.method) {
+    case ETH_SEND_TRANSACTION_METHOD:
+    case EVM_REVERT_METHOD:
+      return next(context, networkConnection, jsonRpcRequest);
+    case relayer.RELAYER_METADATA:
+      return handleRelayerMetadataRequest(
+        context,
+        networkConnection,
+        jsonRpcRequest,
+        next,
+      );
+    case relayer.RELAYER_V1_USER_DECRYPT:
+      return handleRelayerV1UserDecryptRequest(
+        context,
+        networkConnection,
+        jsonRpcRequest,
+        next,
+      );
+    case relayer.RELAYER_V1_PUBLIC_DECRYPT:
+      return handleRelayerV1PublicDecryptRequest(
+        context,
+        networkConnection,
+        jsonRpcRequest,
+        next,
+      );
+    case relayer.RELAYER_V1_INPUT_PROOF:
+      return handleRelayerV1InputProofRequest(
+        context,
+        networkConnection,
+        jsonRpcRequest,
+        next,
+      );
+    case relayer.FHEVM_GET_CLEAR_TEXT:
+      return handleFhevmGetClearTextRequest(
+        context,
+        networkConnection,
+        jsonRpcRequest,
+        next,
+      );
+    default:
+      break;
+  }
+
   const jsonRpcResponse = await next(context, networkConnection, jsonRpcRequest);
 
   if (jsonRpcRequest.method !== ETH_ESTIMATE_GAS_METHOD) {
@@ -105,4 +183,339 @@ function parseEstimateGasValue(estimateGasValue: unknown): bigint | undefined {
   }
 
   return undefined;
+}
+
+async function handleRelayerMetadataRequest<
+  ChainTypeT extends ChainType | string,
+>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  jsonRpcRequest: JsonRpcRequest,
+  next: (
+    nextContext: HookContext,
+    nextNetworkConnection: NetworkConnection<ChainTypeT>,
+    nextJsonRpcRequest: JsonRpcRequest,
+  ) => Promise<JsonRpcResponse>,
+): Promise<JsonRpcResponse> {
+  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
+  if (relayerMetadataMethod === undefined) {
+    return next(context, networkConnection, jsonRpcRequest);
+  }
+
+  const result = await relayerMetadataMethod();
+  return createSuccessfulResponse(jsonRpcRequest, result);
+}
+
+async function handleRelayerV1UserDecryptRequest<
+  ChainTypeT extends ChainType | string,
+>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  jsonRpcRequest: JsonRpcRequest,
+  next: (
+    nextContext: HookContext,
+    nextNetworkConnection: NetworkConnection<ChainTypeT>,
+    nextJsonRpcRequest: JsonRpcRequest,
+  ) => Promise<JsonRpcResponse>,
+): Promise<JsonRpcResponse> {
+  const payload = parseRelayerV1UserDecryptPayload(
+    getSingleRequestParam(jsonRpcRequest),
+  );
+  if (payload === undefined) {
+    return next(context, networkConnection, jsonRpcRequest);
+  }
+
+  const decryptedResults = await fhevmContext
+    .get()
+    .externalFhevmApi.userDecrypt(
+      payload.handleContractPairs,
+      "",
+      payload.publicKey,
+      payload.signature,
+      [...payload.contractAddresses],
+      payload.userAddress,
+      payload.requestValidity.startTimestamp,
+      payload.requestValidity.durationDays,
+    );
+
+  const decryptedValues = payload.handleContractPairs.map((pair) => {
+    const handle = pair["handle"];
+    const decryptedValue = decryptedResults[handle];
+    return serializeAsHex(decryptedValue);
+  });
+
+  return createSuccessfulResponse(jsonRpcRequest, {
+    payload: {
+      decrypted_values: decryptedValues,
+    },
+    signature: ZERO_HASH,
+  });
+}
+
+async function handleRelayerV1PublicDecryptRequest<
+  ChainTypeT extends ChainType | string,
+>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  jsonRpcRequest: JsonRpcRequest,
+  next: (
+    nextContext: HookContext,
+    nextNetworkConnection: NetworkConnection<ChainTypeT>,
+    nextJsonRpcRequest: JsonRpcRequest,
+  ) => Promise<JsonRpcResponse>,
+): Promise<JsonRpcResponse> {
+  const payload = parseRelayerV1PublicDecryptPayload(
+    getSingleRequestParam(jsonRpcRequest),
+  );
+  if (payload === undefined) {
+    return next(context, networkConnection, jsonRpcRequest);
+  }
+
+  const decryptedValues = await fhevmContext
+    .get()
+    .externalFhevmApi.publicDecrypt(payload.ciphertextHandles);
+  const normalizedDecryptedValues = decryptedValues.map((decryptedValue) =>
+    serializeAsHex(decryptedValue),
+  );
+
+  return createSuccessfulResponse(jsonRpcRequest, {
+    decrypted_value: AbiCoder.defaultAbiCoder().encode(
+      ["bytes[]"],
+      [normalizedDecryptedValues],
+    ),
+    signatures: [],
+  });
+}
+
+async function handleRelayerV1InputProofRequest<
+  ChainTypeT extends ChainType | string,
+>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  jsonRpcRequest: JsonRpcRequest,
+  next: (
+    nextContext: HookContext,
+    nextNetworkConnection: NetworkConnection<ChainTypeT>,
+    nextJsonRpcRequest: JsonRpcRequest,
+  ) => Promise<JsonRpcResponse>,
+): Promise<JsonRpcResponse> {
+  const payload = getSingleRequestParam(jsonRpcRequest);
+  if (isRecord(payload) === false) {
+    return next(context, networkConnection, jsonRpcRequest);
+  }
+
+  const response: RelayerV1InputProofResponse = {
+    handles: [],
+    signatures: [],
+  };
+
+  return createSuccessfulResponse(jsonRpcRequest, response);
+}
+
+async function handleFhevmGetClearTextRequest<
+  ChainTypeT extends ChainType | string,
+>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  jsonRpcRequest: JsonRpcRequest,
+  next: (
+    nextContext: HookContext,
+    nextNetworkConnection: NetworkConnection<ChainTypeT>,
+    nextJsonRpcRequest: JsonRpcRequest,
+  ) => Promise<JsonRpcResponse>,
+): Promise<JsonRpcResponse> {
+  const payload = parseStringArray(getSingleRequestParam(jsonRpcRequest));
+  if (payload === undefined) {
+    return next(context, networkConnection, jsonRpcRequest);
+  }
+
+  const clearTextValues = payload.map(() => "0x");
+  return createSuccessfulResponse(jsonRpcRequest, clearTextValues);
+}
+
+function createSuccessfulResponse(
+  jsonRpcRequest: JsonRpcRequest,
+  result: unknown,
+): SuccessfulJsonRpcResponse {
+  return {
+    jsonrpc: "2.0",
+    id: jsonRpcRequest.id,
+    result,
+  };
+}
+
+function getRelayerMetadataMethodOrUndefined():
+  | RelayerMetadataMethod
+  | undefined {
+  try {
+    const runtimeEnvironment: unknown = fhevmContext.get().externalFhevmApi;
+    if (isRecord(runtimeEnvironment) === false) {
+      return undefined;
+    }
+
+    const method = runtimeEnvironment[METHOD_GET_RELAYER_METADATA];
+
+    if (typeof method !== "function") {
+      return undefined;
+    }
+
+    return async () => method.call(runtimeEnvironment);
+  } catch {
+    return undefined;
+  }
+}
+
+function getSingleRequestParam(jsonRpcRequest: JsonRpcRequest): unknown {
+  const params = jsonRpcRequest.params;
+  if (Array.isArray(params) === false) {
+    return undefined;
+  }
+
+  return params[0];
+}
+
+function parseRelayerV1UserDecryptPayload(
+  payload: unknown,
+): RelayerV1UserDecryptPayload | undefined {
+  if (isRecord(payload) === false) {
+    return undefined;
+  }
+
+  const handleContractPairs = payload["handleContractPairs"];
+  const publicKey = payload["publicKey"];
+  const signature = payload["signature"];
+  const contractAddresses = payload["contractAddresses"];
+  const userAddress = payload["userAddress"];
+  const requestValidity = payload["requestValidity"];
+
+  if (
+    isHandleContractPairs(handleContractPairs) === false ||
+    typeof publicKey !== "string" ||
+    typeof signature !== "string" ||
+    isStringArray(contractAddresses) === false ||
+    typeof userAddress !== "string" ||
+    isRequestValidity(requestValidity) === false
+  ) {
+    return undefined;
+  }
+
+  return {
+    handleContractPairs,
+    publicKey,
+    signature,
+    contractAddresses,
+    userAddress,
+    requestValidity,
+  };
+}
+
+function parseRelayerV1PublicDecryptPayload(
+  payload: unknown,
+): RelayerV1PublicDecryptPayload | undefined {
+  if (isRecord(payload) === false) {
+    return undefined;
+  }
+
+  const ciphertextHandles = payload["ciphertextHandles"];
+  if (isStringArray(ciphertextHandles) === false) {
+    return undefined;
+  }
+
+  return {
+    ciphertextHandles,
+  };
+}
+
+function isHandleContractPairs(
+  handleContractPairs: unknown,
+): handleContractPairs is RelayerV1UserDecryptPayload["handleContractPairs"] {
+  if (Array.isArray(handleContractPairs) === false) {
+    return false;
+  }
+
+  return handleContractPairs.every((pair) => {
+    if (isRecord(pair) === false) {
+      return false;
+    }
+
+    return (
+      typeof pair["handle"] === "string" &&
+      typeof pair["contractAddress"] === "string"
+    );
+  });
+}
+
+function isRequestValidity(
+  requestValidity: unknown,
+): requestValidity is RelayerV1UserDecryptPayload["requestValidity"] {
+  if (isRecord(requestValidity) === false) {
+    return false;
+  }
+
+  const startTimestamp = requestValidity["startTimestamp"];
+  const durationDays = requestValidity["durationDays"];
+
+  return (
+    (typeof startTimestamp === "string" ||
+      typeof startTimestamp === "number") &&
+    (typeof durationDays === "string" || typeof durationDays === "number")
+  );
+}
+
+function parseStringArray(payload: unknown): readonly string[] | undefined {
+  if (isStringArray(payload) === false) {
+    return undefined;
+  }
+
+  return payload;
+}
+
+function isStringArray(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((entry) => typeof entry === "string")
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function serializeAsHex(value: unknown): string {
+  if (typeof value === "boolean") {
+    return value ? "0x01" : "0x00";
+  }
+
+  if (typeof value === "bigint") {
+    return ensureEvenLengthHex(`0x${value.toString(16)}`);
+  }
+
+  if (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    Number.isInteger(value)
+  ) {
+    return ensureEvenLengthHex(`0x${BigInt(value).toString(16)}`);
+  }
+
+  if (typeof value === "string") {
+    if (value.startsWith("0x")) {
+      return ensureEvenLengthHex(value);
+    }
+
+    return ensureEvenLengthHex(`0x${Buffer.from(value).toString("hex")}`);
+  }
+
+  return "0x";
+}
+
+function ensureEvenLengthHex(value: string): string {
+  const hexWithoutPrefix = value.startsWith("0x") ? value.slice(2) : value;
+  if (hexWithoutPrefix.length === 0) {
+    return "0x";
+  }
+
+  return hexWithoutPrefix.length % 2 === 0
+    ? `0x${hexWithoutPrefix}`
+    : `0x0${hexWithoutPrefix}`;
 }
