@@ -1,33 +1,31 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.28;
 
-/**
- * Minimal E2E fixture contract that models an encrypted add flow by using
- * bytes32 handles as opaque values from the plugin mock runtime.
- */
-contract APlusB {
-    bytes32 private _a;
-    bytes32 private _b;
-    bytes32 private _aplusb;
+import { FHE, euint8, externalEuint8 } from "@fhevm/solidity/lib/FHE.sol";
+import { ZamaEthereumConfig } from "@fhevm/solidity/config/ZamaConfig.sol";
 
-    function setA(bytes32 inputA, bytes calldata inputProof) external {
-        _a = inputA;
-        inputProof;
+contract APlusB is ZamaEthereumConfig {
+    euint8 private _a;
+    euint8 private _b;
+    euint8 private _aplusb;
+
+    function setA(externalEuint8 inputA, bytes calldata inputProof) external {
+        _a = FHE.fromExternal(inputA, inputProof);
+        FHE.allowThis(_a);
     }
 
-    function setB(bytes32 inputB, bytes calldata inputProof) external {
-        _b = inputB;
-        inputProof;
+    function setB(externalEuint8 inputB, bytes calldata inputProof) external {
+        _b = FHE.fromExternal(inputB, inputProof);
+        FHE.allowThis(_b);
     }
 
     function computeAPlusB() external {
-        uint8 a = uint8(uint256(_a));
-        uint8 b = uint8(uint256(_b));
-        uint8 sum = a + b;
-        _aplusb = bytes32(uint256(sum));
+        _aplusb = FHE.add(_a, _b);
+        FHE.allowThis(_aplusb);
+        FHE.allow(_aplusb, msg.sender);
     }
 
-    function aplusb() external view returns (bytes32) {
+    function aplusb() external view returns (euint8) {
         return _aplusb;
     }
 }
