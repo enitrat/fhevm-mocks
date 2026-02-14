@@ -18,6 +18,7 @@ import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
   getRequiredFirstSigner,
+  getRequiredMethod,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -82,7 +83,7 @@ describe("e2e FHECounterUserDecrypt", () => {
         const encryptedCountBeforeIncrement = await contract.getCount();
         assert.equal(encryptedCountBeforeIncrement, ZeroHash);
 
-        const increment = contract["increment"];
+        const increment = getRequiredMethod(contract, "increment");
         await waitForWaitableTransaction(
           increment(
             hexlify(handleOne),
