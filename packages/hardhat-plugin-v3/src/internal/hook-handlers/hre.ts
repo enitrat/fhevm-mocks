@@ -6,7 +6,7 @@ import type {
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import type { HardhatFhevmRuntimeEnvironment } from "../../types.js";
 
-export interface FhevmEnvironmentLike {
+interface FhevmEnvironmentLike {
   readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 }
 
@@ -72,9 +72,10 @@ export function createCreatedHookHandler(
   ): Promise<void> => {
     const FhevmEnvironment = await loadFhevmEnvironmentConstructor();
     const fhevmEnvironment = new FhevmEnvironment(hre);
+    const externalFhevmApi = fhevmEnvironment["externalFhevmApi"];
 
     fhevmContext["fhevmEnv"] = fhevmEnvironment;
-    hre["fhevm"] = fhevmContext["get"]()["externalFhevmApi"];
+    hre["fhevm"] = externalFhevmApi;
   };
 }
 
