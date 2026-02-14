@@ -27,12 +27,11 @@ describe("e2e TestFHENotInitialized", () => {
     try {
       const alice = await getRequiredFirstSigner(networkConnection);
 
-      const contractFactory = await networkConnection["ethers"].getContractFactory(
-        "TestFHENotInitialized",
-        alice,
-      );
-      const contract =
-        (await contractFactory.deploy()) as unknown as TestFHENotInitializedContract;
+      const contractFactory = await networkConnection["ethers"].getContractFactory<
+        [],
+        TestFHENotInitializedContract
+      >("TestFHENotInitialized", alice);
+      const contract = await contractFactory.deploy();
       await contract.waitForDeployment();
 
       const contractAddress = await contract.getAddress();

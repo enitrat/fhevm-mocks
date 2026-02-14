@@ -36,12 +36,11 @@ describe("e2e FHECounterUserDecrypt", () => {
     try {
       const alice = await getRequiredFirstSigner(networkConnection);
 
-      const contractFactory = await networkConnection["ethers"].getContractFactory(
-        "FHECounterUserDecrypt",
-        alice,
-      );
-      const contract =
-        (await contractFactory.deploy()) as unknown as FHECounterUserDecryptContract;
+      const contractFactory = await networkConnection["ethers"].getContractFactory<
+        [],
+        FHECounterUserDecryptContract
+      >("FHECounterUserDecrypt", alice);
+      const contract = await contractFactory.deploy();
       await contract.waitForDeployment();
 
       const contractAddress = await contract.getAddress();

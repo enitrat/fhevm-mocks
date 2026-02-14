@@ -49,11 +49,11 @@ describe("e2e TestACL", () => {
         throw new Error("Expected at least two signers from network connection");
       }
 
-      const contractFactory = await networkConnection["ethers"].getContractFactory(
-        "TestACL",
-        alice,
-      );
-      const contract = (await contractFactory.deploy()) as unknown as TestACLContract;
+      const contractFactory = await networkConnection["ethers"].getContractFactory<
+        [],
+        TestACLContract
+      >("TestACL", alice);
+      const contract = await contractFactory.deploy();
       await contract.waitForDeployment();
 
       const contractAddress = await contract.getAddress();
@@ -85,7 +85,7 @@ describe("e2e TestACL", () => {
       );
       assert.equal(clearCountAfterAliceIncrement, 0n);
 
-      const bobContract = contract.connect(bob);
+      const bobContract = contractFactory.connect(bob).attach(contractAddress);
       const bobIncrement1 = bobContract["increment1"];
       await assert.rejects(
         async () => {
