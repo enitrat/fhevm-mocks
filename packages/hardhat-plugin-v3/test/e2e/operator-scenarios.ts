@@ -135,6 +135,11 @@ async function executeBinaryOperatorScenario(
   };
 }
 
+type ScalarEuint8Uint8OperatorParams = BinaryOperatorScenarioParams & {
+  readonly expectedResult: bigint;
+  readonly resultErrorLabel: string;
+};
+
 /**
  * Runs a binary euint8 operator E2E scenario and verifies both coprocessor and
  * plugin user decrypt outputs match the expected clear result.
@@ -162,6 +167,91 @@ export async function runBinaryEuint8OperatorScenario(
   const clearResult = await queryRequiredClearTextBigInt(
     execution["coprocessor"],
     execution["encryptedResult"],
+    "Expected decrypted clear text value",
+  );
+
+  assert.equal(clearResult, expectedResult);
+  assert.equal(pluginDecryptedResult, expectedResult);
+}
+
+/**
+ * Runs a scalar `euint8 x uint8 -> euint8` operator E2E scenario and verifies
+ * both coprocessor and plugin decrypt outputs match the expected clear result.
+ */
+export async function runScalarEuint8Uint8OperatorScenario(
+  params: ScalarEuint8Uint8OperatorParams,
+): Promise<void> {
+  const {
+    hardhatRuntimeEnvironment,
+    networkConnection,
+    contractName,
+    operatorMethodName,
+    leftOperand,
+    rightOperand,
+    expectedResult,
+    resultErrorLabel,
+  } = params;
+  const { alice, inputVerifier, coprocessor, relayerProvider } =
+    await setupMockInfrastructure(networkConnection, "operator");
+
+  const contractFactory = await networkConnection["ethers"].getContractFactory<
+    [],
+    BinaryEuint8OperatorContract
+  >(contractName, alice);
+  const { contract, contractAddress } = await deployInitializedE2EContract(
+    hardhatRuntimeEnvironment,
+    contractFactory,
+    contractName,
+  );
+
+  const encryptedInputBuilder = new MockRelayerEncryptedInput(
+    relayerProvider,
+    31337,
+    contractAddress,
+    alice.address,
+    LOCAL_ACL_ADDRESS,
+    inputVerifier,
+  );
+  encryptedInputBuilder.add8(leftOperand);
+  const encryptedInputs = await encryptedInputBuilder.encrypt();
+  const leftHandle = getRequiredArrayValue(
+    encryptedInputs["handles"],
+    0,
+    `Expected encrypted handle for ${String(operatorMethodName)}`,
+  );
+
+  const operatorMethod = getRequiredMethod(contract, operatorMethodName);
+  const operatorTransactionCandidate = await Promise.resolve(
+    operatorMethod(
+      hexlify(leftHandle),
+      rightOperand,
+      hexlify(encryptedInputs["inputProof"]),
+    ),
+  );
+  await waitForUnknownWaitableTransaction(
+    operatorTransactionCandidate,
+    `${String(operatorMethodName)} transaction response`,
+  );
+
+  const readResultMethod = getRequiredMethod(contract, "resEuint8");
+  const encryptedResultCandidate = await Promise.resolve(readResultMethod());
+  if (typeof encryptedResultCandidate !== "string") {
+    throw new Error(
+      `Expected ${resultErrorLabel} result encrypted handle as hex string`,
+    );
+  }
+
+  const pluginDecryptedResult = await hardhatRuntimeEnvironment["fhevm"][
+    "userDecryptEuint"
+  ](
+    FhevmType.euint8,
+    encryptedResultCandidate,
+    contractAddress,
+    alice,
+  );
+  const clearResult = await queryRequiredClearTextBigInt(
+    coprocessor,
+    encryptedResultCandidate,
     "Expected decrypted clear text value",
   );
 
