@@ -18,7 +18,15 @@ const compat = new FlatCompat({
 const config = [
   // 0
   {
-    ignores: ["_cjs/*", "_types/*", "typechain-types/*", "codegen/*", "tmp/*", "coverage/*"],
+    ignores: [
+      "_cjs/*",
+      "_types/*",
+      "typechain-types/*",
+      "codegen/*",
+      "tmp/*",
+      "coverage/*",
+      "dist/*",
+    ],
   },
   // 1
   ...compat.extends("eslint:recommended", "prettier"),
@@ -118,6 +126,7 @@ const config = [
   {
     files: ["hardhat.config.ts", "**/test/**/*.{ts,js}", "**/*.test.{ts,js}"],
     rules: {
+      "@typescript-eslint/no-floating-promises": "off",
       "import/no-extraneous-dependencies": [
         "error",
         {
