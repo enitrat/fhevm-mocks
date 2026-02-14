@@ -7,45 +7,44 @@ import {
   type WaitableTransaction,
 } from "./scenario-helpers.ts";
 
-type TestOperatorArithmeticContract = {
+type ComparisonOperatorMethodName =
+  | "eq_euint8_euint8"
+  | "ne_euint8_euint8"
+  | "ge_euint8_euint8";
+
+type TestOperatorComparisonContract = {
   waitForDeployment(): Promise<unknown>;
   getAddress(): Promise<string>;
   resEbool(): Promise<string>;
-  eq_euint8_euint8(
+} & {
+  readonly [MethodName in ComparisonOperatorMethodName]: (
     inputA: string,
     inputB: string,
     inputProof: string,
-  ): Promise<WaitableTransaction>;
-  ne_euint8_euint8(
-    inputA: string,
-    inputB: string,
-    inputProof: string,
-  ): Promise<WaitableTransaction>;
-  ge_euint8_euint8(
-    inputA: string,
-    inputB: string,
-    inputProof: string,
-  ): Promise<WaitableTransaction>;
+  ) => Promise<WaitableTransaction>;
 };
 
-/**
- * Runs a comparison-eq E2E scenario against the fixture contract.
- *
- * The HHv3 mock plugin currently returns `ZeroHash` for every encrypted handle,
- * so the fixture compares `0 == 0` regardless of the cleartext test values.
- */
-export async function expectComparisonEqOperatorFlow(
-  scenario: {
-    readonly firstValue: number;
-    readonly secondValue: number;
-  },
+type ComparisonOperatorScenario = {
+  readonly firstValue: number;
+  readonly secondValue: number;
+};
+
+type ComparisonOperatorConfig = {
+  readonly operatorMethodName: ComparisonOperatorMethodName;
+  readonly operatorLabel: "eq" | "ne" | "ge";
+  readonly expectedResult: bigint;
+};
+
+async function expectComparisonOperatorFlow(
+  scenario: ComparisonOperatorScenario,
+  config: ComparisonOperatorConfig,
 ): Promise<void> {
   await withE2EFixtureNetworkConnection(
     async ({ hardhatRuntimeEnvironment, networkConnection }) => {
       const alice = await getRequiredFirstSigner(networkConnection);
       const contractFactory = await networkConnection["ethers"].getContractFactory<
         [],
-        TestOperatorArithmeticContract
+        TestOperatorComparisonContract
       >("TestOperatorArithmetic", alice);
       const contract = await contractFactory.deploy();
       await contract.waitForDeployment();
@@ -63,11 +62,11 @@ export async function expectComparisonEqOperatorFlow(
         "add8",
         scenario["firstValue"],
         scenario["secondValue"],
-        "Expected first encrypted handle for comparison eq input",
-        "Expected second encrypted handle for comparison eq input",
+        `Expected first encrypted handle for comparison ${config["operatorLabel"]} input`,
+        `Expected second encrypted handle for comparison ${config["operatorLabel"]} input`,
       );
 
-      const transaction = await contract["eq_euint8_euint8"](
+      const transaction = await contract[config["operatorMethodName"]](
         encryptedInput["firstHandle"],
         encryptedInput["secondHandle"],
         encryptedInput["inputProof"],
@@ -75,9 +74,25 @@ export async function expectComparisonEqOperatorFlow(
       await transaction.wait();
 
       const encryptedResult = await contract["resEbool"]();
-      assert.equal(BigInt(encryptedResult), 1n);
+      assert.equal(BigInt(encryptedResult), config["expectedResult"]);
     },
   );
+}
+
+/**
+ * Runs a comparison-eq E2E scenario against the fixture contract.
+ *
+ * The HHv3 mock plugin currently returns `ZeroHash` for every encrypted handle,
+ * so the fixture compares `0 == 0` regardless of the cleartext test values.
+ */
+export async function expectComparisonEqOperatorFlow(
+  scenario: ComparisonOperatorScenario,
+): Promise<void> {
+  await expectComparisonOperatorFlow(scenario, {
+    operatorMethodName: "eq_euint8_euint8",
+    operatorLabel: "eq",
+    expectedResult: 1n,
+  });
 }
 
 /**
@@ -87,49 +102,13 @@ export async function expectComparisonEqOperatorFlow(
  * so the fixture compares `0 != 0` regardless of the cleartext test values.
  */
 export async function expectComparisonNeOperatorFlow(
-  scenario: {
-    readonly firstValue: number;
-    readonly secondValue: number;
-  },
+  scenario: ComparisonOperatorScenario,
 ): Promise<void> {
-  await withE2EFixtureNetworkConnection(
-    async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-      const alice = await getRequiredFirstSigner(networkConnection);
-      const contractFactory = await networkConnection["ethers"].getContractFactory<
-        [],
-        TestOperatorArithmeticContract
-      >("TestOperatorArithmetic", alice);
-      const contract = await contractFactory.deploy();
-      await contract.waitForDeployment();
-
-      const contractAddress = await contract.getAddress();
-      await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
-        contractAddress,
-        "TestOperatorArithmetic",
-      );
-
-      const encryptedInput = await encryptTwoHandleInputs(
-        hardhatRuntimeEnvironment,
-        contractAddress,
-        alice.address,
-        "add8",
-        scenario["firstValue"],
-        scenario["secondValue"],
-        "Expected first encrypted handle for comparison ne input",
-        "Expected second encrypted handle for comparison ne input",
-      );
-
-      const transaction = await contract["ne_euint8_euint8"](
-        encryptedInput["firstHandle"],
-        encryptedInput["secondHandle"],
-        encryptedInput["inputProof"],
-      );
-      await transaction.wait();
-
-      const encryptedResult = await contract["resEbool"]();
-      assert.equal(BigInt(encryptedResult), 0n);
-    },
-  );
+  await expectComparisonOperatorFlow(scenario, {
+    operatorMethodName: "ne_euint8_euint8",
+    operatorLabel: "ne",
+    expectedResult: 0n,
+  });
 }
 
 /**
@@ -139,47 +118,11 @@ export async function expectComparisonNeOperatorFlow(
  * so the fixture compares `0 >= 0` regardless of the cleartext test values.
  */
 export async function expectComparisonGeOperatorFlow(
-  scenario: {
-    readonly firstValue: number;
-    readonly secondValue: number;
-  },
+  scenario: ComparisonOperatorScenario,
 ): Promise<void> {
-  await withE2EFixtureNetworkConnection(
-    async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-      const alice = await getRequiredFirstSigner(networkConnection);
-      const contractFactory = await networkConnection["ethers"].getContractFactory<
-        [],
-        TestOperatorArithmeticContract
-      >("TestOperatorArithmetic", alice);
-      const contract = await contractFactory.deploy();
-      await contract.waitForDeployment();
-
-      const contractAddress = await contract.getAddress();
-      await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
-        contractAddress,
-        "TestOperatorArithmetic",
-      );
-
-      const encryptedInput = await encryptTwoHandleInputs(
-        hardhatRuntimeEnvironment,
-        contractAddress,
-        alice.address,
-        "add8",
-        scenario["firstValue"],
-        scenario["secondValue"],
-        "Expected first encrypted handle for comparison ge input",
-        "Expected second encrypted handle for comparison ge input",
-      );
-
-      const transaction = await contract["ge_euint8_euint8"](
-        encryptedInput["firstHandle"],
-        encryptedInput["secondHandle"],
-        encryptedInput["inputProof"],
-      );
-      await transaction.wait();
-
-      const encryptedResult = await contract["resEbool"]();
-      assert.equal(BigInt(encryptedResult), 1n);
-    },
-  );
+  await expectComparisonOperatorFlow(scenario, {
+    operatorMethodName: "ge_euint8_euint8",
+    operatorLabel: "ge",
+    expectedResult: 1n,
+  });
 }
