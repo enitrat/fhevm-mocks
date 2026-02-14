@@ -136,6 +136,48 @@ describe("network hook handlers", () => {
     );
   });
 
+  it("passes through evm_revert requests to next handler", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest: JsonRpcRequest = {
+      ...createJsonRpcRequest("evm_revert"),
+      params: ["0x1"],
+    };
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: true,
+    };
+    let nextInvocationCount = 0;
+    let forwardedContext: HookContext | undefined;
+    let forwardedNetworkConnection: NetworkConnection<"generic"> | undefined;
+    let forwardedJsonRpcRequest: JsonRpcRequest | undefined;
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (
+        nextContext,
+        nextNetworkConnection,
+        nextJsonRpcRequest,
+      ): Promise<JsonRpcResponse> => {
+        nextInvocationCount += 1;
+        forwardedContext = nextContext;
+        forwardedNetworkConnection = nextNetworkConnection;
+        forwardedJsonRpcRequest = nextJsonRpcRequest;
+        return expectedResponse;
+      },
+    );
+
+    assert.equal(nextInvocationCount, 1);
+    assert.equal(forwardedContext, hookContext);
+    assert.equal(forwardedNetworkConnection, networkConnection);
+    assert.equal(forwardedJsonRpcRequest, jsonRpcRequest);
+    assert.equal(actualResponse, expectedResponse);
+  });
+
   it("increases eth_estimateGas response result by 120%", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
