@@ -41,7 +41,13 @@ export interface HardhatFhevmRuntimeDebugger {
  * Runtime API injected into `hre.fhevm` by the plugin.
  */
 export interface HardhatFhevmRuntimeEnvironment {
+  /**
+   * Indicates that this runtime is backed by the mock FHE implementation.
+   */
   readonly isMock: boolean;
+  /**
+   * Debug helpers for deterministic handle and signature generation.
+   */
   readonly debugger: HardhatFhevmRuntimeDebugger;
 
   /**
@@ -58,15 +64,24 @@ export interface HardhatFhevmRuntimeEnvironment {
   computeTransactionHCU(transactionReceipt: unknown): {
     readonly totalCost: bigint;
   };
+  /**
+   * Verifies that the target contract has been initialized with a coprocessor.
+   */
   assertCoprocessorInitialized(
     contract: string,
     contractName?: string,
   ): Promise<void>;
+  /**
+   * Reads deployed coprocessor contract addresses for the target contract.
+   */
   getCoprocessorConfig(contractAddress: string): Promise<{
     readonly ACLAddress: string;
     readonly CoprocessorAddress: string;
     readonly KMSVerifierAddress: string;
   }>;
+  /**
+   * Returns relayer metadata used for decryption and compatibility checks.
+   */
   getRelayerMetadata(): Promise<{
     readonly version: string;
     readonly chainId: number;
@@ -77,10 +92,16 @@ export interface HardhatFhevmRuntimeEnvironment {
     readonly InputVerifierAddress: string;
     readonly relayerSignerAddress: string;
   }>;
+  /**
+   * Builds chai matcher args for asserting custom fhevm contract errors.
+   */
   revertedWithCustomErrorArgs(
     contractName: string,
     customErrorName: string,
   ): readonly [{ readonly interface: unknown }, string];
+  /**
+   * Attempts to decode fhevm-specific errors into a readable structure.
+   */
   tryParseFhevmError(
     error: unknown,
     options?: {
@@ -88,13 +109,22 @@ export interface HardhatFhevmRuntimeEnvironment {
       readonly out?: "stderr" | "stdout" | "console";
     },
   ): Promise<unknown | undefined>;
+  /**
+   * Starts constructing encrypted input payloads for a contract and user.
+   */
   createEncryptedInput(contractAddress: string, userAddress: string): unknown;
+  /**
+   * Produces the EIP-712 payload required by relayer user decrypt requests.
+   */
   createEIP712(
     publicKey: string,
     contractAddresses: readonly string[],
     startTimestamp: string | number,
     durationDays: string | number,
   ): Record<string, unknown>;
+  /**
+   * Generates a keypair for mock relayer interactions.
+   */
   generateKeypair(): {
     readonly publicKey: string;
     readonly privateKey: string;
@@ -118,13 +148,22 @@ export interface HardhatFhevmRuntimeEnvironment {
    * Decrypts public handles without user credentials.
    */
   publicDecrypt(handles: readonly (string | Uint8Array)[]): Promise<readonly FhevmScalar[]>;
+  /**
+   * Decrypts an encrypted boolean handle with user context.
+   */
   userDecryptEbool(
     handleBytes32: string,
     contractAddress: string,
     user: unknown,
     options?: unknown,
   ): Promise<boolean>;
+  /**
+   * Decrypts an encrypted boolean handle without user context.
+   */
   publicDecryptEbool(handleBytes32: string, options?: unknown): Promise<boolean>;
+  /**
+   * Decrypts an encrypted unsigned integer handle with user context.
+   */
   userDecryptEuint(
     fhevmType: FhevmTypeEuint,
     handleBytes32: string,
@@ -132,16 +171,25 @@ export interface HardhatFhevmRuntimeEnvironment {
     user: unknown,
     options?: unknown,
   ): Promise<bigint>;
+  /**
+   * Decrypts an encrypted unsigned integer handle without user context.
+   */
   publicDecryptEuint(
     fhevmType: FhevmTypeEuint,
     handleBytes32: string,
     options?: unknown,
   ): Promise<bigint>;
+  /**
+   * Decrypts an encrypted address handle with user context.
+   */
   userDecryptEaddress(
     handleBytes32: string,
     contractAddress: string,
     user: unknown,
     options?: unknown,
   ): Promise<string>;
+  /**
+   * Decrypts an encrypted address handle without user context.
+   */
   publicDecryptEaddress(handleBytes32: string, options?: unknown): Promise<string>;
 }
