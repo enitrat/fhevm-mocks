@@ -27,6 +27,16 @@ export type WaitableTransaction = {
   wait(): Promise<unknown>;
 };
 
+/**
+ * Awaits a transaction promise and waits for its receipt.
+ */
+export async function waitForWaitableTransaction(
+  transactionPromise: Promise<WaitableTransaction>,
+): Promise<void> {
+  const transaction = await transactionPromise;
+  await transaction.wait();
+}
+
 type DeployableE2EContract = {
   waitForDeployment(): Promise<unknown>;
   getAddress(): Promise<string>;

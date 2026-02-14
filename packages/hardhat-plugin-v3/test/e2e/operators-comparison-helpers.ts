@@ -6,6 +6,7 @@ import {
   encryptTwoHandleInputs,
   getRequiredFirstSigner,
   type WaitableTransaction,
+  waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
 
 type ComparisonOperatorMethodName =
@@ -68,12 +69,13 @@ async function expectComparisonOperatorFlow(
         `Expected second encrypted handle for comparison ${config["operatorLabel"]} input`,
       );
 
-      const transaction = await contract[config["operatorMethodName"]](
-        encryptedInput["firstHandle"],
-        encryptedInput["secondHandle"],
-        encryptedInput["inputProof"],
+      await waitForWaitableTransaction(
+        contract[config["operatorMethodName"]](
+          encryptedInput["firstHandle"],
+          encryptedInput["secondHandle"],
+          encryptedInput["inputProof"],
+        ),
       );
-      await transaction.wait();
 
       const encryptedResult = await contract["resEbool"]();
       assert.equal(BigInt(encryptedResult), config["expectedResult"]);

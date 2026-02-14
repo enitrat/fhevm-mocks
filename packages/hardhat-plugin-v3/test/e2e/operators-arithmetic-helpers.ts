@@ -6,6 +6,7 @@ import {
   encryptTwoHandleInputs,
   getRequiredFirstSigner,
   type WaitableTransaction,
+  waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
 
 type TestOperatorArithmeticContract<OperatorMethodName extends string> = {
@@ -64,12 +65,13 @@ export async function expectArithmeticOperatorFlow(
       );
 
       const operatorMethod = contract[scenario["operatorMethodName"]];
-      const transaction = await operatorMethod(
-        encryptedInput["firstHandle"],
-        encryptedInput["secondHandle"],
-        encryptedInput["inputProof"],
+      await waitForWaitableTransaction(
+        operatorMethod(
+          encryptedInput["firstHandle"],
+          encryptedInput["secondHandle"],
+          encryptedInput["inputProof"],
+        ),
       );
-      await transaction.wait();
 
       const encryptedResult = await contract["resEuint8"]();
       assert.equal(BigInt(encryptedResult), 0n);

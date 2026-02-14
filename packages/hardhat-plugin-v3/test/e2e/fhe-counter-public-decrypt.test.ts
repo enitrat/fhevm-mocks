@@ -12,6 +12,7 @@ import {
   encryptSingleHandleInput,
   getRequiredFirstSigner,
   type WaitableTransaction,
+  waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
 
 type FHECounterPublicDecryptContract = {
@@ -50,11 +51,12 @@ describe("e2e FHECounterPublicDecrypt", () => {
       );
 
       const increment = contract["increment"];
-      const transaction = await increment(
-        encryptedInput["handle"],
-        encryptedInput["inputProof"],
+      await waitForWaitableTransaction(
+        increment(
+          encryptedInput["handle"],
+          encryptedInput["inputProof"],
+        ),
       );
-      await transaction.wait();
 
       const encryptedCountAfterIncrement = await contract.getCount();
       const clearCountAfterIncrement = await hardhatRuntimeEnvironment[

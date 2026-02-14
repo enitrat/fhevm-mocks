@@ -11,6 +11,7 @@ import {
   encryptSingleHandleInput,
   getRequiredFirstSigner,
   type WaitableTransaction,
+  waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
 
 type APlusBContract = {
@@ -47,8 +48,9 @@ describe("e2e AplusB", () => {
       );
 
       const setA = contract["setA"];
-      let transaction = await setA(encryptedInputA["handle"], encryptedInputA.inputProof);
-      await transaction.wait();
+      await waitForWaitableTransaction(
+        setA(encryptedInputA["handle"], encryptedInputA.inputProof),
+      );
 
       const encryptedInputB = await encryptSingleHandleInput(
         hardhatRuntimeEnvironment,
@@ -60,12 +62,12 @@ describe("e2e AplusB", () => {
       );
 
       const setB = contract["setB"];
-      transaction = await setB(encryptedInputB["handle"], encryptedInputB.inputProof);
-      await transaction.wait();
+      await waitForWaitableTransaction(
+        setB(encryptedInputB["handle"], encryptedInputB.inputProof),
+      );
 
       const computeAPlusB = contract["computeAPlusB"];
-      transaction = await computeAPlusB();
-      await transaction.wait();
+      await waitForWaitableTransaction(computeAPlusB());
 
       const aplusb = contract["aplusb"];
       const encryptedAPlusB = await aplusb();

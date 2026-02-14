@@ -13,6 +13,7 @@ import {
   getRequiredFirstSigner,
   getRequiredSignerAtIndex,
   type WaitableTransaction,
+  waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
 
 type TestACLContract = {
@@ -57,8 +58,9 @@ describe("e2e TestACL", () => {
       );
 
       const increment1 = contract["increment1"];
-      let transaction = await increment1(encryptedInput["handle"], alice.address);
-      await transaction.wait();
+      await waitForWaitableTransaction(
+        increment1(encryptedInput["handle"], alice.address),
+      );
 
       const encryptedCountAfterAliceIncrement = await contract.getCount();
       const clearCountAfterAliceIncrement = await hardhatRuntimeEnvironment[
@@ -75,22 +77,24 @@ describe("e2e TestACL", () => {
       const bobIncrement1 = bobContract["increment1"];
       await assert.rejects(
         async () => {
-          const unauthorizedTransaction = await bobIncrement1(
-            encryptedInput["handle"],
-            alice.address,
+          await waitForWaitableTransaction(
+            bobIncrement1(
+              encryptedInput["handle"],
+              alice.address,
+            ),
           );
-          await unauthorizedTransaction.wait();
         },
         /InvalidSigner/,
       );
 
       const bobIncrement2 = bobContract["increment2"];
-      transaction = await bobIncrement2(
-        alice.address,
-        encryptedInput["handle"],
-        alice.address,
+      await waitForWaitableTransaction(
+        bobIncrement2(
+          alice.address,
+          encryptedInput["handle"],
+          alice.address,
+        ),
       );
-      await transaction.wait();
 
       const encryptedCountAfterBobIncrement = await contract.getCount();
       const clearCountAlice = await hardhatRuntimeEnvironment["fhevm"].userDecryptEuint(
