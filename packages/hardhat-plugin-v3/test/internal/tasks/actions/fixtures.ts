@@ -29,6 +29,20 @@ export function captureConsoleLog(): {
   };
 }
 
+export async function runWithCapturedConsoleLog(
+  action: () => Promise<void>,
+): Promise<readonly (readonly unknown[])[]> {
+  const { calls, restore } = captureConsoleLog();
+
+  try {
+    await action();
+  } finally {
+    restore();
+  }
+
+  return calls;
+}
+
 export function getFirstConsoleArgument(
   calls: readonly (readonly unknown[])[],
 ): unknown {

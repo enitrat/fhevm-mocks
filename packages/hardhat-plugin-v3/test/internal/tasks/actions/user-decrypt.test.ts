@@ -6,9 +6,9 @@ import { FhevmType } from "@fhevm/mock-utils";
 import { HardhatFhevmError } from "../../../../src/error.ts";
 import userDecryptTaskAction from "../../../../src/internal/tasks/actions/user-decrypt.ts";
 import {
-  captureConsoleLog,
   createTaskRuntimeEnvironment,
   getFirstConsoleArgument,
+  runWithCapturedConsoleLog,
 } from "./fixtures.ts";
 
 const HANDLE = "0x1111111111111111111111111111111111111111111111111111111111111111";
@@ -81,10 +81,8 @@ describe("user-decrypt task action", () => {
         return 99n;
       },
     });
-    const { calls, restore } = captureConsoleLog();
-
-    try {
-      await userDecryptTaskAction(
+    const calls = await runWithCapturedConsoleLog(async () =>
+      userDecryptTaskAction(
         {
           type: "euint8",
           handle: HANDLE,
@@ -92,10 +90,8 @@ describe("user-decrypt task action", () => {
           contract: CONTRACT,
         },
         runtimeEnvironment,
-      );
-    } finally {
-      restore();
-    }
+      ),
+    );
 
     assert.equal(receivedType, FhevmType.euint8);
     assert.equal(receivedHandle, HANDLE);
@@ -117,10 +113,8 @@ describe("user-decrypt task action", () => {
         return false;
       },
     });
-    const { calls, restore } = captureConsoleLog();
-
-    try {
-      await userDecryptTaskAction(
+    const calls = await runWithCapturedConsoleLog(async () =>
+      userDecryptTaskAction(
         {
           type: "ebool",
           handle: HANDLE,
@@ -128,10 +122,8 @@ describe("user-decrypt task action", () => {
           contract: CONTRACT,
         },
         runtimeEnvironment,
-      );
-    } finally {
-      restore();
-    }
+      ),
+    );
 
     assert.equal(receivedHandle, HANDLE);
     assert.equal(receivedContractAddress, CONTRACT);
@@ -153,10 +145,8 @@ describe("user-decrypt task action", () => {
         return clearAddress;
       },
     });
-    const { calls, restore } = captureConsoleLog();
-
-    try {
-      await userDecryptTaskAction(
+    const calls = await runWithCapturedConsoleLog(async () =>
+      userDecryptTaskAction(
         {
           type: "eaddress",
           handle: HANDLE,
@@ -164,10 +154,8 @@ describe("user-decrypt task action", () => {
           contract: CONTRACT,
         },
         runtimeEnvironment,
-      );
-    } finally {
-      restore();
-    }
+      ),
+    );
 
     assert.equal(receivedHandle, HANDLE);
     assert.equal(receivedContractAddress, CONTRACT);

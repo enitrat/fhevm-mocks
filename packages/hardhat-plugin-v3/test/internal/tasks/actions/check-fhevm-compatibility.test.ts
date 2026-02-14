@@ -4,9 +4,9 @@ import { describe, it } from "node:test";
 import { HardhatFhevmError } from "../../../../src/error.ts";
 import checkFhevmCompatibilityTaskAction from "../../../../src/internal/tasks/actions/check-fhevm-compatibility.ts";
 import {
-  captureConsoleLog,
   createTaskRuntimeEnvironment,
   getFirstConsoleArgument,
+  runWithCapturedConsoleLog,
 } from "./fixtures.ts";
 
 describe("check-fhevm-compatibility task action", () => {
@@ -39,18 +39,14 @@ describe("check-fhevm-compatibility task action", () => {
         return coprocessorConfig;
       },
     });
-    const { calls, restore } = captureConsoleLog();
-
-    try {
-      await checkFhevmCompatibilityTaskAction(
+    const calls = await runWithCapturedConsoleLog(async () =>
+      checkFhevmCompatibilityTaskAction(
         {
           address: contractAddress,
         },
         runtimeEnvironment,
-      );
-    } finally {
-      restore();
-    }
+      ),
+    );
 
     assert.equal(receivedAddress, contractAddress);
     assert.equal(calls.length, 1);

@@ -4,9 +4,9 @@ import { describe, it } from "node:test";
 import { HardhatFhevmError } from "../../../../src/error.ts";
 import resolveFhevmConfigTaskAction from "../../../../src/internal/tasks/actions/resolve-fhevm-config.ts";
 import {
-  captureConsoleLog,
   createTaskRuntimeEnvironment,
   getFirstConsoleArgument,
+  runWithCapturedConsoleLog,
 } from "./fixtures.ts";
 
 describe("resolve-fhevm-config task action", () => {
@@ -51,19 +51,15 @@ describe("resolve-fhevm-config task action", () => {
         return relayerMetadata;
       },
     });
-    const { calls, restore } = captureConsoleLog();
-
-    try {
-      await resolveFhevmConfigTaskAction(
+    const calls = await runWithCapturedConsoleLog(async () =>
+      resolveFhevmConfigTaskAction(
         {
           acl,
           kms,
         },
         runtimeEnvironment,
-      );
-    } finally {
-      restore();
-    }
+      ),
+    );
 
     assert.equal(getRelayerMetadataCalls, 1);
     assert.equal(calls.length, 1);

@@ -6,9 +6,9 @@ import { FhevmType } from "@fhevm/mock-utils";
 import { HardhatFhevmError } from "../../../../src/error.ts";
 import publicDecryptTaskAction from "../../../../src/internal/tasks/actions/public-decrypt.ts";
 import {
-  captureConsoleLog,
   createTaskRuntimeEnvironment,
   getFirstConsoleArgument,
+  runWithCapturedConsoleLog,
 } from "./fixtures.ts";
 
 const HANDLE = "0x1111111111111111111111111111111111111111111111111111111111111111";
@@ -66,19 +66,15 @@ describe("public-decrypt task action", () => {
         return 42n;
       },
     });
-    const { calls, restore } = captureConsoleLog();
-
-    try {
-      await publicDecryptTaskAction(
+    const calls = await runWithCapturedConsoleLog(async () =>
+      publicDecryptTaskAction(
         {
           type: "euint8",
           handle: HANDLE,
         },
         runtimeEnvironment,
-      );
-    } finally {
-      restore();
-    }
+      ),
+    );
 
     assert.equal(receivedType, FhevmType.euint8);
     assert.equal(receivedHandle, HANDLE);
@@ -94,19 +90,15 @@ describe("public-decrypt task action", () => {
         return true;
       },
     });
-    const { calls, restore } = captureConsoleLog();
-
-    try {
-      await publicDecryptTaskAction(
+    const calls = await runWithCapturedConsoleLog(async () =>
+      publicDecryptTaskAction(
         {
           type: "ebool",
           handle: HANDLE,
         },
         runtimeEnvironment,
-      );
-    } finally {
-      restore();
-    }
+      ),
+    );
 
     assert.equal(receivedHandle, HANDLE);
     assert.equal(calls.length, 1);
@@ -122,19 +114,15 @@ describe("public-decrypt task action", () => {
         return clearAddress;
       },
     });
-    const { calls, restore } = captureConsoleLog();
-
-    try {
-      await publicDecryptTaskAction(
+    const calls = await runWithCapturedConsoleLog(async () =>
+      publicDecryptTaskAction(
         {
           type: "eaddress",
           handle: HANDLE,
         },
         runtimeEnvironment,
-      );
-    } finally {
-      restore();
-    }
+      ),
+    );
 
     assert.equal(receivedHandle, HANDLE);
     assert.equal(calls.length, 1);
