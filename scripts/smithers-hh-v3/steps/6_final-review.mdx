@@ -2,7 +2,19 @@
 
 ## Goal
 
-Decide whether this phase is complete (`readyToMoveOn: true`) or needs another iteration.
+Decide whether this phase is FULLY COMPLETE (`readyToMoveOn: true`) or needs more iterations.
+
+## Scope Reference
+
+Read these files to understand what this phase MUST deliver:
+- Context file: {props.contextFilePath}
+- PRD: scripts/smithers-hh-v3/prompts/prd.md
+
+## Implementation Status
+
+- Latest implement said next unit to do: {props.nextSmallestUnit ?? "none specified"}
+- Files created so far: {props.filesCreated ? JSON.stringify(props.filesCreated) : "unknown"}
+- Files modified so far: {props.filesModified ? JSON.stringify(props.filesModified) : "unknown"}
 
 ## Test Status
 
@@ -18,23 +30,30 @@ Decide whether this phase is complete (`readyToMoveOn: true`) or needs another i
 
 ## STRICT DECISION CRITERIA
 
-Read the actual code in {props.target.pluginDir}/src/ and {props.target.pluginDir}/test/.
-Do NOT rely solely on summaries.
-
 REFUSE to approve unless ALL criteria are met:
 
+### Quality Gates (existing code must be clean)
 1. **`{props.target.checkCmd}` passes** — typecheck AND tests both green
 2. **No critical review issues** — zero critical severity issues outstanding
 3. **Review fixes accepted** — reviewer confirmed fixes addressed all issues
 4. **All public functions have tests** — no untested exports
 5. **All errors are handled** — no silent failures, no untyped catch blocks
 6. **Code follows strict TS conventions** — import type, bracket notation, undefined checks
-7. **Atomic commits are clean** — each commit is one logical unit, properly formatted
 
-Set `readyToMoveOn: true` ONLY if you genuinely cannot find ANYTHING to improve.
+### Scope Completeness Gates (ALL phase deliverables must exist)
+7. **Read the context file and PRD** — list every deliverable for this phase
+8. **Check each deliverable exists** — read the actual source files, not summaries
+9. **If `nextSmallestUnit` is non-empty** — the implementer says there's more work. The phase is NOT complete unless that work is clearly out of scope for this phase.
+10. **v2 feature parity** — for implementation phases, compare src/ against the v2 plugin equivalent. Every v2 feature listed in the context file for this phase must have a v3 implementation.
 
-If `readyToMoveOn: false`, explain EXACTLY what must be fixed — this feeds into
-the next pass's implement step. Be specific: name files, functions, line numbers.
+CRITICAL: A phase with clean code but incomplete scope is NOT ready. Two clean hook handlers when the phase requires provider interception, tasks, and CLI commands = NOT READY.
+
+Set `readyToMoveOn: true` ONLY when the phase scope is fully delivered AND code quality is clean.
+
+If `readyToMoveOn: false`, explain EXACTLY:
+- What deliverables are missing (with specific function/module names from the context file)
+- What quality issues remain (with file paths and line numbers)
+This feeds into the next pass's implement step.
 
 ## REQUIRED OUTPUT
 

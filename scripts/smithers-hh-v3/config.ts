@@ -7,7 +7,6 @@ export const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 // ── Phases ─────────────────────────────────────────────────────────────────
 
 export const phases = [
-  { id: "phase-1-research", name: "Research & Migration Spec" },
   { id: "phase-2-core", name: "Core Plugin Migration" },
   { id: "phase-3-tests", name: "Tests & Validation" },
 ] as const;

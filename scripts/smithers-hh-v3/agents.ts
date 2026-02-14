@@ -119,8 +119,7 @@ Never reference "earlier responses" — your output is a single response.`;
 export function makeImplementer(target: Target): CodexAgent {
   return new CodexAgent({
     model: CODEX_MODEL,
-    fullAuto: true,
-    sandbox: "workspace-write",
+    dangerouslyBypassApprovalsAndSandbox: true,
     cwd: REPO_ROOT,
     systemPrompt: getImplementerInstructions(target),
   });

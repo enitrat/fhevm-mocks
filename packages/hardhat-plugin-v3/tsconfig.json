@@ -2,6 +2,7 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     // Relax unused-variable checks for tests where callback
     // parameters are often intentionally unused (e.g., _tx)
     "noUnusedLocals": false,
