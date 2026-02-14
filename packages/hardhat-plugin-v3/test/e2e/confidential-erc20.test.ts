@@ -22,6 +22,7 @@ import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   getRequiredSignerAtIndex,
   type WaitableTransaction,
+  waitForWaitableTransactionReceipt,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
 import { isRecord } from "./type-guards.ts";
@@ -267,13 +268,6 @@ function assertMintEvent(
   assert.equal(decodeUint64FromLog(mintLog), amount);
 }
 
-async function waitForRequiredTransactionReceipt(
-  transactionPromise: Promise<WaitableTransaction>,
-): Promise<unknown> {
-  const transaction = await transactionPromise;
-  return transaction.wait();
-}
-
 async function assertRejectionContainsAny(
   transactionPromise: Promise<WaitableTransaction>,
   expectedMessageIncludes: readonly string[],
@@ -346,7 +340,7 @@ describe("e2e ConfidentialERC20", () => {
     await withConfidentialERC20Fixture(
       async ({ hardhatRuntimeEnvironment, signers, confidentialERC20, confidentialERC20Address }) => {
         const mintAmount = 1000n;
-        const mintReceipt = await waitForRequiredTransactionReceipt(
+        const mintReceipt = await waitForWaitableTransactionReceipt(
           confidentialERC20.mint(signers["alice"].address, mintAmount),
         );
         assertTransferEvent(
@@ -388,7 +382,7 @@ describe("e2e ConfidentialERC20", () => {
           transferAmount,
         );
 
-        const transferReceipt = await waitForRequiredTransactionReceipt(
+        const transferReceipt = await waitForWaitableTransactionReceipt(
           confidentialERC20["transfer(address,bytes32,bytes)"](
             signers["bob"].address,
             encryptedTransferAmount["handle"],
@@ -494,7 +488,7 @@ describe("e2e ConfidentialERC20", () => {
           transferAmount,
         );
 
-        const approveReceipt = await waitForRequiredTransactionReceipt(
+        const approveReceipt = await waitForWaitableTransactionReceipt(
           confidentialERC20["approve(address,bytes32,bytes)"](
             signers["bob"].address,
             encryptedAllowanceAmount["handle"],
@@ -567,7 +561,7 @@ describe("e2e ConfidentialERC20", () => {
           transferAmount,
         );
 
-        const transferFromReceipt = await waitForRequiredTransactionReceipt(
+        const transferFromReceipt = await waitForWaitableTransactionReceipt(
           bobConfidentialERC20["transferFrom(address,address,bytes32,bytes)"](
             signers["alice"].address,
             signers["bob"].address,

@@ -69,8 +69,17 @@ export function getRequiredMethod<
 export async function waitForWaitableTransaction(
   transactionPromise: Promise<WaitableTransaction>,
 ): Promise<void> {
+  await waitForWaitableTransactionReceipt(transactionPromise);
+}
+
+/**
+ * Awaits a transaction promise and returns the mined receipt.
+ */
+export async function waitForWaitableTransactionReceipt(
+  transactionPromise: Promise<WaitableTransaction>,
+): Promise<unknown> {
   const transaction = await transactionPromise;
-  await waitForUnknownWaitableTransaction(transaction);
+  return transaction.wait();
 }
 
 /**
@@ -123,6 +132,9 @@ export async function queryRequiredClearTextBigInt(
   return BigInt(clearTextValue);
 }
 
+/**
+ * Minimal deployable contract interface used by E2E fixture helpers.
+ */
 export type DeployableE2EContract = {
   waitForDeployment(): Promise<unknown>;
   getAddress(): Promise<string>;
