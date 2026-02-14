@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
+import { FhevmHandleCoder } from "@fhevm/mock-utils";
 import { relayer } from "@fhevm/mock-utils";
 import { AbiCoder } from "ethers";
 import type { HookContext, NetworkHooks } from "hardhat/types/hooks";
@@ -344,6 +345,12 @@ describe("network hook handlers", () => {
     const expectedResult = {
       version: "0.0.0",
       chainId: 31337,
+      gatewayChainId: 31337,
+      ACLAddress: "0x0000000000000000000000000000000000000000",
+      CoprocessorAddress: "0x0000000000000000000000000000000000000000",
+      KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
+      InputVerifierAddress: "0x0000000000000000000000000000000000000000",
+      relayerSignerAddress: "0x0000000000000000000000000000000000000000",
     };
     let nextInvocationCount = 0;
 
@@ -651,6 +658,15 @@ function createMockFhevmApi(
   return {
     isMock: true,
     debugger: {
+      createHandleCoder() {
+        return new FhevmHandleCoder(
+          "0x0000000000000000000000000000000000000000",
+          31337,
+        );
+      },
+      async createDecryptionSignatures() {
+        return [];
+      },
       async decryptEbool() {
         return false;
       },
@@ -670,11 +686,69 @@ function createMockFhevmApi(
         totalCost: 0n,
       };
     },
+    async assertCoprocessorInitialized() {},
+    async getCoprocessorConfig() {
+      return {
+        ACLAddress: "0x0000000000000000000000000000000000000000",
+        CoprocessorAddress: "0x0000000000000000000000000000000000000000",
+        KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
+      };
+    },
+    async getRelayerMetadata() {
+      return {
+        version: "0.0.0",
+        chainId: 31337,
+        gatewayChainId: 31337,
+        ACLAddress: "0x0000000000000000000000000000000000000000",
+        CoprocessorAddress: "0x0000000000000000000000000000000000000000",
+        KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
+        InputVerifierAddress: "0x0000000000000000000000000000000000000000",
+        relayerSignerAddress: "0x0000000000000000000000000000000000000000",
+      };
+    },
+    revertedWithCustomErrorArgs(_contractName: string, customErrorName: string) {
+      return [{ interface: {} }, customErrorName] as const;
+    },
+    async tryParseFhevmError() {
+      return undefined;
+    },
+    createEncryptedInput() {
+      return {};
+    },
+    createEIP712() {
+      return {};
+    },
+    generateKeypair() {
+      return {
+        publicKey:
+          "0x0000000000000000000000000000000000000000000000000000000000000000",
+        privateKey:
+          "0x0000000000000000000000000000000000000000000000000000000000000000",
+      };
+    },
     async userDecrypt() {
       return {};
     },
     async publicDecrypt() {
       return [];
+    },
+    async userDecryptEbool() {
+      return false;
+    },
+    async publicDecryptEbool() {
+      return false;
+    },
+    async userDecryptEuint() {
+      return 0n;
+    },
+    async publicDecryptEuint() {
+      return 0n;
+    },
+    async userDecryptEaddress() {
+      return "0x0000000000000000000000000000000000000000";
+    },
+    async publicDecryptEaddress() {
+      return "0x0000000000000000000000000000000000000000";
     },
     ...overrides,
   };
