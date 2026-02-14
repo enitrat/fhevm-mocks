@@ -26,6 +26,9 @@ import {
 } from "./scenario-helpers.ts";
 import { isRecord } from "./type-guards.ts";
 
+/**
+ * ACL address expected by the local FHEVM executor fixture bytecode.
+ */
 export const LOCAL_ACL_ADDRESS =
   "0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D" as const;
 const LOCAL_COPROCESSOR_ADDRESS =
@@ -57,6 +60,9 @@ type SignerType = Awaited<
 type InputVerifierType = Awaited<ReturnType<typeof contracts.InputVerifier.create>>;
 type CoprocessorType = Awaited<ReturnType<typeof MockCoprocessor.create>>;
 
+/**
+ * Mock infrastructure components required by E2E scenarios.
+ */
 export type FhevmMockInfrastructure = {
   readonly alice: SignerType;
   readonly provider: MinimalProvider;
@@ -87,7 +93,7 @@ function asContractArtifact(value: unknown, label: string): ContractArtifact {
   };
 }
 
-export function asMinimalProvider(value: unknown): MinimalProvider {
+function asMinimalProvider(value: unknown): MinimalProvider {
   if (isRecord(value) === false) {
     throw new Error("Expected network provider object");
   }
@@ -207,6 +213,9 @@ function createRelayerProvider(
   };
 }
 
+/**
+ * Boots the local mock FHEVM contracts and relayer provider for an E2E scenario.
+ */
 export async function setupMockInfrastructure(
   networkConnection: E2EFixtureNetworkConnection,
   harnessName: string,
