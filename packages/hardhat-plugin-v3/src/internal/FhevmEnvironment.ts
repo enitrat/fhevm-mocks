@@ -101,6 +101,33 @@ async function loadCoprocessorConfigOrUndefined(
   }
 }
 
+function isZeroAddress(address: string): boolean {
+  return address === ZeroAddress;
+}
+
+function isCoprocessorUninitialized(coprocessorConfig: CoprocessorConfig): boolean {
+  return (
+    isZeroAddress(coprocessorConfig["ACLAddress"]) ||
+    isZeroAddress(coprocessorConfig["CoprocessorAddress"]) ||
+    isZeroAddress(coprocessorConfig["KMSVerifierAddress"])
+  );
+}
+
+function formatContractLabel(contractAddress: string, contractName?: string): string {
+  return contractName === undefined
+    ? `Contract at ${contractAddress}`
+    : `Contract ${contractName} at ${contractAddress}`;
+}
+
+function createCoprocessorInitializationErrorMessage(
+  contractAddress: string,
+  contractName?: string,
+): string {
+  const contractLabel = formatContractLabel(contractAddress, contractName);
+  const configFile = `${constants.FHEVM_SOLIDITY_PACKAGE.name}/${constants.FHEVM_SOLIDITY_PACKAGE.configFile}`;
+  return `${contractLabel} is not initialized for FHE operations. Make sure it either inherits from ${configFile}:${constants.FHEVM_SOLIDITY_PACKAGE.configContractName} or explicitly calls FHE.setCoprocessor() in its constructor.`;
+}
+
 export class FhevmEnvironment {
   public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 
@@ -147,19 +174,10 @@ export class FhevmEnvironment {
           return;
         }
 
-        const errorMessagePrefix =
-          contractName === undefined
-            ? `Contract at ${contractAddress}`
-            : `Contract ${contractName} at ${contractAddress}`;
-
-        if (
-          coprocessorConfig["ACLAddress"] === ZeroAddress ||
-          coprocessorConfig["CoprocessorAddress"] === ZeroAddress ||
-          coprocessorConfig["KMSVerifierAddress"] === ZeroAddress
-        ) {
-          const configFile = `${constants.FHEVM_SOLIDITY_PACKAGE.name}/${constants.FHEVM_SOLIDITY_PACKAGE.configFile}`;
-          const errorMessage = `${errorMessagePrefix} is not initialized for FHE operations. Make sure it either inherits from ${configFile}:${constants.FHEVM_SOLIDITY_PACKAGE.configContractName} or explicitly calls FHE.setCoprocessor() in its constructor.`;
-          throw new HardhatFhevmError(errorMessage);
+        if (isCoprocessorUninitialized(coprocessorConfig)) {
+          throw new HardhatFhevmError(
+            createCoprocessorInitializationErrorMessage(contractAddress, contractName),
+          );
         }
       },
       async getCoprocessorConfig(contractAddress: string) {
