@@ -123,7 +123,7 @@ export async function queryRequiredClearTextBigInt(
   return BigInt(clearTextValue);
 }
 
-type DeployableE2EContract = {
+export type DeployableE2EContract = {
   waitForDeployment(): Promise<unknown>;
   getAddress(): Promise<string>;
 };

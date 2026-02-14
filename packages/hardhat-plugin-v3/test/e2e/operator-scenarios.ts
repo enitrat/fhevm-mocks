@@ -14,16 +14,12 @@ import {
 import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
+  type DeployableE2EContract,
   deployInitializedE2EContract,
   getRequiredMethod,
   queryRequiredClearTextBigInt,
   waitForUnknownWaitableTransaction,
 } from "./scenario-helpers.ts";
-
-type DeployableE2EContract = {
-  waitForDeployment(): Promise<unknown>;
-  getAddress(): Promise<string>;
-};
 
 type BinaryEuint8OperatorContract = DeployableE2EContract &
   Record<string, unknown> & {
