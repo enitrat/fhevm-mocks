@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+pragma solidity ^0.8.28;
+
+/**
+ * Minimal E2E fixture contract that models one arithmetic operator flow.
+ */
+contract TestOperatorArithmetic {
+    bytes32 private constant _COPROCESSOR_CONFIG_SLOT =
+        0x9e7b61f58c47dc699ac88507c4f5bb9f121c03808c5676a8078fe583e4649700;
+
+    bytes32 private _resEuint8;
+
+    constructor() {
+        assembly ("memory-safe") {
+            sstore(_COPROCESSOR_CONFIG_SLOT, 1)
+            sstore(add(_COPROCESSOR_CONFIG_SLOT, 1), 2)
+            sstore(add(_COPROCESSOR_CONFIG_SLOT, 2), 3)
+        }
+    }
+
+    function add_euint8_euint8(bytes32 lhs, bytes32 rhs, bytes calldata inputProof) external {
+        uint8 left = uint8(uint256(lhs));
+        uint8 right = uint8(uint256(rhs));
+        _resEuint8 = bytes32(uint256(left + right));
+        inputProof;
+    }
+
+    function resEuint8() external view returns (bytes32) {
+        return _resEuint8;
+    }
+}
