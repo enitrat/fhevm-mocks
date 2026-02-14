@@ -6,14 +6,14 @@ import { createHardhatRuntimeEnvironment, importUserConfig } from "hardhat/hre";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import { getE2EFixtureConfigPath } from "./fixture-config-path.ts";
-import { isNonArrayRecord } from "./type-guards.ts";
+import { isRecord } from "./type-guards.ts";
 
 let compileQueue: Promise<void> = Promise.resolve();
 const COMPILE_LOCK_DIRECTORY_NAME = ".compile-e2e-lock" as const;
 const COMPILE_LOCK_RETRY_DELAY_MS = 25 as const;
 
 function getNodeErrorCode(error: unknown): string | undefined {
-  if (isNonArrayRecord(error) === false) {
+  if (isRecord(error) === false) {
     return undefined;
   }
 
