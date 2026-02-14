@@ -23,7 +23,8 @@ type ArithmeticOperatorMethodName =
   | "add_euint8_euint8"
   | "sub_euint8_euint8"
   | "mul_euint8_euint8"
-  | "div_euint8_euint8";
+  | "div_euint8_euint8"
+  | "rem_euint8_euint8";
 
 /**
  * Runs an arithmetic-operator E2E scenario against the fixture contract and
