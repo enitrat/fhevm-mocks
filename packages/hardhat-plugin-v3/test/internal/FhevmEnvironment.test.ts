@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import type { MockCoprocessor } from "@fhevm/mock-utils";
 import { FhevmType } from "@fhevm/mock-utils";
+import { getAddress } from "ethers";
 import { FhevmEnvironment } from "../../src/internal/FhevmEnvironment.ts";
 import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
 import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
@@ -9,6 +11,8 @@ import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 const ZERO_HASH =
   "0x0000000000000000000000000000000000000000000000000000000000000000";
+const SAMPLE_EUINT32_HANDLE =
+  "0x1e1833da4594d39716eafa184c12b768f44035ac1aff0000000000007a690400";
 
 type EncryptedInputBuilder = {
   readonly add8: (value: unknown) => void;
@@ -59,6 +63,11 @@ function assertEncryptedInputBuilder(value: unknown): asserts value is Encrypted
   }
 }
 
+function withFhevmType(handleBytes32: string, fhevmType: FhevmType): string {
+  const fhevmTypeHex = fhevmType.toString(16).padStart(2, "0");
+  return `${handleBytes32.slice(0, 62)}${fhevmTypeHex}${handleBytes32.slice(64)}`;
+}
+
 describe("FhevmEnvironment", () => {
   it("initializes externalFhevmApi with mock defaults", async () => {
     setActiveMockCoprocessor(undefined);
@@ -80,10 +89,14 @@ describe("FhevmEnvironment", () => {
     await assert.doesNotReject(fhevmApi.getCoprocessorConfig(ZERO_ADDRESS));
     await assert.doesNotReject(fhevmApi.getRelayerMetadata());
     await assert.doesNotReject(fhevmApi.tryParseFhevmError(new Error("test")));
-    await assert.doesNotReject(
+    await assert.rejects(
       fhevmApi.userDecryptEbool(ZERO_ADDRESS, ZERO_ADDRESS, {}),
+      /Invalid encrypted handle/,
     );
-    await assert.doesNotReject(fhevmApi.publicDecryptEbool(ZERO_ADDRESS));
+    await assert.rejects(
+      fhevmApi.publicDecryptEbool(ZERO_ADDRESS),
+      /Invalid encrypted handle/,
+    );
     await assert.rejects(
       fhevmApi.publicDecryptEuint(FhevmType.euint8, ZERO_ADDRESS),
       /Invalid encrypted handle/,
@@ -92,10 +105,95 @@ describe("FhevmEnvironment", () => {
       fhevmApi.userDecryptEuint(FhevmType.euint8, ZERO_ADDRESS, ZERO_ADDRESS, {}),
       /Unable to access a network provider|No decrypted value found/,
     );
-    await assert.doesNotReject(
+    await assert.rejects(
       fhevmApi.userDecryptEaddress(ZERO_ADDRESS, ZERO_ADDRESS, {}),
+      /Invalid encrypted handle/,
     );
-    await assert.doesNotReject(fhevmApi.publicDecryptEaddress(ZERO_ADDRESS));
+    await assert.rejects(
+      fhevmApi.publicDecryptEaddress(ZERO_ADDRESS),
+      /Invalid encrypted handle/,
+    );
+  });
+
+  it("decrypts euint, ebool, and eaddress values with an active mock coprocessor", async () => {
+    setActiveMockCoprocessor(undefined);
+
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+    const fhevmApi = fhevmEnvironment.externalFhevmApi;
+
+    const eboolHandle = withFhevmType(SAMPLE_EUINT32_HANDLE, FhevmType.ebool);
+    const eaddressHandle = withFhevmType(
+      SAMPLE_EUINT32_HANDLE,
+      FhevmType.eaddress,
+    );
+    const expectedAddress = getAddress("0x0000000000000000000000000000000000001234");
+    const clearTextByHandle: Record<string, string> = {
+      [SAMPLE_EUINT32_HANDLE]: "0x7b",
+      [eboolHandle]: "0x01",
+      [eaddressHandle]: "0x1234",
+    };
+    const mockCoprocessor = {
+      async queryHandlesBytes32AsHex(handles: readonly string[]) {
+        return handles.map((handle) => clearTextByHandle[handle] ?? "0x");
+      },
+    };
+
+    setActiveMockCoprocessor(mockCoprocessor as unknown as MockCoprocessor);
+
+    try {
+      assert.equal(
+        await fhevmApi.publicDecryptEuint(FhevmType.euint32, SAMPLE_EUINT32_HANDLE),
+        123n,
+      );
+      assert.equal(await fhevmApi.publicDecryptEbool(eboolHandle), true);
+      assert.equal(await fhevmApi.publicDecryptEaddress(eaddressHandle), expectedAddress);
+      assert.equal(
+        await fhevmApi.userDecryptEuint(
+          FhevmType.euint32,
+          SAMPLE_EUINT32_HANDLE,
+          ZERO_ADDRESS,
+          {},
+        ),
+        123n,
+      );
+      assert.equal(
+        await fhevmApi.userDecryptEbool(eboolHandle, ZERO_ADDRESS, {}),
+        true,
+      );
+      assert.equal(
+        await fhevmApi.userDecryptEaddress(eaddressHandle, ZERO_ADDRESS, {}),
+        expectedAddress,
+      );
+
+      assert.deepEqual(
+        await fhevmApi.userDecrypt(
+          [
+            {
+              handle: eboolHandle,
+              contractAddress: ZERO_ADDRESS,
+            },
+            {
+              handle: eaddressHandle,
+              contractAddress: ZERO_ADDRESS,
+            },
+          ],
+          "",
+          "",
+          "",
+          [ZERO_ADDRESS],
+          ZERO_ADDRESS,
+          "0",
+          "1",
+        ),
+        {
+          [eboolHandle]: true,
+          [eaddressHandle]: expectedAddress,
+        },
+      );
+    } finally {
+      setActiveMockCoprocessor(undefined);
+    }
   });
 
   it("returns stub debugger values", async () => {

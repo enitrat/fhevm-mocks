@@ -7,7 +7,7 @@ import {
   minimalProviderSend,
   relayer,
 } from "@fhevm/mock-utils";
-import { AbiCoder, ZeroHash, hexlify } from "ethers";
+import { AbiCoder, ZeroHash, getAddress, hexlify } from "ethers";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import {
@@ -113,6 +113,67 @@ describe("e2e FHECounterPublicDecrypt", () => {
           [encryptedCountAfterIncrement],
         );
 
+        const encryptedBoolInput = new MockRelayerEncryptedInput(
+          relayerProvider,
+          31337,
+          contractAddress,
+          alice.address,
+          LOCAL_ACL_ADDRESS,
+          inputVerifier,
+        );
+        encryptedBoolInput.addBool(true);
+        const encryptedBoolValues = await encryptedBoolInput.encrypt();
+        const encryptedBoolHandle = getRequiredArrayValue(
+          encryptedBoolValues["handles"],
+          0,
+          "Expected first encrypted ebool handle",
+        );
+        const encryptedBoolHandleHex = hexlify(encryptedBoolHandle);
+
+        const encryptedAddressInput = new MockRelayerEncryptedInput(
+          relayerProvider,
+          31337,
+          contractAddress,
+          alice.address,
+          LOCAL_ACL_ADDRESS,
+          inputVerifier,
+        );
+        encryptedAddressInput.addAddress(alice.address);
+        const encryptedAddressValues = await encryptedAddressInput.encrypt();
+        const encryptedAddressHandle = getRequiredArrayValue(
+          encryptedAddressValues["handles"],
+          0,
+          "Expected first encrypted eaddress handle",
+        );
+        const encryptedAddressHandleHex = hexlify(encryptedAddressHandle);
+        const clearBoolAndAddressHexList = await coprocessor.queryHandlesBytes32AsHex([
+          encryptedBoolHandleHex,
+          encryptedAddressHandleHex,
+        ]);
+        const clearBoolHex = getRequiredArrayValue(
+          clearBoolAndAddressHexList,
+          0,
+          "Expected clear text value for encrypted bool",
+        );
+        const clearAddressHex = getRequiredArrayValue(
+          clearBoolAndAddressHexList,
+          1,
+          "Expected clear text value for encrypted address",
+        );
+        const clearBool = BigInt(clearBoolHex) === 1n;
+        const clearAddress = getAddress(
+          `0x${BigInt(clearAddressHex).toString(16).padStart(40, "0")}`,
+        );
+        const publicDecryptEboolResult = await hardhatRuntimeEnvironment[
+          "fhevm"
+        ].publicDecryptEbool(encryptedBoolHandleHex);
+        const publicDecryptEaddressResult = await hardhatRuntimeEnvironment[
+          "fhevm"
+        ].publicDecryptEaddress(encryptedAddressHandleHex);
+        const publicDecryptBoolAndAddressResult = await hardhatRuntimeEnvironment[
+          "fhevm"
+        ].publicDecrypt([encryptedBoolHandleHex, encryptedAddressHandleHex]);
+
         const relayerPublicDecryptResponse = await minimalProviderSend(
           provider,
           relayer.RELAYER_V1_PUBLIC_DECRYPT,
@@ -138,6 +199,11 @@ describe("e2e FHECounterPublicDecrypt", () => {
         assert.equal(clearCount, 123n);
         assert.equal(publicDecryptEuintResult, 123n);
         assert.deepEqual(publicDecryptResult, [123n]);
+        assert.equal(clearBool, true);
+        assert.equal(publicDecryptEboolResult, true);
+        assert.equal(publicDecryptEaddressResult, alice.address);
+        assert.equal(clearAddress, alice.address);
+        assert.deepEqual(publicDecryptBoolAndAddressResult, [true, alice.address]);
         assert.deepEqual(Array.from(firstDecodedValue), ["0x7b"]);
         assert.deepEqual(relayerPublicDecryptResponse["signatures"], []);
       },

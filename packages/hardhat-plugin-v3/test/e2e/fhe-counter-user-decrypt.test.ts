@@ -165,7 +165,10 @@ describe("e2e FHECounterUserDecrypt", () => {
       assert.equal(clearCountAfterIncrementTwoFromCoprocessor, 3n);
       assert.equal(clearCountAfterIncrementOne, 1n);
       assert.equal(clearCountAfterIncrementTwo, 3n);
-      assert.deepEqual(decryptedResults, {});
+      assert.deepEqual(decryptedResults, {
+        [encryptedCountAfterIncrementOne]: 1n,
+        [encryptedCountAfterIncrementTwo]: 3n,
+      });
       },
     );
   });
