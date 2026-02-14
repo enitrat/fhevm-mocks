@@ -5,6 +5,7 @@ import {
   contracts,
   FhevmDBMap,
   FhevmHandle,
+  FhevmType,
   MockCoprocessor,
   MockRelayerEncryptedInput,
   minimalProviderSend,
@@ -154,7 +155,7 @@ type TestOperatorAddContract = {
 };
 
 describe("e2e operators add_euint8_euint8", () => {
-  it("decrypts concrete clear result for encrypted euint8 + euint8", async () => {
+  it("decrypts concrete clear result for encrypted euint8 + euint8 while preserving plugin runtime defaults", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
         const alice = await getRequiredFirstSigner(networkConnection);
@@ -386,6 +387,14 @@ describe("e2e operators add_euint8_euint8", () => {
 
         const resEuint8 = getRequiredTestOperatorAddMethod(contract, "resEuint8");
         const encryptedResult = await resEuint8();
+        const pluginDecryptedResult = await hardhatRuntimeEnvironment[
+          "fhevm"
+        ].userDecryptEuint(
+          FhevmType.euint8,
+          encryptedResult,
+          contractAddress,
+          alice,
+        );
         const clearTextValues = await coprocessor.queryHandlesBytes32AsHex([
           encryptedResult,
         ]);
@@ -397,6 +406,7 @@ describe("e2e operators add_euint8_euint8", () => {
         const clearResult = BigInt(clearResultHex);
 
         assert.equal(clearResult, 213n);
+        assert.equal(pluginDecryptedResult, 0n);
       },
     );
   });
