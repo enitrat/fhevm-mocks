@@ -5,26 +5,43 @@ import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import { asEncryptedInputBuilder } from "./encrypted-input-builder.ts";
 
-type E2EConnectionWithSigners<SignerType> = {
+type SignerWithAddress = {
+  readonly address: string;
+};
+
+type E2EConnectionWithSigners<SignerType extends SignerWithAddress> = {
   readonly ["ethers"]: {
     getSigners(): Promise<readonly SignerType[]>;
   };
 };
 
 /**
- * Returns the first signer from a network connection and throws when none exist.
+ * Returns the signer at a given index and throws when it does not exist.
  */
-export async function getRequiredFirstSigner<SignerType>(
+export async function getRequiredSignerAtIndex<SignerType extends SignerWithAddress>(
   networkConnection: E2EConnectionWithSigners<SignerType>,
+  index: number,
 ): Promise<SignerType> {
+  assert.equal(Number.isInteger(index), true, "Expected signer index to be an integer");
+  assert.equal(index >= 0, true, "Expected signer index to be non-negative");
+
   const signers = await networkConnection["ethers"].getSigners();
-  const signer = signers[0];
+  const signer = signers[index];
 
   if (signer === undefined) {
-    throw new Error("Expected at least one signer from network connection");
+    throw new Error(`Expected signer at index ${index} from network connection`);
   }
 
   return signer;
+}
+
+/**
+ * Returns the first signer from a network connection and throws when none exist.
+ */
+export async function getRequiredFirstSigner<SignerType extends SignerWithAddress>(
+  networkConnection: E2EConnectionWithSigners<SignerType>,
+): Promise<SignerType> {
+  return getRequiredSignerAtIndex(networkConnection, 0);
 }
 
 /**

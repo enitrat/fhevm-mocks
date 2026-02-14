@@ -8,14 +8,14 @@ import {
   compileE2EFixtureProject,
   createE2EFixtureHardhatRuntimeEnvironment,
 } from "./hre-bootstrap.ts";
-import { encryptSingleHandleInput } from "./scenario-helpers.ts";
+import {
+  encryptSingleHandleInput,
+  getRequiredFirstSigner,
+  getRequiredSignerAtIndex,
+} from "./scenario-helpers.ts";
 
 type WaitableTransaction = {
   wait(): Promise<unknown>;
-};
-
-type SignerWithAddress = {
-  readonly address: string;
 };
 
 type TestACLContract = {
@@ -28,7 +28,6 @@ type TestACLContract = {
     inputEuint32: string,
     inputProof: string,
   ): Promise<WaitableTransaction>;
-  connect(signer: SignerWithAddress): TestACLContract;
 };
 
 describe("e2e TestACL", () => {
@@ -41,13 +40,8 @@ describe("e2e TestACL", () => {
     const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
 
     try {
-      const signers = await networkConnection["ethers"].getSigners();
-      const alice = signers[0];
-      const bob = signers[1];
-
-      if (alice === undefined || bob === undefined) {
-        throw new Error("Expected at least two signers from network connection");
-      }
+      const alice = await getRequiredFirstSigner(networkConnection);
+      const bob = await getRequiredSignerAtIndex(networkConnection, 1);
 
       const contractFactory = await networkConnection["ethers"].getContractFactory<
         [],

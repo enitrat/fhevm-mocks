@@ -49,27 +49,35 @@ describe("e2e FHECounterUserDecrypt", () => {
         "FHECounterUserDecrypt",
       );
 
-      const encryptedInput = await encryptSingleHandleInput(
+      const encryptedInputOne = await encryptSingleHandleInput(
         hardhatRuntimeEnvironment,
         contractAddress,
         alice.address,
         "add32",
         1,
-        "Expected first encrypted handle for counter increment",
+        "Expected first encrypted handle for first counter increment",
+      );
+      const encryptedInputTwo = await encryptSingleHandleInput(
+        hardhatRuntimeEnvironment,
+        contractAddress,
+        alice.address,
+        "add32",
+        2,
+        "Expected first encrypted handle for second counter increment",
       );
 
       const increment = contract["increment"];
       let transaction = await increment(
-        encryptedInput["handle"],
-        encryptedInput["inputProof"],
+        encryptedInputOne["handle"],
+        encryptedInputOne["inputProof"],
       );
       await transaction.wait();
 
       const encryptedCountAfterIncrementOne = await contract.getCount();
 
       transaction = await increment(
-        encryptedInput["handle"],
-        encryptedInput["inputProof"],
+        encryptedInputTwo["handle"],
+        encryptedInputTwo["inputProof"],
       );
       await transaction.wait();
 

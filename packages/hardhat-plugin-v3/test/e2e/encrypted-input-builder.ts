@@ -17,6 +17,31 @@ export type EncryptedInputBuilder<AddMethodName extends string> = {
   readonly encrypt: () => Promise<EncryptedInputResult>;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function assertEncryptedInputBuilderShape<AddMethodName extends string>(
+  value: unknown,
+  addMethodName: AddMethodName,
+): asserts value is EncryptedInputBuilder<AddMethodName> {
+  if (isRecord(value) === false) {
+    throw new Error("Expected encrypted input builder object");
+  }
+
+  const addMethod = value[addMethodName];
+  if (typeof addMethod !== "function") {
+    throw new Error(
+      `Expected encrypted input builder to expose ${addMethodName}`,
+    );
+  }
+
+  const encrypt = value["encrypt"];
+  if (typeof encrypt !== "function") {
+    throw new Error("Expected encrypted input builder to expose encrypt");
+  }
+}
+
 /**
  * Narrows an unknown encrypted input builder to the expected method surface.
  */
@@ -24,25 +49,6 @@ export function asEncryptedInputBuilder<AddMethodName extends string>(
   value: unknown,
   addMethodName: AddMethodName,
 ): EncryptedInputBuilder<AddMethodName> {
-  assert.equal(typeof value, "object");
-  assert.notEqual(value, null);
-
-  const builder = value as Partial<EncryptedInputBuilder<AddMethodName>>;
-  const addMethod = builder[addMethodName];
-  const encrypt = builder["encrypt"];
-
-  if (typeof addMethod !== "function") {
-    throw new Error(
-      `Expected encrypted input builder to expose ${addMethodName}`,
-    );
-  }
-
-  if (typeof encrypt !== "function") {
-    throw new Error("Expected encrypted input builder to expose encrypt");
-  }
-
-  return {
-    [addMethodName]: addMethod,
-    encrypt,
-  } as EncryptedInputBuilder<AddMethodName>;
+  assertEncryptedInputBuilderShape(value, addMethodName);
+  return value;
 }

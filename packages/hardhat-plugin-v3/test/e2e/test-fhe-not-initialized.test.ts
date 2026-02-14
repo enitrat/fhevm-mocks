@@ -13,7 +13,7 @@ type TestFHENotInitializedContract = {
 };
 
 const NOT_INITIALIZED_ERROR_PATTERN =
-  /^(HardhatFhevmError: )?Contract (.+) is not initialized for FHE operations\. Make sure it either inherits from @fhevm\/solidity\/config\/ZamaConfig\.sol:EthereumConfig or explicitly calls FHE\.setCoprocessor\(\) in its constructor\.$/;
+  /^HardhatFhevmError: Contract (.+) is not initialized for FHE operations\. Make sure it either inherits from @fhevm\/solidity\/config\/ZamaConfig\.sol:EthereumConfig or explicitly calls FHE\.setCoprocessor\(\) in its constructor\.$/;
 
 describe("e2e TestFHENotInitialized", () => {
   it("fails coprocessor initialization checks for uninitialized contracts", async () => {
