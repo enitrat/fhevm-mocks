@@ -178,6 +178,55 @@ describe("network hook handlers", () => {
     assert.equal(actualResponse, expectedResponse);
   });
 
+  it("passes through eth_sendTransaction requests to next handler", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest: JsonRpcRequest = {
+      ...createJsonRpcRequest("eth_sendTransaction"),
+      params: [
+        {
+          from: "0x0000000000000000000000000000000000000001",
+          to: "0x0000000000000000000000000000000000000002",
+          data: "0x1234",
+        },
+      ],
+    };
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result:
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    };
+    let nextInvocationCount = 0;
+    let forwardedContext: HookContext | undefined;
+    let forwardedNetworkConnection: NetworkConnection<"generic"> | undefined;
+    let forwardedJsonRpcRequest: JsonRpcRequest | undefined;
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (
+        nextContext,
+        nextNetworkConnection,
+        nextJsonRpcRequest,
+      ): Promise<JsonRpcResponse> => {
+        nextInvocationCount += 1;
+        forwardedContext = nextContext;
+        forwardedNetworkConnection = nextNetworkConnection;
+        forwardedJsonRpcRequest = nextJsonRpcRequest;
+        return expectedResponse;
+      },
+    );
+
+    assert.equal(nextInvocationCount, 1);
+    assert.equal(forwardedContext, hookContext);
+    assert.equal(forwardedNetworkConnection, networkConnection);
+    assert.equal(forwardedJsonRpcRequest, jsonRpcRequest);
+    assert.equal(actualResponse, expectedResponse);
+  });
+
   it("increases eth_estimateGas response result by 120%", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
@@ -425,6 +474,47 @@ describe("network hook handlers", () => {
     });
   });
 
+  it("falls back to next handler for relayer metadata when context is uninitialized", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_METADATA);
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: "from-next-handler",
+    };
+    let nextInvocationCount = 0;
+    let forwardedContext: HookContext | undefined;
+    let forwardedNetworkConnection: NetworkConnection<"generic"> | undefined;
+    let forwardedJsonRpcRequest: JsonRpcRequest | undefined;
+
+    fhevmContext["fhevmEnv"] = undefined;
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (
+        nextContext,
+        nextNetworkConnection,
+        nextJsonRpcRequest,
+      ): Promise<JsonRpcResponse> => {
+        nextInvocationCount += 1;
+        forwardedContext = nextContext;
+        forwardedNetworkConnection = nextNetworkConnection;
+        forwardedJsonRpcRequest = nextJsonRpcRequest;
+        return expectedResponse;
+      },
+    );
+
+    assert.equal(nextInvocationCount, 1);
+    assert.equal(forwardedContext, hookContext);
+    assert.equal(forwardedNetworkConnection, networkConnection);
+    assert.equal(forwardedJsonRpcRequest, jsonRpcRequest);
+    assert.equal(actualResponse, expectedResponse);
+  });
+
   it("intercepts fhevm_relayer_v1_user_decrypt requests", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
@@ -537,6 +627,161 @@ describe("network hook handlers", () => {
           [["0x04", "0x00"]],
         ),
         signatures: [],
+      },
+    });
+  });
+
+  it("serializes numeric decrypt outputs as even-length hex", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async publicDecrypt() {
+          return [15 as unknown as bigint];
+        },
+      }),
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      {
+        ...jsonRpcRequest,
+        params: [
+          {
+            ciphertextHandles: ["0x1111"],
+            extraData: "0x",
+          },
+        ],
+      },
+      async (): Promise<JsonRpcResponse> => {
+        throw new Error("Expected relayer decrypt request to be intercepted");
+      },
+    );
+
+    assert.deepEqual(actualResponse, {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: {
+        decrypted_value: AbiCoder.defaultAbiCoder().encode(["bytes[]"], [["0x0f"]]),
+        signatures: [],
+      },
+    });
+  });
+
+  it("serializes non-hex string user decrypt outputs as utf8 hex", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async userDecrypt() {
+          return {
+            "0x1111": "plain-text",
+          };
+        },
+      }),
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      {
+        ...jsonRpcRequest,
+        params: [
+          {
+            handleContractPairs: [
+              { handle: "0x1111", contractAddress: "0x2222" },
+            ],
+            requestValidity: {
+              startTimestamp: "10",
+              durationDays: "1",
+            },
+            contractsChainId: "31337",
+            contractAddresses: ["0x2222"],
+            userAddress: "0x3333",
+            signature: "0x4444",
+            publicKey: "0x5555",
+            extraData: "0x",
+          },
+        ],
+      },
+      async (): Promise<JsonRpcResponse> => {
+        throw new Error("Expected relayer decrypt request to be intercepted");
+      },
+    );
+
+    assert.deepEqual(actualResponse, {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: {
+        payload: {
+          decrypted_values: ["0x706c61696e2d74657874"],
+        },
+        signature:
+          "0x0000000000000000000000000000000000000000000000000000000000000000",
+      },
+    });
+  });
+
+  it("serializes empty string decrypt outputs as 0x", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async userDecrypt() {
+          return {
+            "0x1111": "",
+          };
+        },
+      }),
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      {
+        ...jsonRpcRequest,
+        params: [
+          {
+            handleContractPairs: [
+              { handle: "0x1111", contractAddress: "0x2222" },
+            ],
+            requestValidity: {
+              startTimestamp: "10",
+              durationDays: "1",
+            },
+            contractsChainId: "31337",
+            contractAddresses: ["0x2222"],
+            userAddress: "0x3333",
+            signature: "0x4444",
+            publicKey: "0x5555",
+            extraData: "0x",
+          },
+        ],
+      },
+      async (): Promise<JsonRpcResponse> => {
+        throw new Error("Expected relayer decrypt request to be intercepted");
+      },
+    );
+
+    assert.deepEqual(actualResponse, {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: {
+        payload: {
+          decrypted_values: ["0x"],
+        },
+        signature:
+          "0x0000000000000000000000000000000000000000000000000000000000000000",
       },
     });
   });
