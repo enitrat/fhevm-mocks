@@ -45,6 +45,7 @@ async function expectComparisonOperatorFlow(
   await withE2EFixtureNetworkConnection(
     async ({ hardhatRuntimeEnvironment, networkConnection }) => {
       const alice = await getRequiredFirstSigner(networkConnection);
+      // The E2E fixture keeps arithmetic and comparison methods on one contract.
       const contractFactory = await networkConnection["ethers"].getContractFactory<
         [],
         TestOperatorComparisonContract
