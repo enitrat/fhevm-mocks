@@ -4,6 +4,7 @@ import { ZeroHash } from "ethers";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import { asEncryptedInputBuilder } from "./encrypted-input-builder.ts";
+import { getRequiredArrayValue } from "./required-array-value.ts";
 
 type SignerWithAddress = {
   readonly address: string;
@@ -104,20 +105,6 @@ export async function getRequiredFirstSigner<SignerType extends SignerWithAddres
   return getRequiredSignerAtIndex(networkConnection, 0);
 }
 
-function getRequiredHandle(
-  handles: readonly string[],
-  index: number,
-  missingHandleMessage: string,
-): string {
-  const handle = handles[index];
-
-  if (handle === undefined) {
-    throw new Error(missingHandleMessage);
-  }
-
-  return handle;
-}
-
 async function encryptHandleInputs<AddMethodName extends string>(
   hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   contractAddress: string,
@@ -167,7 +154,7 @@ export async function encryptSingleHandleInput<AddMethodName extends string>(
     addMethodName,
     [value],
   );
-  const handle = getRequiredHandle(
+  const handle = getRequiredArrayValue(
     encryptedInput["handles"],
     0,
     missingHandleMessage,
@@ -205,12 +192,12 @@ export async function encryptTwoHandleInputs<AddMethodName extends string>(
   );
 
   return {
-    firstHandle: getRequiredHandle(
+    firstHandle: getRequiredArrayValue(
       encryptedInput["handles"],
       0,
       missingFirstHandleMessage,
     ),
-    secondHandle: getRequiredHandle(
+    secondHandle: getRequiredArrayValue(
       encryptedInput["handles"],
       1,
       missingSecondHandleMessage,

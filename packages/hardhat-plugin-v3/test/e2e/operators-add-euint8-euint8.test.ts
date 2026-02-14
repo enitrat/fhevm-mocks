@@ -22,6 +22,7 @@ import { Contract, getBytes, hexlify, isAddress } from "ethers";
 import type { InterfaceAbi } from "ethers";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
+import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
   getRequiredFirstSigner,
@@ -129,18 +130,6 @@ function assertIsAddress(value: unknown, label: string): asserts value is `0x${s
   if (typeof value !== "string" || isAddress(value) === false) {
     throw new Error(`Expected ${label} to be an address`);
   }
-}
-
-function getRequiredArrayValue<T>(
-  values: readonly T[],
-  index: number,
-  message: string,
-): T {
-  const value = values[index];
-  if (value === undefined) {
-    throw new Error(message);
-  }
-  return value;
 }
 
 type TestOperatorAddContract = {
