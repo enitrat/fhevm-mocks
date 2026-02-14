@@ -51,7 +51,7 @@ function asUint8EncryptedInputBuilder(value: unknown): Uint8EncryptedInputBuilde
 }
 
 describe("e2e AplusB", () => {
-  it("runs encrypt -> compute -> decrypt through the Hardhat v3 runtime", async () => {
+  it("runs encrypt -> compute -> decrypt through the Hardhat v3 runtime using mock decrypt defaults", async () => {
     const hardhatRuntimeEnvironment =
       await createE2EFixtureHardhatRuntimeEnvironment();
 

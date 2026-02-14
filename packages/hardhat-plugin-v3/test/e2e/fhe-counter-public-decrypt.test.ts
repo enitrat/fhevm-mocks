@@ -50,7 +50,7 @@ function asUint32EncryptedInputBuilder(value: unknown): Uint32EncryptedInputBuil
 }
 
 describe("e2e FHECounterPublicDecrypt", () => {
-  it("runs public decrypt flow through the Hardhat v3 runtime", async () => {
+  it("runs public decrypt flow through the Hardhat v3 runtime using mock decrypt defaults", async () => {
     const hardhatRuntimeEnvironment =
       await createE2EFixtureHardhatRuntimeEnvironment();
 
