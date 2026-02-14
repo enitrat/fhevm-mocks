@@ -55,6 +55,10 @@ type OnRequestNext<ChainTypeT extends ChainType | string> = (
   nextJsonRpcRequest: JsonRpcRequest,
 ) => Promise<JsonRpcResponse>;
 
+type ErrorWithMessage = {
+  message: string;
+};
+
 export default async function networkHookHandlersFactory(): Promise<
   Partial<NetworkHooks>
 > {
@@ -84,6 +88,12 @@ const onRequest: NetworkHooks["onRequest"] = async <
 ): Promise<JsonRpcResponse> => {
   switch (jsonRpcRequest.method) {
     case ETH_SEND_TRANSACTION_METHOD:
+      return handleEthSendTransactionRequest(
+        context,
+        networkConnection,
+        jsonRpcRequest,
+        next,
+      );
     case EVM_REVERT_METHOD:
       return next(context, networkConnection, jsonRpcRequest);
     case relayer.RELAYER_METADATA:
@@ -402,6 +412,104 @@ function passthroughRequest<ChainTypeT extends ChainType | string>(
   next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   return next(context, networkConnection, jsonRpcRequest);
+}
+
+async function handleEthSendTransactionRequest<
+  ChainTypeT extends ChainType | string,
+>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  jsonRpcRequest: JsonRpcRequest,
+  next: OnRequestNext<ChainTypeT>,
+): Promise<JsonRpcResponse> {
+  try {
+    return await passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
+  } catch (error) {
+    await mutateEthSendTransactionErrorMessage(error);
+    throw error;
+  }
+}
+
+async function mutateEthSendTransactionErrorMessage(
+  error: unknown,
+): Promise<void> {
+  if (isErrorWithMessage(error) === false) {
+    return;
+  }
+
+  const fhevmApi = getFhevmApiOrUndefined();
+  if (fhevmApi === undefined) {
+    return;
+  }
+
+  let parsedError: unknown;
+  try {
+    parsedError = await fhevmApi.tryParseFhevmError(error);
+  } catch {
+    return;
+  }
+
+  const parsedErrorMessage = extractParsedErrorMessage(parsedError);
+  if (parsedErrorMessage === undefined) {
+    return;
+  }
+
+  error["message"] = parsedErrorMessage;
+}
+
+function isErrorWithMessage(value: unknown): value is ErrorWithMessage {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "message" in value &&
+    typeof value["message"] === "string"
+  );
+}
+
+function extractParsedErrorMessage(parsedError: unknown): string | undefined {
+  if (isRecord(parsedError) === false) {
+    return undefined;
+  }
+
+  const shortMessage = parsedError["shortMessage"];
+  if (typeof shortMessage === "string" && shortMessage.length > 0) {
+    return shortMessage;
+  }
+
+  const message = parsedError["message"];
+  if (typeof message === "string" && message.length > 0) {
+    return message;
+  }
+
+  const type = parsedError["type"];
+  const name = parsedError["name"];
+  if (typeof type === "string" && typeof name === "string") {
+    return `FHEVM ${type} error '${name}'`;
+  }
+
+  return undefined;
+}
+
+function getFhevmApiOrUndefined() {
+  try {
+    return fhevmContext.get().externalFhevmApi;
+  } catch (error) {
+    if (
+      HardhatError.isHardhatError(
+        error,
+        HardhatError.ERRORS.CORE.INTERNAL.ASSERTION_ERROR,
+      )
+    ) {
+      return undefined;
+    }
+
+    throw error;
+  }
 }
 
 function parseRelayerV1UserDecryptPayload(

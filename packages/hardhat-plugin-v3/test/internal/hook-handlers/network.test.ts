@@ -227,6 +227,49 @@ describe("network hook handlers", () => {
     assert.equal(actualResponse, expectedResponse);
   });
 
+  it("mutates eth_sendTransaction errors when fhevm parsing succeeds", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest: JsonRpcRequest = {
+      ...createJsonRpcRequest("eth_sendTransaction"),
+      params: [],
+    };
+    const expectedError = new Error("execution reverted");
+    let tryParseCalls = 0;
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async tryParseFhevmError() {
+          tryParseCalls += 1;
+          return {
+            shortMessage: "Invalid signer for encrypted input.",
+          };
+        },
+      }),
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        jsonRpcRequest,
+        async (): Promise<JsonRpcResponse> => {
+          throw expectedError;
+        },
+      ),
+      (error: unknown): boolean => {
+        assert.equal(error, expectedError);
+        assert.equal(tryParseCalls, 1);
+        assert.equal(
+          expectedError.message,
+          "Invalid signer for encrypted input.",
+        );
+        return true;
+      },
+    );
+  });
+
   it("increases eth_estimateGas response result by 120%", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
