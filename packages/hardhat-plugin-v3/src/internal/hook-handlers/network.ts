@@ -241,6 +241,10 @@ async function handleRelayerV1UserDecryptRequest<
   const decryptedValues = payload.handleContractPairs.map((pair) => {
     const handle = pair["handle"];
     const decryptedValue = decryptedResults[handle];
+    if (decryptedValue === undefined) {
+      // Missing decrypted handles are represented as an empty bytes payload.
+      return "0x";
+    }
     return serializeAsHex(decryptedValue);
   });
 
