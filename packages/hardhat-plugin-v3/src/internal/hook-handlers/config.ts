@@ -6,10 +6,15 @@ const extendUserConfig: ConfigHooks["extendUserConfig"] = async (
   next,
 ): Promise<HardhatUserConfig> => next(config);
 
+const validateUserConfig: ConfigHooks["validateUserConfig"] = async (
+  _config: HardhatUserConfig,
+) => [];
+
 export default async function configHookHandlersFactory(): Promise<
   Partial<ConfigHooks>
 > {
   return {
     extendUserConfig,
+    validateUserConfig,
   };
 }
