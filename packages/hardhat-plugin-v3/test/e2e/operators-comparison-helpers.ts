@@ -11,7 +11,8 @@ type ComparisonOperatorMethodName =
   | "eq_euint8_euint8"
   | "ne_euint8_euint8"
   | "ge_euint8_euint8"
-  | "gt_euint8_euint8";
+  | "gt_euint8_euint8"
+  | "le_euint8_euint8";
 
 type TestOperatorComparisonContract = {
   waitForDeployment(): Promise<unknown>;
@@ -32,7 +33,7 @@ type ComparisonOperatorScenario = {
 
 type ComparisonOperatorConfig = {
   readonly operatorMethodName: ComparisonOperatorMethodName;
-  readonly operatorLabel: "eq" | "ne" | "ge" | "gt";
+  readonly operatorLabel: "eq" | "ne" | "ge" | "gt" | "le";
   readonly expectedResult: bigint;
 };
 
@@ -141,5 +142,21 @@ export async function expectComparisonGtOperatorFlow(
     operatorMethodName: "gt_euint8_euint8",
     operatorLabel: "gt",
     expectedResult: 0n,
+  });
+}
+
+/**
+ * Runs a comparison-le E2E scenario against the fixture contract.
+ *
+ * The HHv3 mock plugin currently returns `ZeroHash` for every encrypted handle,
+ * so the fixture compares `0 <= 0` regardless of the cleartext test values.
+ */
+export async function expectComparisonLeOperatorFlow(
+  scenario: ComparisonOperatorScenario,
+): Promise<void> {
+  await expectComparisonOperatorFlow(scenario, {
+    operatorMethodName: "le_euint8_euint8",
+    operatorLabel: "le",
+    expectedResult: 1n,
   });
 }
