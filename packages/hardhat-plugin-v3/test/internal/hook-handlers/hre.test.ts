@@ -92,6 +92,39 @@ describe("hre hook handlers", () => {
     );
   });
 
+  it("returns constructor when FhevmEnvironment module is valid", async () => {
+    class FakeFhevmEnvironment {
+      public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
+
+      public constructor(_hre: HardhatRuntimeEnvironment) {
+        this.externalFhevmApi = createMockFhevmApi();
+      }
+    }
+
+    const constructor = await loadFhevmEnvironment(async () => ({
+      FhevmEnvironment: FakeFhevmEnvironment,
+    }));
+
+    assert.equal(constructor, FakeFhevmEnvironment);
+  });
+
+  it("returns true when FhevmEnvironment module shape is valid", () => {
+    class FakeFhevmEnvironment {
+      public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
+
+      public constructor(_hre: HardhatRuntimeEnvironment) {
+        this.externalFhevmApi = createMockFhevmApi();
+      }
+    }
+
+    assert.equal(
+      isFhevmEnvironmentModule({
+        FhevmEnvironment: FakeFhevmEnvironment,
+      }),
+      true,
+    );
+  });
+
   it("returns false when FhevmEnvironment module shape is invalid", () => {
     assert.equal(isFhevmEnvironmentModule(undefined), false);
     assert.equal(isFhevmEnvironmentModule(null), false);

@@ -130,6 +130,112 @@ describe("network hook handlers", () => {
     });
   });
 
+  it("increases bigint eth_estimateGas result by 120%", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
+    const nextResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: 64n,
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (): Promise<JsonRpcResponse> => nextResponse,
+    );
+
+    assert.deepEqual(actualResponse, {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: "0x4c",
+    });
+  });
+
+  it("passes through eth_estimateGas response with invalid string result", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: "not a gas value",
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (): Promise<JsonRpcResponse> => expectedResponse,
+    );
+
+    assert.equal(actualResponse, expectedResponse);
+  });
+
+  it("passes through eth_estimateGas response with null result", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: null,
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (): Promise<JsonRpcResponse> => expectedResponse,
+    );
+
+    assert.equal(actualResponse, expectedResponse);
+  });
+
+  it("passes through eth_estimateGas response with undefined result", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: undefined,
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (): Promise<JsonRpcResponse> => expectedResponse,
+    );
+
+    assert.equal(actualResponse, expectedResponse);
+  });
+
+  it("passes through eth_estimateGas response with object result", async () => {
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: {
+        gas: "0x64",
+      },
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (): Promise<JsonRpcResponse> => expectedResponse,
+    );
+
+    assert.equal(actualResponse, expectedResponse);
+  });
+
   it("passes through eth_estimateGas error responses", async () => {
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();

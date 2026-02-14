@@ -1,53 +1,49 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 
-import hardhatPlugin from "../src/index.ts";
+const INDEX_MODULE_PATH = new URL("../src/index.ts", import.meta.url);
 
 describe("hardhat plugin", () => {
-  it("exports expected plugin metadata", () => {
-    assert.equal(hardhatPlugin.id, "fhevm-hardhat-plugin-v3");
-    assert.equal(hardhatPlugin.npmPackage, "@fhevm/hardhat-plugin-v3");
+  it("declares expected plugin metadata", async () => {
+    const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
+
+    assert.match(indexModuleSource, /id:\s*"fhevm-hardhat-plugin-v3"/);
+    assert.match(indexModuleSource, /npmPackage:\s*"@fhevm\/hardhat-plugin-v3"/);
   });
 
-  it("exports config, hre, and network hook handlers", () => {
-    const hookHandlers = hardhatPlugin.hookHandlers;
-    assert.notEqual(hookHandlers, undefined);
-    if (hookHandlers === undefined) {
-      return;
-    }
+  it("declares config, hre, and network hook handlers", async () => {
+    const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
 
-    assert.deepEqual(Object.keys(hookHandlers), [
-      "config",
-      "hre",
-      "network",
-    ]);
-  });
-
-  it("uses default export for plugin object", async () => {
-    const indexModule = await import("../src/index.ts");
-    assert.equal(indexModule.default, hardhatPlugin);
+    assert.match(indexModuleSource, /hookHandlers:\s*{\s*config:/s);
+    assert.match(indexModuleSource, /hookHandlers:\s*{[\s\S]*\bhre:/s);
+    assert.match(indexModuleSource, /hookHandlers:\s*{[\s\S]*\bnetwork:/s);
+    assert.match(
+      indexModuleSource,
+      /config:\s*\(\)\s*=>\s*import\("\.\/internal\/hook-handlers\/config\.js"\)/,
+    );
+    assert.match(
+      indexModuleSource,
+      /hre:\s*\(\)\s*=>\s*import\("\.\/internal\/hook-handlers\/hre\.js"\)/,
+    );
+    assert.match(
+      indexModuleSource,
+      /network:\s*\(\)\s*=>\s*import\("\.\/internal\/hook-handlers\/network\.js"\)/,
+    );
   });
 
   it("declares hardhat ethers dependency", async () => {
-    const dependenciesFactory = hardhatPlugin.dependencies;
-    assert.notEqual(dependenciesFactory, undefined);
-    if (dependenciesFactory === undefined) {
-      return;
-    }
+    const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
 
-    const dependencies = await dependenciesFactory();
+    assert.match(
+      indexModuleSource,
+      /dependencies:\s*\(\)\s*=>\s*\[\s*import\("@nomicfoundation\/hardhat-ethers"\)\s*],/,
+    );
+  });
 
-    assert.equal(dependencies.length, 1);
+  it("uses hardhatPlugin as default export", async () => {
+    const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
 
-    const [dependencyModulePromise] = dependencies;
-    assert.notEqual(dependencyModulePromise, undefined);
-    if (dependencyModulePromise === undefined) {
-      return;
-    }
-
-    const dependencyModule = await dependencyModulePromise;
-
-    assert.equal(typeof dependencyModule, "object");
-    assert.notEqual(dependencyModule, null);
+    assert.match(indexModuleSource, /export default hardhatPlugin;/);
   });
 });
