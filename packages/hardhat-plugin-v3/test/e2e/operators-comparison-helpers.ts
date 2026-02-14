@@ -16,6 +16,11 @@ type TestOperatorArithmeticContract = {
     inputB: string,
     inputProof: string,
   ): Promise<WaitableTransaction>;
+  ne_euint8_euint8(
+    inputA: string,
+    inputB: string,
+    inputProof: string,
+  ): Promise<WaitableTransaction>;
 };
 
 /**
@@ -66,6 +71,58 @@ export async function expectComparisonEqOperatorFlow(
 
       const encryptedResult = await contract["resEbool"]();
       assert.equal(BigInt(encryptedResult), 1n);
+    },
+  );
+}
+
+/**
+ * Runs a comparison-ne E2E scenario against the fixture contract.
+ *
+ * The HHv3 mock plugin currently returns `ZeroHash` for every encrypted handle,
+ * so the fixture compares `0 != 0` regardless of the cleartext test values.
+ */
+export async function expectComparisonNeOperatorFlow(
+  scenario: {
+    readonly firstValue: number;
+    readonly secondValue: number;
+  },
+): Promise<void> {
+  await withE2EFixtureNetworkConnection(
+    async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+      const alice = await getRequiredFirstSigner(networkConnection);
+      const contractFactory = await networkConnection["ethers"].getContractFactory<
+        [],
+        TestOperatorArithmeticContract
+      >("TestOperatorArithmetic", alice);
+      const contract = await contractFactory.deploy();
+      await contract.waitForDeployment();
+
+      const contractAddress = await contract.getAddress();
+      await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+        contractAddress,
+        "TestOperatorArithmetic",
+      );
+
+      const encryptedInput = await encryptTwoHandleInputs(
+        hardhatRuntimeEnvironment,
+        contractAddress,
+        alice.address,
+        "add8",
+        scenario["firstValue"],
+        scenario["secondValue"],
+        "Expected first encrypted handle for comparison ne input",
+        "Expected second encrypted handle for comparison ne input",
+      );
+
+      const transaction = await contract["ne_euint8_euint8"](
+        encryptedInput["firstHandle"],
+        encryptedInput["secondHandle"],
+        encryptedInput["inputProof"],
+      );
+      await transaction.wait();
+
+      const encryptedResult = await contract["resEbool"]();
+      assert.equal(BigInt(encryptedResult), 0n);
     },
   );
 }
