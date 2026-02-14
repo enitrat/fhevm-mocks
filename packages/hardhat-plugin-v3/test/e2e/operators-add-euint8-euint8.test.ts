@@ -1,24 +1,13 @@
-import { describe, it } from "node:test";
+import { runBinaryEuint8OperatorScenario } from "./operator-scenarios.ts";
+import { defineBinaryEuint8OperatorE2ETest } from "./operator-test-definition.ts";
 
-import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import {
-  runBinaryEuint8OperatorScenario,
-} from "./operator-scenarios.ts";
-
-describe("e2e operators add_euint8_euint8", () => {
-  it("decrypts concrete clear result for encrypted euint8 + euint8", async () => {
-    await withE2EFixtureNetworkConnection(
-      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-        await runBinaryEuint8OperatorScenario({
-          hardhatRuntimeEnvironment,
-          networkConnection,
-          contractName: "TestOperatorAdd",
-          operatorMethodName: "add_euint8_euint8",
-          leftOperand: 80n,
-          rightOperand: 133n,
-          expectedResult: 213n,
-        });
-      },
-    );
-  });
+defineBinaryEuint8OperatorE2ETest({
+  suiteName: "e2e operators add_euint8_euint8",
+  testName: "decrypts concrete clear result for encrypted euint8 + euint8",
+  contractName: "TestOperatorAdd",
+  operatorMethodName: "add_euint8_euint8",
+  leftOperand: 80n,
+  rightOperand: 133n,
+  expectedResult: 213n,
+  runScenario: runBinaryEuint8OperatorScenario,
 });
