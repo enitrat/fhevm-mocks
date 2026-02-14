@@ -17,9 +17,9 @@ import hcuLimitArtifactJson from "@fhevm/host-contracts/artifacts/contracts/HCUL
 import inputVerifierArtifactJson from "@fhevm/host-contracts/artifacts/contracts/InputVerifier.sol/InputVerifier.json" with { type: "json" };
 import { Contract, getBytes, isAddress } from "ethers";
 import type { InterfaceAbi } from "ethers";
-import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
+import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   getRequiredFirstSigner,
@@ -37,10 +37,6 @@ const LOCAL_COPROCESSOR_ADDRESS =
 const GATEWAY_CHAIN_ID = 10901;
 const INPUT_VERIFICATION_ADDRESS =
   "0x812b06e1CDCE800494b79fFE4f925A504a9A9810" as const;
-
-type E2EFixtureNetworkConnection = Awaited<
-  ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
->;
 
 type ContractArtifact = {
   readonly abi: InterfaceAbi;

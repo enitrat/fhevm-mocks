@@ -89,7 +89,7 @@ export async function compileE2EFixtureProject(
   }
 }
 
-type E2EFixtureNetworkConnection = Awaited<
+export type E2EFixtureNetworkConnection = Awaited<
   ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
 >;
 

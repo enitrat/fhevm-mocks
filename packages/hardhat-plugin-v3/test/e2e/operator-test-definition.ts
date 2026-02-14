@@ -3,10 +3,7 @@ import { describe, it } from "node:test";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-
-type E2EFixtureNetworkConnection = Awaited<
-  ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
->;
+import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 
 type BinaryOperatorScenarioParams<ExpectedResult> = {
   readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;

@@ -11,6 +11,7 @@ import {
   LOCAL_ACL_ADDRESS,
   setupMockInfrastructure,
 } from "./mock-fhevm-infrastructure.ts";
+import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
@@ -18,10 +19,6 @@ import {
   queryRequiredClearTextBigInt,
   waitForUnknownWaitableTransaction,
 } from "./scenario-helpers.ts";
-
-type E2EFixtureNetworkConnection = Awaited<
-  ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
->;
 
 type DeployableE2EContract = {
   waitForDeployment(): Promise<unknown>;
