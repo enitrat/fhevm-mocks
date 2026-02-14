@@ -1,41 +1,36 @@
 # Phase 4 Context: E2E Testing ([pass 1/5] phase-4-e2e)
 
-## Scope
-This document captures implementation context for **Phase 4: Documentation & E2E Tests** from:
+## Scope and Inputs
+This pass gathers focused implementation context for PRD phase 4 E2E work from:
 - `scripts/smithers-hh-v3/prompts/prd.md`
 - `scripts/smithers-hh-v3/prompts/codebase-context.md`
 - `scripts/smithers-hh-v3/prompts/v2-v3-mapping.md`
-- v2 plugin source under `packages/hardhat-plugin/src/`
-- Hardhat v3 source under `/Users/msaug/zama/hardhat/v-next/hardhat/`
-- mock utilities under `packages/mock-utils/src/`
-- existing v2 and v3 E2E test suites
+- `packages/hardhat-plugin/src/` (v2 behavior reference)
+- `/Users/msaug/zama/hardhat/v-next/hardhat/` (Hardhat v3 source of truth)
+- `packages/mock-utils/src/` (shared mock engine utilities)
+- `packages/hardhat-plugin-v3/test/e2e/` (current v3 E2E baseline)
 
-## PRD Phase 4 Goals and Required Deliverables
-Source: `scripts/smithers-hh-v3/prompts/prd.md` (§4.1-§4.7).
-
-Required for completion:
-- README for `packages/hardhat-plugin-v3/`
-- E2E harness under `packages/hardhat-plugin-v3/test/e2e/`
-- 5 core flow scenarios:
-  - APlusB
-  - FHECounter public decrypt
-  - FHECounter user decrypt
-  - ACL enforcement
-  - not-initialized (`assertCoprocessorInitialized`)
-- Operator subset tests (arithmetic, comparison, bitwise, special)
+## PRD Phase-4 Goals (What Must Exist)
+From `scripts/smithers-hh-v3/prompts/prd.md` §4.1-§4.7:
+- README for v3 plugin
+- E2E harness in `test/e2e`
+- Core flow tests (APlusB, public decrypt, user decrypt, ACL, not-initialized)
+- Operator subset tests
 - Randomness tests
-- One application-level smoke test (`ConfidentialERC20`)
-- Dependencies remain minimal and intentional
+- One app-level smoke test (`ConfidentialERC20`)
+- Minimal/intentional dependency set
 
-Prior feedback for this pass:
-- 97 tests pass, typecheck clean.
-- 3 of 8 deliverables are complete.
-- Core flow is incomplete: missing ACL + not-initialized.
-- Operator, randomness, and app smoke tests are absent.
+Current status from prior feedback in this pass:
+- Typecheck and tests pass (`99/99`)
+- Core flow E2E scenarios are complete
+- Remaining missing deliverable categories:
+  - Operator subset tests (§4.4)
+  - Randomness tests (§4.5)
+  - ConfidentialERC20 smoke test (§4.6)
 
-## Directory Listings Requested
+## Requested Directory Listings
 
-### v2 plugin (`ls -la packages/hardhat-plugin/src`)
+### v2 plugin (`ls packages/hardhat-plugin/src`)
 - `error.ts`
 - `index.ts`
 - `internal/`
@@ -44,160 +39,129 @@ Prior feedback for this pass:
 - `type-extensions.ts`
 - `types.ts`
 
-### Hardhat v3 package (`ls -la /Users/msaug/zama/hardhat/v-next/hardhat`)
-Requested path `/Users/msaug/zama/hardhat/v-next/packages/hardhat/` does not exist in this checkout.
-Resolved package path is `/Users/msaug/zama/hardhat/v-next/hardhat/` with:
+### Hardhat v3 package
+Prompt path `/Users/msaug/zama/hardhat/v-next/packages/hardhat/` is not present in this checkout.
+Resolved path is `/Users/msaug/zama/hardhat/v-next/hardhat/` with:
 - `src/`, `test/`, `templates/`
 - `package.json`, `README.md`, `CHANGELOG.md`, etc.
 
-## v2 Plugin Entry and Integration Surface
+### mock-utils (`ls packages/mock-utils/src`)
+Top-level modules:
+- `ethers/`, `fhevm/`, `relayer-sdk/`, `utils/`
+- `index.ts`, `constants.ts`, `_version.ts`
 
-### Entry point
+## v2 Plugin Entry Point (Reference Behavior)
 File: `packages/hardhat-plugin/src/index.ts`
-- Imports `@nomicfoundation/hardhat-ethers` (side effect).
-- Registers v2 imperative APIs:
+- Side-effect imports `@nomicfoundation/hardhat-ethers`
+- Uses imperative v2 extension API:
   - `extendConfig(configExtender)`
   - `extendEnvironment(envExtender)`
   - `extendProvider(providerExtender)`
-- Loads tasks via side effects:
+- Registers tasks via side effects:
   - `./tasks/builtin-tasks`
   - `./tasks/fhevm`
-- Loads runtime type extension via `./type-extensions`.
+- Loads module augmentation via `./type-extensions`
 
-### Key v2 integration files
+Key v2 files for migration parity:
+- `packages/hardhat-plugin/src/internal/ConfigExtender.ts`
 - `packages/hardhat-plugin/src/internal/EnvironmentExtender.ts`
-  - Creates singleton `fhevmContext`.
-  - Uses `lazyObject` to attach `env.fhevm`.
 - `packages/hardhat-plugin/src/internal/ProviderExtender.ts`
-  - Wraps provider with `FhevmProviderExtender`.
 - `packages/hardhat-plugin/src/internal/provider/FhevmProviderExtender.ts`
-  - Intercepts:
-    - `eth_estimateGas` (120% multiplier)
-    - `eth_sendTransaction` (error mutation)
-    - `evm_revert`
-    - relayer RPC methods and `fhevm_get_clear_text`
+- `packages/hardhat-plugin/src/internal/FhevmEnvironment.ts`
 - `packages/hardhat-plugin/src/tasks/builtin-tasks.ts`
-  - Overrides/extends test/node/compile/clean task flow.
 - `packages/hardhat-plugin/src/tasks/fhevm.ts`
-  - Defines `fhevm` scope tasks:
-    - `setup`, `install-solidity`, `user-decrypt`, `public-decrypt`, `check-fhevm-compatibility`, `resolve-fhevm-config`.
 
-## Hardhat v3 API References (Source of Truth)
+## Hardhat v3 API Reference Files (Authoritative)
 
-### Plugin and hooks
+Core plugin model:
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/plugins.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/hooks.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
-
-Important facts:
-- Plugin is declarative `HardhatPlugin` object.
-- `hookHandlers` entries are lazy factories returning `{ default: async () => Partial<...Hooks> }`.
-- `network` hook category (added by network-manager) provides:
-  - `newConnection`
-  - `onRequest`
-  - `closeConnection`
-
-### Task API
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/config.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/config.ts`
+
+Network hook category and examples:
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/network.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/hre.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/network.ts`
+
+Task declaration patterns:
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/tasks.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/test/index.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/node/index.ts`
 
-Important facts:
-- Use declarative builders from `task`, `emptyTask`, `overrideTask`.
-- Task IDs can be `string | string[]`.
-- Actions are lazy-loaded (`setAction(async () => import("./task-action.js"))`).
-- Final task definitions are `.build()` outputs in plugin `tasks: []`.
+Error surface:
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/plugins.ts`
+  - re-exports `HardhatPluginError` from `@nomicfoundation/hardhat-errors`
 
-### Network hook implementation example
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/network.ts`
-
-Important fact:
-- Request interception is implemented in `onRequest` (v3 replacement for v2 provider wrapper overrides).
-
-## v2 -> v3 Mapping (Phase-4 relevant)
-- `extendConfig` -> `hookHandlers.config`
+## v2 -> v3 API Mapping (Phase-4 Relevant)
+- `extendConfig` -> `hookHandlers.config` (`extendUserConfig`, `validateUserConfig`, `resolveUserConfig`)
 - `extendEnvironment` -> `hookHandlers.hre.created`
-- `extendProvider` + `ProviderWrapper` -> `hookHandlers.network.onRequest` (+ connection lifecycle hooks)
-- Side-effect task registration -> declarative task definitions in plugin object
-- v2 runtime augmentation (`hardhat/types/runtime`) -> v3 augmentation (`hardhat/types/hre`)
-- plugin errors from `hardhat/plugins` -> `@nomicfoundation/hardhat-errors`
+- `extendProvider`/`ProviderWrapper` -> `hookHandlers.network` (`newConnection`, `onRequest`, `closeConnection`)
+- imperative task registration -> declarative `tasks: [ ...task().build(), ...overrideTask().build() ]`
+- `hardhat/types/runtime` augmentation -> `hardhat/types/hre` (and `types/network` when needed)
+- `hardhat/plugins` errors -> `@nomicfoundation/hardhat-errors`
 
-## Mock Utils Files Relevant to E2E
-
+## mock-utils Context for E2E Work
 Primary export surface:
 - `packages/mock-utils/src/index.ts`
 
-Key modules used by plugin and tests:
-- `packages/mock-utils/src/fhevm/MockFhevmInstance.ts`
-  - EIP-712 generation, user/public decrypt verification helpers.
-- `packages/mock-utils/src/fhevm/relayer/methods.ts`
-  - Relayer RPC method names consumed by provider/network interception.
+Key modules for remaining phase-4 deliverables:
 - `packages/mock-utils/src/fhevm/coprocessor/MockCoprocessor.ts`
-  - Mock coprocessor event flow and handle-state behavior.
-- `packages/mock-utils/src/ethers/FhevmMockProvider.ts`
-  - Mock provider detection and chain-mode support.
+  - mock execution/event pipeline used by operator and randomness behavior
+- `packages/mock-utils/src/fhevm/relayer/methods.ts`
+  - RPC method constants:
+    - `fhevm_relayer_metadata`
+    - `fhevm_relayer_v1_public_decrypt`
+    - `fhevm_relayer_v1_user_decrypt`
+    - `fhevm_relayer_v1_input_proof`
+    - `fhevm_getClearText`
+    - `fhevm_createDecryptionSignatures`
+- `packages/mock-utils/src/fhevm/userDecrypt.ts`
+  - user decrypt request shaping and EIP-712 signature flow
+- `packages/mock-utils/src/fhevm/FhevmType.ts`
+- `packages/mock-utils/src/fhevm/contracts/`
 
-## v2 E2E Source Files to Port for Phase 4
+## Current v3 E2E Baseline
+Present in `packages/hardhat-plugin-v3/test/e2e/`:
+- Core flow tests:
+  - `aplusb.test.ts`
+  - `fhe-counter-public-decrypt.test.ts`
+  - `fhe-counter-user-decrypt.test.ts`
+  - `test-acl.test.ts`
+  - `test-fhe-not-initialized.test.ts`
+- Harness/support:
+  - `scenario-helpers.ts`
+  - `encrypted-input-builder.ts`
+  - `fixture-config-path.test.ts`
+  - `hre-bootstrap.test.ts`
+- Fixture contracts include:
+  - `fixture-project/contracts/APlusB.sol`
+  - `fixture-project/contracts/FHECounterPublicDecrypt.sol`
+  - `fixture-project/contracts/FHECounterUserDecrypt.sol`
+  - `fixture-project/contracts/TestACL.sol`
+  - `fixture-project/contracts/TestFHENotInitialized.sol`
 
-### Core flow scenarios (PRD §4.3)
-- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/AplusB.ts`
-  - Encrypt `a` and `b`, compute, user decrypt expects `203`.
-- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/FHECounterPublicDecrypt.ts`
-  - Public decrypt flow, multiple decrypt calls, negative decryptability case.
-- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/FHECounterUserDecrypt.ts`
-  - User decrypt + EIP-712 signature path + multi-handle decrypt.
-- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/TestACL.ts`
-  - ACL signer enforcement and authorized/unauthorized behavior.
-- `packages/hardhat-plugin/test/hardhat-mock-engine/internal/TestFHENotInitialized.test.ts`
-  - `assertCoprocessorInitialized` rejects for uninitialized contracts.
+## Remaining Deliverables to Implement
+From PRD §4 and current feedback, the missing categories are:
+- Operator subset tests (§4.4)
+  - arithmetic: `add/sub/mul/div/rem` on representative widths
+  - comparison: `eq/ne/ge/gt/le/lt`
+  - bitwise: `and/or/xor/shl/shr`
+  - special: `min/max/neg/not/select`
+- Randomness tests (§4.5)
+  - `ebool`, `euint8`, `euint16`, `euint32`, `euint64`
+  - bounded random
+  - snapshot/revert behavior
+- App smoke test (§4.6)
+  - ConfidentialERC20 mint/transfer/decrypt balance flow
 
-Required contract fixtures for missing core tests:
-- `packages/hardhat-plugin/contracts/test/internal/TestACL.sol`
-- `packages/hardhat-plugin/contracts/test/internal/TestFHENotInitialized.sol`
-
-### Randomness (PRD §4.5)
+v2 sources to port from:
+- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/`
 - `packages/hardhat-plugin/test/hardhat-mock-engine/internal/Rand.ts`
-- `packages/hardhat-plugin/contracts/test/internal/Rand.sol`
-
-### Operator subset (PRD §4.4)
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations1.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations2.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations3.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations4.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations5.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations6.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations7.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations8.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations9.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations10.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations11.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations12.ts`
-- `packages/hardhat-plugin/test/hardhat-mock-engine/operators/fhevmOperations13.ts`
-
-### App-level smoke (PRD §4.6)
 - `packages/hardhat-plugin/test/hardhat-mock-engine/confidentialERC20/ConfidentialERC20.test.ts`
+- `packages/hardhat-plugin/contracts/test/internal/Rand.sol`
 - `packages/hardhat-plugin/contracts/test/token/ERC20/TestConfidentialERC20Mintable.sol`
 
-## Current v3 Phase-4 Baseline
-
-Existing phase-4 artifacts in v3 package:
-- README exists: `packages/hardhat-plugin-v3/README.md`
-- E2E harness exists: `packages/hardhat-plugin-v3/test/e2e/`
-- Existing core-flow tests:
-  - `packages/hardhat-plugin-v3/test/e2e/aplusb.test.ts`
-  - `packages/hardhat-plugin-v3/test/e2e/fhe-counter-public-decrypt.test.ts`
-  - `packages/hardhat-plugin-v3/test/e2e/fhe-counter-user-decrypt.test.ts`
-
-Current known missing deliverables vs PRD:
-- Missing core-flow tests:
-  - ACL (`TestACL` equivalent)
-  - not-initialized (`TestFHENotInitialized` equivalent)
-- Missing operator subset tests
-- Missing randomness tests
-- Missing application-level smoke test (`ConfidentialERC20` equivalent)
-
-## Immediate Next Smallest Unit
-Implement missing core-flow ACL scenario first (PRD §4.3), because:
-- It is explicitly required and currently missing.
-- It exercises signer authorization and decrypt permission paths that are not covered by current 3/5 core tests.
-- It reduces highest remaining risk before broader operator/randomness ports.
+## Next Smallest Unit
+Implement the first operator-subset E2E scenario (arithmetic path), then expand category-by-category to satisfy PRD §4.4 before moving to randomness and ConfidentialERC20 smoke.
