@@ -11,13 +11,16 @@ let compileQueue: Promise<void> = Promise.resolve();
 const COMPILE_LOCK_DIRECTORY_NAME = ".compile-e2e-lock" as const;
 const COMPILE_LOCK_RETRY_DELAY_MS = 25 as const;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function getNodeErrorCode(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) {
+  if (isRecord(error) === false) {
     return undefined;
   }
 
-  const errorRecord = error as Record<string, unknown>;
-  const errorCode = errorRecord["code"];
+  const errorCode = error["code"];
 
   return typeof errorCode === "string" ? errorCode : undefined;
 }
