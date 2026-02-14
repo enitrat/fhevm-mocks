@@ -6,7 +6,15 @@ const MOCK_VERSIONS = {
   edr: "0.0.0",
 } as const;
 
-export function createHookContext(): HookContext {
+type RuntimeFixtureBase = {
+  config: unknown;
+  userConfig: unknown;
+  globalOptions: unknown;
+  interruptions: unknown;
+  versions: HookContext["versions"];
+};
+
+function createRuntimeFixtureBase(): RuntimeFixtureBase {
   return {
     config: {},
     userConfig: {},
@@ -15,18 +23,16 @@ export function createHookContext(): HookContext {
     versions: {
       ...MOCK_VERSIONS,
     },
+  };
+}
+
+export function createHookContext(): HookContext {
+  return {
+    ...createRuntimeFixtureBase(),
     hooks: {},
   } as HookContext;
 }
 
 export function createHardhatRuntimeEnvironment(): HardhatRuntimeEnvironment {
-  return {
-    config: {},
-    userConfig: {},
-    globalOptions: {},
-    interruptions: {},
-    versions: {
-      ...MOCK_VERSIONS,
-    },
-  } as HardhatRuntimeEnvironment;
+  return createRuntimeFixtureBase() as HardhatRuntimeEnvironment;
 }
