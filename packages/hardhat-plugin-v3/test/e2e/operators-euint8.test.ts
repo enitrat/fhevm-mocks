@@ -150,3 +150,14 @@ defineBinaryEboolOperatorE2ETest({
   expectedResult: true,
   runScenario: runBinaryEboolOperatorScenario,
 });
+
+defineBinaryEboolOperatorE2ETest({
+  suiteName: "e2e operators euint8",
+  testName: "decrypts true clear result for encrypted euint8 < euint8",
+  contractName: "TestOperatorsEuint8",
+  operatorMethodName: "lt_euint8_euint8",
+  leftOperand: 194n,
+  rightOperand: 198n,
+  expectedResult: true,
+  runScenario: runBinaryEboolOperatorScenario,
+});

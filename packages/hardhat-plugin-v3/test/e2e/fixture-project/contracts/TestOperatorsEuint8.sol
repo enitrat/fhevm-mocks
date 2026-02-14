@@ -135,4 +135,14 @@ contract TestOperatorsEuint8 is ZamaEthereumConfig {
         FHE.allow(result, msg.sender);
         resEbool = result;
     }
+
+    function lt_euint8_euint8(externalEuint8 a, externalEuint8 b, bytes calldata inputProof) external {
+        euint8 aProc = FHE.fromExternal(a, inputProof);
+        euint8 bProc = FHE.fromExternal(b, inputProof);
+        ebool result = FHE.lt(aProc, bProc);
+
+        FHE.allowThis(result);
+        FHE.allow(result, msg.sender);
+        resEbool = result;
+    }
 }
