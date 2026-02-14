@@ -515,6 +515,35 @@ describe("network hook handlers", () => {
     assert.equal(actualResponse, expectedResponse);
   });
 
+  it("rethrows unexpected relayer metadata lookup errors", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_METADATA);
+    const expectedError = new Error("unexpected context failure");
+    const originalGet = fhevmContext["get"];
+
+    try {
+      fhevmContext["get"] = () => {
+        throw expectedError;
+      };
+
+      await assert.rejects(
+        onRequest(
+          hookContext,
+          networkConnection,
+          jsonRpcRequest,
+          async (): Promise<JsonRpcResponse> => {
+            throw new Error("Expected relayer metadata lookup to fail before next");
+          },
+        ),
+        expectedError,
+      );
+    } finally {
+      fhevmContext["get"] = originalGet;
+    }
+  });
+
   it("intercepts fhevm_relayer_v1_user_decrypt requests", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();

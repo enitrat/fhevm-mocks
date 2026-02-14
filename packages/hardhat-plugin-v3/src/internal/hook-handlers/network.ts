@@ -8,6 +8,7 @@ import type {
   JsonRpcResponse,
   SuccessfulJsonRpcResponse,
 } from "hardhat/types/providers";
+import { HardhatError } from "@nomicfoundation/hardhat-errors";
 import { AbiCoder } from "ethers";
 
 import { relayer } from "@fhevm/mock-utils";
@@ -371,8 +372,17 @@ function getRelayerMetadataMethodOrUndefined():
     }
 
     return async () => method.call(runtimeEnvironment);
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (
+      HardhatError.isHardhatError(
+        error,
+        HardhatError.ERRORS.CORE.INTERNAL.ASSERTION_ERROR,
+      )
+    ) {
+      return undefined;
+    }
+
+    throw error;
   }
 }
 
