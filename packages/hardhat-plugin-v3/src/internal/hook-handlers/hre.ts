@@ -93,11 +93,14 @@ export async function loadFhevmEnvironment(
 export function isFhevmEnvironmentModule(
   moduleValue: unknown,
 ): moduleValue is FhevmEnvironmentModule {
-  if (typeof moduleValue !== "object" || moduleValue === null) {
+  if (
+    typeof moduleValue !== "object" ||
+    moduleValue === null ||
+    ("FhevmEnvironment" in moduleValue) === false
+  ) {
     return false;
   }
 
-  const moduleRecord = moduleValue as Record<string, unknown>;
-  const fhevmEnvironmentExport = moduleRecord["FhevmEnvironment"];
+  const fhevmEnvironmentExport = moduleValue["FhevmEnvironment"];
   return typeof fhevmEnvironmentExport === "function";
 }
