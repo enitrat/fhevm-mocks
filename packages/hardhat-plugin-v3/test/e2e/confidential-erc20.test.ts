@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { utils } from "@fhevm/mock-utils";
-import { hexlify } from "ethers";
+import { MockFhevmInstance } from "@fhevm/mock-utils";
+import { AbiCoder, hexlify, id, zeroPadValue } from "ethers";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import {
@@ -14,17 +14,26 @@ import {
   type TestConfidentialERC20MintableContract,
 } from "./confidential-erc20.fixture.ts";
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
+import {
+  LOCAL_ACL_ADDRESS,
+  setupMockInfrastructure,
+} from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   getRequiredSignerAtIndex,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
+import { isRecord } from "./type-guards.ts";
 
 const TOKEN_NAME = "Naraggara";
 const TOKEN_SYMBOL = "NARA";
 const NULL_ADDRESS = "0x0000000000000000000000000000000000000000";
+const TRANSFER_EVENT_TOPIC = id("Transfer(address,address,uint256)");
+const APPROVAL_EVENT_TOPIC = id("Approval(address,address,uint256)");
+const MINT_EVENT_TOPIC = id("Mint(address,uint64)");
+const ERC20_EVENT_PLACEHOLDER = (1n << 256n) - 1n;
+const EVENT_DATA_CODER = AbiCoder.defaultAbiCoder();
 
 type ConfidentialERC20FixtureContext = {
   readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
@@ -111,7 +120,161 @@ async function createEncryptedUint64Input(
   };
 }
 
-async function assertRejectionContains(
+type ParsedLog = {
+  readonly topics: readonly string[];
+  readonly data: string;
+};
+
+function parseReceiptLogs(receipt: unknown): readonly ParsedLog[] {
+  if (isRecord(receipt) === false) {
+    throw new Error("Expected transaction receipt object");
+  }
+
+  const logs = receipt["logs"];
+  if (Array.isArray(logs) === false) {
+    throw new Error("Expected transaction receipt logs");
+  }
+
+  return logs.map((logCandidate, index) => {
+    if (isRecord(logCandidate) === false) {
+      throw new Error(`Expected receipt log ${index} object`);
+    }
+
+    const topicsCandidate = logCandidate["topics"];
+    const dataCandidate = logCandidate["data"];
+    if (Array.isArray(topicsCandidate) === false) {
+      throw new Error(`Expected receipt log ${index} topics array`);
+    }
+    if (typeof dataCandidate !== "string") {
+      throw new Error(`Expected receipt log ${index} data string`);
+    }
+
+    const topics = topicsCandidate.map((topicCandidate, topicIndex) => {
+      if (typeof topicCandidate !== "string") {
+        throw new Error(`Expected receipt log ${index} topic ${topicIndex} string`);
+      }
+
+      return topicCandidate;
+    });
+
+    return {
+      topics,
+      data: dataCandidate,
+    };
+  });
+}
+
+function decodeUint256FromLog(log: ParsedLog): bigint {
+  const decodedValues = EVENT_DATA_CODER.decode(["uint256"], log["data"]);
+  const decodedValue = decodedValues[0];
+
+  if (typeof decodedValue !== "bigint") {
+    throw new Error("Expected decoded uint256 event data");
+  }
+
+  return decodedValue;
+}
+
+function decodeUint64FromLog(log: ParsedLog): bigint {
+  const decodedValues = EVENT_DATA_CODER.decode(["uint64"], log["data"]);
+  const decodedValue = decodedValues[0];
+
+  if (typeof decodedValue !== "bigint") {
+    throw new Error("Expected decoded uint64 event data");
+  }
+
+  return decodedValue;
+}
+
+function normalizeTopic(value: string): string {
+  return value.toLowerCase();
+}
+
+function getAddressTopic(address: string): string {
+  return normalizeTopic(zeroPadValue(address, 32));
+}
+
+function findRequiredEventLog(
+  receipt: unknown,
+  eventTopic: string,
+  indexedAddresses: readonly string[],
+): ParsedLog {
+  const normalizedEventTopic = normalizeTopic(eventTopic);
+  const normalizedAddressTopics = indexedAddresses.map((address) =>
+    getAddressTopic(address),
+  );
+
+  const eventLog = parseReceiptLogs(receipt).find((log) => {
+    const firstTopic = log["topics"][0];
+    if (firstTopic === undefined) {
+      return false;
+    }
+    if (normalizeTopic(firstTopic) !== normalizedEventTopic) {
+      return false;
+    }
+
+    for (const [index, expectedAddressTopic] of normalizedAddressTopics.entries()) {
+      const indexedTopic = log["topics"][index + 1];
+      if (indexedTopic === undefined) {
+        return false;
+      }
+      if (normalizeTopic(indexedTopic) !== expectedAddressTopic) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  if (eventLog === undefined) {
+    throw new Error(
+      `Expected event ${eventTopic} for indexed addresses ${indexedAddresses.join(", ")}`,
+    );
+  }
+
+  return eventLog;
+}
+
+function assertTransferEvent(
+  receipt: unknown,
+  from: string,
+  to: string,
+  placeholder: bigint,
+): void {
+  const transferLog = findRequiredEventLog(receipt, TRANSFER_EVENT_TOPIC, [from, to]);
+  assert.equal(decodeUint256FromLog(transferLog), placeholder);
+}
+
+function assertApprovalEvent(
+  receipt: unknown,
+  owner: string,
+  spender: string,
+  placeholder: bigint,
+): void {
+  const approvalLog = findRequiredEventLog(receipt, APPROVAL_EVENT_TOPIC, [
+    owner,
+    spender,
+  ]);
+  assert.equal(decodeUint256FromLog(approvalLog), placeholder);
+}
+
+function assertMintEvent(
+  receipt: unknown,
+  to: string,
+  amount: bigint,
+): void {
+  const mintLog = findRequiredEventLog(receipt, MINT_EVENT_TOPIC, [to]);
+  assert.equal(decodeUint64FromLog(mintLog), amount);
+}
+
+async function waitForRequiredTransactionReceipt(
+  transactionPromise: Promise<WaitableTransaction>,
+): Promise<unknown> {
+  const transaction = await transactionPromise;
+  return transaction.wait();
+}
+
+async function assertRejectionContainsAny(
   transactionPromise: Promise<WaitableTransaction>,
   expectedMessageIncludes: readonly string[],
 ): Promise<void> {
@@ -132,43 +295,22 @@ async function assertRejectionContains(
 }
 
 async function assertUnauthorizedUserDecrypt(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  networkConnection: Awaited<ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>>,
   unauthorizedUser: E2EFixtureSigner,
   encryptedHandle: string,
   confidentialERC20Address: string,
 ): Promise<void> {
-  const keyPair = hardhatRuntimeEnvironment["fhevm"].generateKeypair();
-  const startTimestamp = utils.timestampNow();
-  const durationDays = 365;
-  const eip712 = hardhatRuntimeEnvironment["fhevm"].createEIP712(
-    keyPair["publicKey"],
-    [confidentialERC20Address],
-    startTimestamp,
-    durationDays,
-  );
-
-  assert.deepEqual(eip712, {
-    publicKey: keyPair["publicKey"],
-    contractAddresses: [confidentialERC20Address],
-    startTimestamp,
-    durationDays,
-  });
-
   await assert.rejects(
-    hardhatRuntimeEnvironment["fhevm"].userDecrypt(
+    MockFhevmInstance.verifyUserACLPermissions(
+      networkConnection["ethers"]["provider"],
+      LOCAL_ACL_ADDRESS,
       [
         {
           handle: encryptedHandle,
           contractAddress: confidentialERC20Address,
         },
       ],
-      keyPair["privateKey"],
-      keyPair["publicKey"],
-      "0x",
-      [confidentialERC20Address],
       unauthorizedUser.address,
-      startTimestamp,
-      durationDays,
     ),
     (error: unknown) => {
       if (error instanceof Error === false) {
@@ -204,9 +346,16 @@ describe("e2e ConfidentialERC20", () => {
     await withConfidentialERC20Fixture(
       async ({ hardhatRuntimeEnvironment, signers, confidentialERC20, confidentialERC20Address }) => {
         const mintAmount = 1000n;
-        await waitForWaitableTransaction(
+        const mintReceipt = await waitForRequiredTransactionReceipt(
           confidentialERC20.mint(signers["alice"].address, mintAmount),
         );
+        assertTransferEvent(
+          mintReceipt,
+          NULL_ADDRESS,
+          signers["alice"].address,
+          ERC20_EVENT_PLACEHOLDER,
+        );
+        assertMintEvent(mintReceipt, signers["alice"].address, mintAmount);
 
         assert.equal(
           await userDecryptBalance(
@@ -239,12 +388,18 @@ describe("e2e ConfidentialERC20", () => {
           transferAmount,
         );
 
-        await waitForWaitableTransaction(
+        const transferReceipt = await waitForRequiredTransactionReceipt(
           confidentialERC20["transfer(address,bytes32,bytes)"](
             signers["bob"].address,
             encryptedTransferAmount["handle"],
             encryptedTransferAmount["inputProof"],
           ),
+        );
+        assertTransferEvent(
+          transferReceipt,
+          signers["alice"].address,
+          signers["bob"].address,
+          ERC20_EVENT_PLACEHOLDER,
         );
 
         assert.equal(
@@ -339,12 +494,18 @@ describe("e2e ConfidentialERC20", () => {
           transferAmount,
         );
 
-        await waitForWaitableTransaction(
+        const approveReceipt = await waitForRequiredTransactionReceipt(
           confidentialERC20["approve(address,bytes32,bytes)"](
             signers["bob"].address,
             encryptedAllowanceAmount["handle"],
             encryptedAllowanceAmount["inputProof"],
           ),
+        );
+        assertApprovalEvent(
+          approveReceipt,
+          signers["alice"].address,
+          signers["bob"].address,
+          ERC20_EVENT_PLACEHOLDER,
         );
 
         assert.equal(
@@ -406,13 +567,19 @@ describe("e2e ConfidentialERC20", () => {
           transferAmount,
         );
 
-        await waitForWaitableTransaction(
+        const transferFromReceipt = await waitForRequiredTransactionReceipt(
           bobConfidentialERC20["transferFrom(address,address,bytes32,bytes)"](
             signers["alice"].address,
             signers["bob"].address,
             encryptedTransferAmountWithinAllowance["handle"],
             encryptedTransferAmountWithinAllowance["inputProof"],
           ),
+        );
+        assertTransferEvent(
+          transferFromReceipt,
+          signers["alice"].address,
+          signers["bob"].address,
+          ERC20_EVENT_PLACEHOLDER,
         );
 
         assert.equal(
@@ -447,10 +614,11 @@ describe("e2e ConfidentialERC20", () => {
     );
   });
 
-  it.skip("rejects unauthorized allowance user decrypt", async () => {
+  it("rejects unauthorized allowance user decrypt", async () => {
     await withConfidentialERC20Fixture(
       async ({
         hardhatRuntimeEnvironment,
+        networkConnection,
         signers,
         confidentialERC20,
         confidentialERC20Address,
@@ -477,7 +645,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         await assertUnauthorizedUserDecrypt(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           signers["carol"],
           allowanceHandle,
           confidentialERC20Address,
@@ -486,9 +654,14 @@ describe("e2e ConfidentialERC20", () => {
     );
   });
 
-  it.skip("rejects unauthorized balance user decrypt", async () => {
+  it("rejects unauthorized balance user decrypt", async () => {
     await withConfidentialERC20Fixture(
-      async ({ hardhatRuntimeEnvironment, signers, confidentialERC20, confidentialERC20Address }) => {
+      async ({
+        networkConnection,
+        signers,
+        confidentialERC20,
+        confidentialERC20Address,
+      }) => {
         const amount = 10_000n;
 
         await waitForWaitableTransaction(
@@ -500,7 +673,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         await assertUnauthorizedUserDecrypt(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           signers["bob"],
           balanceHandle,
           confidentialERC20Address,
@@ -526,7 +699,7 @@ describe("e2e ConfidentialERC20", () => {
           transferAmount,
         );
 
-        await assertRejectionContains(
+        await assertRejectionContainsAny(
           confidentialERC20["transfer(address,bytes32,bytes)"](
             NULL_ADDRESS,
             encryptedTransferAmount["handle"],
@@ -576,7 +749,7 @@ describe("e2e ConfidentialERC20", () => {
           confidentialERC20Address,
         );
 
-        await assertRejectionContains(
+        await assertRejectionContainsAny(
           bobConfidentialERC20["transfer(address,bytes32)"](
             signers["carol"].address,
             balanceHandle,
@@ -651,10 +824,57 @@ describe("e2e ConfidentialERC20", () => {
           confidentialERC20Address,
         );
 
-        await assertRejectionContains(
+        await assertRejectionContainsAny(
           bobConfidentialERC20["transferFrom(address,address,bytes32)"](
             signers["alice"].address,
             signers["bob"].address,
+            allowanceHandle,
+          ),
+          ["FHESenderNotAllowed", "unrecognized custom error"],
+        );
+      },
+    );
+  });
+
+  it("reverts approve handle reuse by unauthorized sender", async () => {
+    await withConfidentialERC20Fixture(
+      async ({
+        hardhatRuntimeEnvironment,
+        networkConnection,
+        signers,
+        confidentialERC20,
+        confidentialERC20Address,
+      }) => {
+        const amount = 100_000n;
+        const encryptedAllowanceAmount = await createEncryptedUint64Input(
+          hardhatRuntimeEnvironment,
+          confidentialERC20Address,
+          signers["alice"].address,
+          amount,
+        );
+
+        await waitForWaitableTransaction(
+          confidentialERC20["approve(address,bytes32,bytes)"](
+            signers["carol"].address,
+            encryptedAllowanceAmount["handle"],
+            encryptedAllowanceAmount["inputProof"],
+          ),
+        );
+
+        const allowanceHandle = await confidentialERC20.allowance(
+          signers["alice"].address,
+          signers["carol"].address,
+        );
+
+        const bobConfidentialERC20 = await getConfidentialERC20AsSigner(
+          networkConnection,
+          signers["bob"],
+          confidentialERC20Address,
+        );
+
+        await assertRejectionContainsAny(
+          bobConfidentialERC20["approve(address,bytes32)"](
+            signers["carol"].address,
             allowanceHandle,
           ),
           ["FHESenderNotAllowed", "unrecognized custom error"],
@@ -672,7 +892,7 @@ describe("e2e ConfidentialERC20", () => {
           confidentialERC20Address,
         );
 
-        await assertRejectionContains(
+        await assertRejectionContainsAny(
           bobConfidentialERC20.mint(signers["bob"].address, 1n),
           ["OwnableUnauthorizedAccount"],
         );

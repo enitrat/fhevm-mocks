@@ -23,6 +23,10 @@ export type TestConfidentialERC20MintableContract = {
     encryptedAmount: string,
     inputProof: string,
   ): Promise<WaitableTransaction>;
+  ["approve(address,bytes32)"](
+    spender: string,
+    encryptedAmount: string,
+  ): Promise<WaitableTransaction>;
   ["transfer(address,bytes32,bytes)"](
     to: string,
     encryptedAmount: string,
