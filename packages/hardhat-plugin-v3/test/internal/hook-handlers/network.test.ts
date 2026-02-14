@@ -592,6 +592,24 @@ describe("network hook handlers", () => {
     assert.equal(forwardedContext, hookContext);
     assert.equal(forwardedNetworkConnection, networkConnection);
   });
+
+  it("propagates closeConnection errors from next handler", async () => {
+    const { closeConnection } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const expectedError = new Error("closeConnection failed");
+
+    await assert.rejects(
+      closeConnection(
+        hookContext,
+        networkConnection,
+        async (): Promise<void> => {
+          throw expectedError;
+        },
+      ),
+      expectedError,
+    );
+  });
 });
 
 async function getNetworkHookHandlers(): Promise<{
