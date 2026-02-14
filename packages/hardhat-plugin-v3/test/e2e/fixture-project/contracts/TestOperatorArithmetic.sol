@@ -2,7 +2,7 @@
 pragma solidity ^0.8.28;
 
 /**
- * Minimal E2E fixture contract that models one arithmetic operator flow.
+ * Minimal E2E fixture contract that models arithmetic operator flows.
  */
 contract TestOperatorArithmetic {
     bytes32 private constant _COPROCESSOR_CONFIG_SLOT =
@@ -22,6 +22,15 @@ contract TestOperatorArithmetic {
         uint8 left = uint8(uint256(lhs));
         uint8 right = uint8(uint256(rhs));
         _resEuint8 = bytes32(uint256(left + right));
+        inputProof;
+    }
+
+    function sub_euint8_euint8(bytes32 lhs, bytes32 rhs, bytes calldata inputProof) external {
+        uint8 left = uint8(uint256(lhs));
+        uint8 right = uint8(uint256(rhs));
+        unchecked {
+            _resEuint8 = bytes32(uint256(left - right));
+        }
         inputProof;
     }
 
