@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { FhevmType } from "@fhevm/mock-utils";
-import { ZeroHash } from "ethers";
 
-import { asEncryptedInputBuilder } from "./encrypted-input-builder.ts";
 import { createE2EFixtureHardhatRuntimeEnvironment } from "./hre-bootstrap.ts";
+import {
+  encryptSingleHandleInput,
+  getRequiredFirstSigner,
+} from "./scenario-helpers.ts";
 
 type WaitableTransaction = {
   wait(): Promise<unknown>;
@@ -30,11 +32,7 @@ describe("e2e AplusB", () => {
     const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
 
     try {
-      const signers = await networkConnection["ethers"].getSigners();
-      const alice = signers[0];
-      if (alice === undefined) {
-        throw new Error("Expected at least one signer from network connection");
-      }
+      const alice = await getRequiredFirstSigner(networkConnection);
       const contractFactory =
         await networkConnection["ethers"].getContractFactory("APlusB", alice);
       const contract = (await contractFactory.deploy()) as unknown as APlusBContract;
@@ -47,44 +45,30 @@ describe("e2e AplusB", () => {
         "APlusB",
       );
 
-      const encryptedInputABuilder = asEncryptedInputBuilder(
-        hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
-          contractAddress,
-          alice.address,
-        ),
+      const encryptedInputA = await encryptSingleHandleInput(
+        hardhatRuntimeEnvironment,
+        contractAddress,
+        alice.address,
         "add8",
+        80,
+        "Expected first encrypted handle for A input",
       );
-      encryptedInputABuilder.add8(80);
-      const encryptedInputA = await encryptedInputABuilder.encrypt();
-      const encryptedA = encryptedInputA["handles"][0];
-
-      if (encryptedA === undefined) {
-        throw new Error("Expected first encrypted handle for A input");
-      }
-      assert.equal(encryptedInputA["inputProof"], ZeroHash);
 
       const setA = contract["setA"];
-      let transaction = await setA(encryptedA, encryptedInputA.inputProof);
+      let transaction = await setA(encryptedInputA["handle"], encryptedInputA.inputProof);
       await transaction.wait();
 
-      const encryptedInputBBuilder = asEncryptedInputBuilder(
-        hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
-          contractAddress,
-          alice.address,
-        ),
+      const encryptedInputB = await encryptSingleHandleInput(
+        hardhatRuntimeEnvironment,
+        contractAddress,
+        alice.address,
         "add8",
+        123,
+        "Expected first encrypted handle for B input",
       );
-      encryptedInputBBuilder.add8(123);
-      const encryptedInputB = await encryptedInputBBuilder.encrypt();
-      const encryptedB = encryptedInputB["handles"][0];
-
-      if (encryptedB === undefined) {
-        throw new Error("Expected first encrypted handle for B input");
-      }
-      assert.equal(encryptedInputB["inputProof"], ZeroHash);
 
       const setB = contract["setB"];
-      transaction = await setB(encryptedB, encryptedInputB.inputProof);
+      transaction = await setB(encryptedInputB["handle"], encryptedInputB.inputProof);
       await transaction.wait();
 
       const computeAPlusB = contract["computeAPlusB"];

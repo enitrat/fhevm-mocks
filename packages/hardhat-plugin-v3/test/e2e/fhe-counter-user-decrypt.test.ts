@@ -4,8 +4,11 @@ import { describe, it } from "node:test";
 import { FhevmType } from "@fhevm/mock-utils";
 import { ZeroHash } from "ethers";
 
-import { asEncryptedInputBuilder } from "./encrypted-input-builder.ts";
 import { createE2EFixtureHardhatRuntimeEnvironment } from "./hre-bootstrap.ts";
+import {
+  encryptSingleHandleInput,
+  getRequiredFirstSigner,
+} from "./scenario-helpers.ts";
 
 type WaitableTransaction = {
   wait(): Promise<unknown>;
@@ -28,12 +31,7 @@ describe("e2e FHECounterUserDecrypt", () => {
     const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
 
     try {
-      const signers = await networkConnection["ethers"].getSigners();
-      const alice = signers[0];
-
-      if (alice === undefined) {
-        throw new Error("Expected at least one signer from network connection");
-      }
+      const alice = await getRequiredFirstSigner(networkConnection);
 
       const contractFactory = await networkConnection["ethers"].getContractFactory(
         "FHECounterUserDecrypt",
@@ -44,30 +42,28 @@ describe("e2e FHECounterUserDecrypt", () => {
       await contract.waitForDeployment();
 
       const contractAddress = await contract.getAddress();
-      const encryptedInputBuilder = asEncryptedInputBuilder(
-        hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
-          contractAddress,
-          alice.address,
-        ),
+      const encryptedInput = await encryptSingleHandleInput(
+        hardhatRuntimeEnvironment,
+        contractAddress,
+        alice.address,
         "add32",
+        1,
+        "Expected first encrypted handle for counter increment",
       );
-      encryptedInputBuilder.add32(1);
-
-      const encryptedInput = await encryptedInputBuilder.encrypt();
-      const encryptedOne = encryptedInput["handles"][0];
-      if (encryptedOne === undefined) {
-        throw new Error("Expected first encrypted handle for counter increment");
-      }
-
-      assert.equal(encryptedInput["inputProof"], ZeroHash);
 
       const increment = contract["increment"];
-      let transaction = await increment(encryptedOne, encryptedInput["inputProof"]);
+      let transaction = await increment(
+        encryptedInput["handle"],
+        encryptedInput["inputProof"],
+      );
       await transaction.wait();
 
       const encryptedCountAfterIncrementOne = await contract.getCount();
 
-      transaction = await increment(encryptedOne, encryptedInput["inputProof"]);
+      transaction = await increment(
+        encryptedInput["handle"],
+        encryptedInput["inputProof"],
+      );
       await transaction.wait();
 
       const encryptedCountAfterIncrementTwo = await contract.getCount();

@@ -4,8 +4,11 @@ import { describe, it } from "node:test";
 import { FhevmType } from "@fhevm/mock-utils";
 import { ZeroHash } from "ethers";
 
-import { asEncryptedInputBuilder } from "./encrypted-input-builder.ts";
 import { createE2EFixtureHardhatRuntimeEnvironment } from "./hre-bootstrap.ts";
+import {
+  encryptSingleHandleInput,
+  getRequiredFirstSigner,
+} from "./scenario-helpers.ts";
 
 type WaitableTransaction = {
   wait(): Promise<unknown>;
@@ -28,12 +31,7 @@ describe("e2e FHECounterPublicDecrypt", () => {
     const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
 
     try {
-      const signers = await networkConnection["ethers"].getSigners();
-      const alice = signers[0];
-
-      if (alice === undefined) {
-        throw new Error("Expected at least one signer from network connection");
-      }
+      const alice = await getRequiredFirstSigner(networkConnection);
 
       const contractFactory = await networkConnection["ethers"].getContractFactory(
         "FHECounterPublicDecrypt",
@@ -47,26 +45,18 @@ describe("e2e FHECounterPublicDecrypt", () => {
       const encryptedCountBeforeIncrement = await contract.getCount();
       assert.equal(encryptedCountBeforeIncrement, ZeroHash);
 
-      const encryptedInputBuilder = asEncryptedInputBuilder(
-        hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
-          contractAddress,
-          alice.address,
-        ),
+      const encryptedInput = await encryptSingleHandleInput(
+        hardhatRuntimeEnvironment,
+        contractAddress,
+        alice.address,
         "add32",
+        123,
+        "Expected first encrypted handle for counter increment",
       );
-      encryptedInputBuilder.add32(123);
-      const encryptedInput = await encryptedInputBuilder.encrypt();
-      const encryptedInputHandle = encryptedInput["handles"][0];
-
-      if (encryptedInputHandle === undefined) {
-        throw new Error("Expected first encrypted handle for counter increment");
-      }
-
-      assert.equal(encryptedInput["inputProof"], ZeroHash);
 
       const increment = contract["increment"];
       const transaction = await increment(
-        encryptedInputHandle,
+        encryptedInput["handle"],
         encryptedInput["inputProof"],
       );
       await transaction.wait();
