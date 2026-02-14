@@ -18,6 +18,7 @@ import {
   queryRequiredClearTextBigInt,
   waitForUnknownWaitableTransaction,
 } from "./scenario-helpers.ts";
+import { isRecord } from "./type-guards.ts";
 
 type BinaryEuint8OperatorContract = DeployableE2EContract &
   Record<string, unknown> & {
@@ -28,6 +29,10 @@ type BinaryEboolOperatorContract = DeployableE2EContract &
   Record<string, unknown> & {
     resEbool(): Promise<string>;
   };
+
+type BinaryOperatorContract =
+  | BinaryEuint8OperatorContract
+  | BinaryEboolOperatorContract;
 
 type BinaryOperatorScenarioParams = {
   readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
@@ -47,6 +52,73 @@ type BinaryOperatorScenarioExecution = {
   >["coprocessor"];
   readonly alice: Awaited<ReturnType<typeof setupMockInfrastructure>>["alice"];
 };
+
+type BinaryOperatorScenarioContext = {
+  readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+  readonly contract: BinaryOperatorContract;
+  readonly contractAddress: string;
+  readonly coprocessor: BinaryOperatorScenarioExecution["coprocessor"];
+  readonly alice: BinaryOperatorScenarioExecution["alice"];
+};
+
+function assertIsBinaryOperatorContract(
+  contractCandidate: unknown,
+): asserts contractCandidate is BinaryOperatorContract {
+  if (isRecord(contractCandidate) === false) {
+    throw new Error("Expected operator contract object");
+  }
+
+  const waitForDeployment = contractCandidate["waitForDeployment"];
+  const getAddress = contractCandidate["getAddress"];
+  const resEuint8 = contractCandidate["resEuint8"];
+  const resEbool = contractCandidate["resEbool"];
+
+  if (typeof waitForDeployment !== "function") {
+    throw new Error("Expected operator contract waitForDeployment() method");
+  }
+
+  if (typeof getAddress !== "function") {
+    throw new Error("Expected operator contract getAddress() method");
+  }
+
+  if (typeof resEuint8 !== "function" && typeof resEbool !== "function") {
+    throw new Error("Expected operator contract resEuint8() or resEbool() method");
+  }
+}
+
+async function prepareBinaryOperatorScenarioContext(
+  params: Pick<
+    BinaryOperatorScenarioParams,
+    "hardhatRuntimeEnvironment" | "networkConnection" | "contractName"
+  >,
+): Promise<BinaryOperatorScenarioContext> {
+  const {
+    hardhatRuntimeEnvironment,
+    networkConnection,
+    contractName,
+  } = params;
+  const { alice, coprocessor } =
+    await setupMockInfrastructure(networkConnection);
+
+  const contractFactory = await networkConnection["ethers"].getContractFactory<
+    [],
+    BinaryOperatorContract
+  >(contractName, alice);
+  const { contract, contractAddress } = await deployInitializedE2EContract(
+    hardhatRuntimeEnvironment,
+    contractFactory,
+    contractName,
+  );
+  assertIsBinaryOperatorContract(contract);
+
+  return {
+    hardhatRuntimeEnvironment,
+    contract,
+    contractAddress,
+    coprocessor,
+    alice,
+  };
+}
 
 async function readRequiredEncryptedResult<
   ContractType extends object,
@@ -107,7 +179,6 @@ async function executeBinaryOperatorScenario(
   },
 ): Promise<BinaryOperatorScenarioExecution> {
   const {
-    hardhatRuntimeEnvironment,
     networkConnection,
     contractName,
     operatorMethodName,
@@ -115,18 +186,17 @@ async function executeBinaryOperatorScenario(
     rightOperand,
     resultMethodName,
   } = params;
-  const { alice, coprocessor } =
-    await setupMockInfrastructure(networkConnection);
-
-  const contractFactory = await networkConnection["ethers"].getContractFactory<
-    [],
-    BinaryEuint8OperatorContract | BinaryEboolOperatorContract
-  >(contractName, alice);
-  const { contract, contractAddress } = await deployInitializedE2EContract(
+  const {
     hardhatRuntimeEnvironment,
-    contractFactory,
+    contract,
+    contractAddress,
+    coprocessor,
+    alice,
+  } = await prepareBinaryOperatorScenarioContext({
+    hardhatRuntimeEnvironment: params["hardhatRuntimeEnvironment"],
+    networkConnection,
     contractName,
-  );
+  });
 
   const encryptedInputBuilder = hardhatRuntimeEnvironment[
     "fhevm"
@@ -207,7 +277,6 @@ export async function runScalarEuint8Uint8OperatorScenario(
   },
 ): Promise<void> {
   const {
-    hardhatRuntimeEnvironment,
     networkConnection,
     contractName,
     operatorMethodName,
@@ -215,18 +284,17 @@ export async function runScalarEuint8Uint8OperatorScenario(
     rightOperand,
     expectedResult,
   } = params;
-  const { alice, coprocessor } =
-    await setupMockInfrastructure(networkConnection);
-
-  const contractFactory = await networkConnection["ethers"].getContractFactory<
-    [],
-    BinaryEuint8OperatorContract
-  >(contractName, alice);
-  const { contract, contractAddress } = await deployInitializedE2EContract(
+  const {
     hardhatRuntimeEnvironment,
-    contractFactory,
+    contract,
+    contractAddress,
+    coprocessor,
+    alice,
+  } = await prepareBinaryOperatorScenarioContext({
+    hardhatRuntimeEnvironment: params["hardhatRuntimeEnvironment"],
+    networkConnection,
     contractName,
-  );
+  });
 
   const encryptedInputBuilder = hardhatRuntimeEnvironment[
     "fhevm"
