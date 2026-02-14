@@ -15,6 +15,7 @@ import type {
 import { createMockFhevmApi } from "../fhevm-api.ts";
 import { createHookContext } from "./fixtures.ts";
 
+import { HardhatFhevmError } from "../../../src/error.ts";
 import { fhevmContext } from "../../../src/internal/hook-handlers/hre.ts";
 import networkHookHandlersFactory from "../../../src/internal/hook-handlers/network.ts";
 import { setActiveMockCoprocessor } from "../../../src/internal/mock-coprocessor-context.ts";
@@ -319,6 +320,85 @@ describe("network hook handlers", () => {
           expectedError.message,
           "Invalid signer for encrypted input.",
         );
+        return true;
+      },
+    );
+  });
+
+  it("falls back to parsed error type and name for eth_sendTransaction errors", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest: JsonRpcRequest = {
+      ...createJsonRpcRequest("eth_sendTransaction"),
+      params: [],
+    };
+    const expectedError = new Error("execution reverted");
+    let tryParseCalls = 0;
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async tryParseFhevmError() {
+          tryParseCalls += 1;
+          return {
+            type: "InputProof",
+            name: "ACLMismatch",
+          };
+        },
+      }),
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        jsonRpcRequest,
+        async (): Promise<JsonRpcResponse> => {
+          throw expectedError;
+        },
+      ),
+      (error: unknown): boolean => {
+        assert.equal(error, expectedError);
+        assert.equal(tryParseCalls, 1);
+        assert.equal(expectedError.message, "FHEVM InputProof error 'ACLMismatch'");
+        return true;
+      },
+    );
+  });
+
+  it("keeps original eth_sendTransaction error message when parser throws", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest: JsonRpcRequest = {
+      ...createJsonRpcRequest("eth_sendTransaction"),
+      params: [],
+    };
+    const expectedError = new Error("execution reverted");
+    let tryParseCalls = 0;
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async tryParseFhevmError() {
+          tryParseCalls += 1;
+          throw new Error("fhevm parser failure");
+        },
+      }),
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        jsonRpcRequest,
+        async (): Promise<JsonRpcResponse> => {
+          throw expectedError;
+        },
+      ),
+      (error: unknown): boolean => {
+        assert.equal(error, expectedError);
+        assert.equal(tryParseCalls, 1);
+        assert.equal(expectedError.message, "execution reverted");
         return true;
       },
     );
@@ -997,6 +1077,67 @@ describe("network hook handlers", () => {
         metadata: requestPayload["mockData"]["metadatas"][0],
       },
     ]);
+  });
+
+  it("throws when relayer input-proof ACL address mismatches relayer metadata", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_INPUT_PROOF);
+    const requestPayload = createInputProofPayload();
+    const expectedAclAddress = "0x00000000000000000000000000000000000000aa";
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async getRelayerMetadata() {
+          return {
+            version: "0.0.0",
+            chainId: 31337,
+            gatewayChainId: 31337,
+            ACLAddress: expectedAclAddress,
+            CoprocessorAddress: "0x0000000000000000000000000000000000000000",
+            KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
+            InputVerifierAddress: "0x0000000000000000000000000000000000000000",
+            relayerSignerAddress: "0x0000000000000000000000000000000000000000",
+          };
+        },
+      }),
+    };
+
+    setActiveMockCoprocessor({
+      async computeCoprocessorSignatures() {
+        throw new Error(
+          "Expected ACL mismatch to fail before coprocessor signature computation",
+        );
+      },
+    } as unknown as MockCoprocessor);
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [requestPayload],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected input-proof request to be intercepted");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.match(
+          error.message,
+          new RegExp(
+            `^ACL address mismatch\\. Expecting ${expectedAclAddress}, got ${requestPayload["mockData"]["aclContractAddress"]} instead\\.$`,
+          ),
+        );
+        return true;
+      },
+    );
   });
 
   it("passes through fhevm_relayer_v1_input_proof requests when no mock coprocessor is active", async () => {
