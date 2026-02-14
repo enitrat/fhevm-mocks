@@ -16,14 +16,17 @@ import { fhevmContext } from "./hre.js";
 
 const ETH_ESTIMATE_GAS_METHOD = "eth_estimateGas" as const;
 const ETH_SEND_TRANSACTION_METHOD = "eth_sendTransaction" as const;
+const ETH_BLOCK_NUMBER_METHOD = "eth_blockNumber" as const;
 const EVM_REVERT_METHOD = "evm_revert" as const;
 const ZERO_HASH =
   "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
 const ESTIMATE_GAS_PERCENTAGE = 120n;
 const ONE_HUNDRED_PERCENT = 100n;
 const METHOD_GET_RELAYER_METADATA = "getRelayerMetadata" as const;
+const METHOD_HANDLE_EVM_REVERT = "handleEvmRevert" as const;
 
 type RelayerMetadataMethod = () => Promise<unknown>;
+type HandleEvmRevertMethod = (newBlockNumber: number) => Promise<unknown>;
 
 type RelayerV1UserDecryptPayload = {
   readonly handleContractPairs: readonly {
@@ -95,7 +98,12 @@ const onRequest: NetworkHooks["onRequest"] = async <
         next,
       );
     case EVM_REVERT_METHOD:
-      return next(context, networkConnection, jsonRpcRequest);
+      return handleEvmRevertRequest(
+        context,
+        networkConnection,
+        jsonRpcRequest,
+        next,
+      );
     case relayer.RELAYER_METADATA:
       return handleRelayerMetadataRequest(
         context,
@@ -462,6 +470,38 @@ async function mutateEthSendTransactionErrorMessage(
   error["message"] = parsedErrorMessage;
 }
 
+async function handleEvmRevertRequest<ChainTypeT extends ChainType | string>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  jsonRpcRequest: JsonRpcRequest,
+  next: OnRequestNext<ChainTypeT>,
+): Promise<JsonRpcResponse> {
+  const jsonRpcResponse = await passthroughRequest(
+    context,
+    networkConnection,
+    jsonRpcRequest,
+    next,
+  );
+
+  const handleEvmRevertMethod = getHandleEvmRevertMethodOrUndefined();
+  if (handleEvmRevertMethod === undefined) {
+    return jsonRpcResponse;
+  }
+
+  const blockNumber = await queryCurrentBlockNumber(
+    context,
+    networkConnection,
+    jsonRpcRequest.id,
+    next,
+  );
+  if (blockNumber === undefined) {
+    return jsonRpcResponse;
+  }
+
+  await handleEvmRevertMethod(blockNumber);
+  return jsonRpcResponse;
+}
+
 function isErrorWithMessage(value: unknown): value is ErrorWithMessage {
   return (
     typeof value === "object" &&
@@ -510,6 +550,73 @@ function getFhevmApiOrUndefined() {
 
     throw error;
   }
+}
+
+function getHandleEvmRevertMethodOrUndefined():
+  | HandleEvmRevertMethod
+  | undefined {
+  const runtimeEnvironment: unknown = getFhevmApiOrUndefined();
+  if (isRecord(runtimeEnvironment) === false) {
+    return undefined;
+  }
+
+  const method = runtimeEnvironment[METHOD_HANDLE_EVM_REVERT];
+  if (typeof method !== "function") {
+    return undefined;
+  }
+
+  return async (newBlockNumber) =>
+    method.call(runtimeEnvironment, newBlockNumber);
+}
+
+async function queryCurrentBlockNumber<ChainTypeT extends ChainType | string>(
+  context: HookContext,
+  networkConnection: NetworkConnection<ChainTypeT>,
+  requestId: JsonRpcRequest["id"],
+  next: OnRequestNext<ChainTypeT>,
+): Promise<number | undefined> {
+  const response = await next(context, networkConnection, {
+    jsonrpc: "2.0",
+    id: requestId,
+    method: ETH_BLOCK_NUMBER_METHOD,
+    params: [],
+  });
+
+  if (isSuccessfulJsonRpcResponse(response) === false) {
+    return undefined;
+  }
+
+  return parseBlockNumber(response.result);
+}
+
+function parseBlockNumber(value: unknown): number | undefined {
+  if (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+  ) {
+    return value;
+  }
+
+  if (
+    typeof value === "bigint" &&
+    value >= 0n &&
+    value <= BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    return Number(value);
+  }
+
+  if (typeof value === "string") {
+    const parsedValue = value.startsWith("0x")
+      ? Number.parseInt(value, 16)
+      : Number.parseInt(value, 10);
+
+    if (Number.isSafeInteger(parsedValue) && parsedValue >= 0) {
+      return parsedValue;
+    }
+  }
+
+  return undefined;
 }
 
 function parseRelayerV1UserDecryptPayload(

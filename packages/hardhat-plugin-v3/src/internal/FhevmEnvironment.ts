@@ -74,6 +74,7 @@ export class FhevmEnvironment {
       async tryParseFhevmError() {
         return undefined;
       },
+      async handleEvmRevert() {},
       createEncryptedInput() {
         const values: unknown[] = [];
         const addEncryptedValue = (value: unknown): void => {

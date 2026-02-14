@@ -65,6 +65,7 @@ export function createMockFhevmApi(
     async tryParseFhevmError() {
       return undefined;
     },
+    async handleEvmRevert() {},
     createEncryptedInput() {
       return {};
     },

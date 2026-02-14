@@ -110,6 +110,10 @@ export interface HardhatFhevmRuntimeEnvironment {
     },
   ): Promise<unknown | undefined>;
   /**
+   * Synchronizes mock coprocessor state after an `evm_revert` snapshot restore.
+   */
+  handleEvmRevert?(newBlockNumber: number): Promise<void>;
+  /**
    * Starts constructing encrypted input payloads for a contract and user.
    */
   createEncryptedInput(contractAddress: string, userAddress: string): unknown;

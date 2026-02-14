@@ -178,6 +178,58 @@ describe("network hook handlers", () => {
     assert.equal(actualResponse, expectedResponse);
   });
 
+  it("syncs coprocessor state after evm_revert when api exposes handleEvmRevert", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest: JsonRpcRequest = {
+      ...createJsonRpcRequest("evm_revert"),
+      params: ["0x1"],
+    };
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: true,
+    };
+    let handledBlockNumber: number | undefined;
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi({
+        async handleEvmRevert(newBlockNumber) {
+          handledBlockNumber = newBlockNumber;
+        },
+      }),
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (
+        _nextContext,
+        _nextNetworkConnection,
+        nextJsonRpcRequest,
+      ): Promise<JsonRpcResponse> => {
+        if (nextJsonRpcRequest.method === "evm_revert") {
+          return expectedResponse;
+        }
+
+        if (nextJsonRpcRequest.method === "eth_blockNumber") {
+          return {
+            jsonrpc: "2.0",
+            id: nextJsonRpcRequest.id,
+            result: "0x0a",
+          };
+        }
+
+        throw new Error(`Unexpected method: ${nextJsonRpcRequest.method}`);
+      },
+    );
+
+    assert.equal(actualResponse, expectedResponse);
+    assert.equal(handledBlockNumber, 10);
+  });
+
   it("passes through eth_sendTransaction requests to next handler", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
