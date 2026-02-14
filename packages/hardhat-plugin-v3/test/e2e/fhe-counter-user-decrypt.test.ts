@@ -4,7 +4,10 @@ import { describe, it } from "node:test";
 import { FhevmType } from "@fhevm/mock-utils";
 import { ZeroHash } from "ethers";
 
-import { createE2EFixtureHardhatRuntimeEnvironment } from "./hre-bootstrap.ts";
+import {
+  compileE2EFixtureProject,
+  createE2EFixtureHardhatRuntimeEnvironment,
+} from "./hre-bootstrap.ts";
 import {
   encryptSingleHandleInput,
   getRequiredFirstSigner,
@@ -26,7 +29,7 @@ describe("e2e FHECounterUserDecrypt", () => {
     const hardhatRuntimeEnvironment =
       await createE2EFixtureHardhatRuntimeEnvironment();
 
-    await hardhatRuntimeEnvironment["tasks"].getTask("compile").run();
+    await compileE2EFixtureProject(hardhatRuntimeEnvironment);
 
     const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
 

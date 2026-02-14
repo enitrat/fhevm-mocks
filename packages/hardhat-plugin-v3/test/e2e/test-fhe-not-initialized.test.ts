@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createE2EFixtureHardhatRuntimeEnvironment } from "./hre-bootstrap.ts";
+import {
+  compileE2EFixtureProject,
+  createE2EFixtureHardhatRuntimeEnvironment,
+} from "./hre-bootstrap.ts";
 import { getRequiredFirstSigner } from "./scenario-helpers.ts";
 
 type TestFHENotInitializedContract = {
@@ -17,7 +20,7 @@ describe("e2e TestFHENotInitialized", () => {
     const hardhatRuntimeEnvironment =
       await createE2EFixtureHardhatRuntimeEnvironment();
 
-    await hardhatRuntimeEnvironment["tasks"].getTask("compile").run();
+    await compileE2EFixtureProject(hardhatRuntimeEnvironment);
 
     const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
 

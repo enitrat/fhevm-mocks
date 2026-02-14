@@ -1,9 +1,53 @@
-import { dirname } from "node:path";
+import { mkdir, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { createHardhatRuntimeEnvironment, importUserConfig } from "hardhat/hre";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import { getE2EFixtureConfigPath } from "./fixture-config-path.ts";
+
+let compileQueue: Promise<void> = Promise.resolve();
+const COMPILE_LOCK_DIRECTORY_NAME = ".compile-e2e-lock" as const;
+const COMPILE_LOCK_RETRY_DELAY_MS = 25 as const;
+
+function getNodeErrorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) {
+    return undefined;
+  }
+
+  const errorRecord = error as Record<string, unknown>;
+  const errorCode = errorRecord["code"];
+
+  return typeof errorCode === "string" ? errorCode : undefined;
+}
+
+async function acquireCompileLock(fixtureProjectRoot: string): Promise<() => Promise<void>> {
+  const compileLockDirectoryPath = join(
+    fixtureProjectRoot,
+    COMPILE_LOCK_DIRECTORY_NAME,
+  );
+
+  for (;;) {
+    try {
+      await mkdir(compileLockDirectoryPath);
+      break;
+    } catch (error: unknown) {
+      if (getNodeErrorCode(error) !== "EEXIST") {
+        throw error;
+      }
+
+      await delay(COMPILE_LOCK_RETRY_DELAY_MS);
+    }
+  }
+
+  return async () => {
+    await rm(compileLockDirectoryPath, {
+      recursive: true,
+      force: true,
+    });
+  };
+}
 
 /**
  * Builds a runtime environment from the E2E fixture project configuration.
@@ -20,4 +64,27 @@ export async function createE2EFixtureHardhatRuntimeEnvironment(): Promise<Hardh
     },
     fixtureProjectRoot,
   );
+}
+
+/**
+ * Serializes fixture-project compilation to avoid Hardhat cache races when the
+ * Node test runner executes E2E files in parallel.
+ */
+export async function compileE2EFixtureProject(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+): Promise<void> {
+  const fixtureProjectRoot = dirname(getE2EFixtureConfigPath());
+  const releaseCompileLock = await acquireCompileLock(fixtureProjectRoot);
+  const compileTask = hardhatRuntimeEnvironment["tasks"].getTask("compile");
+
+  try {
+    const currentCompile = compileQueue.then(async () => {
+      await compileTask.run();
+    });
+
+    compileQueue = currentCompile.catch(() => {});
+    await currentCompile;
+  } finally {
+    await releaseCompileLock();
+  }
 }
