@@ -8,11 +8,15 @@ import type {
   JsonRpcResponse,
   SuccessfulJsonRpcResponse,
 } from "hardhat/types/providers";
-import { AbiCoder } from "ethers";
+import { AbiCoder, getBytes } from "ethers";
 import { HardhatError } from "@nomicfoundation/hardhat-errors";
+import { FhevmHandle } from "@fhevm/mock-utils";
 
 import { relayer } from "@fhevm/mock-utils";
+import { HardhatFhevmError } from "../../error.js";
 import type { HardhatFhevmRuntimeEnvironment } from "../../types.js";
+import constants from "../constants.js";
+import { getActiveMockCoprocessor } from "../mock-coprocessor-context.js";
 import {
   clearLatestProvider,
   setLatestProvider,
@@ -56,6 +60,8 @@ type RelayerV1InputProofResponse = {
   readonly handles: readonly string[];
   readonly signatures: readonly string[];
 };
+
+type RelayerV1InputProofPayload = relayer.MockRelayerV1InputProofPayload;
 
 type OnRequestNext<ChainTypeT extends ChainType | string> = (
   nextContext: HookContext,
@@ -360,8 +366,10 @@ async function handleRelayerV1InputProofRequest<
   jsonRpcRequest: JsonRpcRequest,
   next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
-  const payload = getSingleRequestParam(jsonRpcRequest);
-  if (isRecord(payload) === false) {
+  const payload = parseRelayerV1InputProofPayload(
+    getSingleRequestParam(jsonRpcRequest),
+  );
+  if (payload === undefined) {
     return passthroughRequest(
       context,
       networkConnection,
@@ -370,10 +378,60 @@ async function handleRelayerV1InputProofRequest<
     );
   }
 
-  const response: RelayerV1InputProofResponse = {
-    handles: [],
-    signatures: [],
-  };
+  const activeMockCoprocessor = getActiveMockCoprocessor();
+  if (activeMockCoprocessor === undefined) {
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
+  }
+
+  await assertRelayerInputProofAclAddress(context, payload);
+
+  const contractChainId = parseNonNegativeSafeInteger(
+    payload["contractChainId"],
+    "RelayerV1InputProofPayload.contractChainId",
+  );
+
+  const handlesBytes32List = FhevmHandle.computeHandles(
+    getBytes(payload["ciphertextWithInputVerification"]),
+    payload["mockData"]["fhevmTypes"],
+    payload["mockData"]["aclContractAddress"],
+    contractChainId,
+    constants.FHEVM_HANDLE_VERSION,
+  );
+
+  const response = await activeMockCoprocessor.computeCoprocessorSignatures(
+    handlesBytes32List,
+    contractChainId,
+    payload["contractAddress"],
+    payload["userAddress"],
+    payload["extraData"],
+  );
+
+  for (let index = 0; index < response["handles"].length; index += 1) {
+    const handle = response["handles"][index];
+    const clearTextValue = payload["mockData"]["clearTextValuesBigIntHex"][index];
+    const metadata = payload["mockData"]["metadatas"][index];
+
+    if (
+      handle === undefined ||
+      clearTextValue === undefined ||
+      metadata === undefined
+    ) {
+      throw new HardhatFhevmError(
+        `Expected relayer input-proof response data at index ${index}`,
+      );
+    }
+
+    await activeMockCoprocessor.insertHandleBytes32(
+      ensureHexPrefix(handle),
+      clearTextValue,
+      metadata,
+    );
+  }
 
   return createSuccessfulResponse(jsonRpcRequest, response);
 }
@@ -396,7 +454,21 @@ async function handleFhevmGetClearTextRequest<
     );
   }
 
-  const clearTextValues = payload.map(() => "0x");
+  const activeMockCoprocessor = getActiveMockCoprocessor();
+  if (activeMockCoprocessor === undefined) {
+    return passthroughRequest(
+      context,
+      networkConnection,
+      jsonRpcRequest,
+      next,
+    );
+  }
+
+  const normalizedHandles = payload.map((handle) => ensureHexPrefix(handle));
+  const clearTextValues = await activeMockCoprocessor.queryHandlesBytes32AsHex(
+    normalizedHandles,
+  );
+
   return createSuccessfulResponse(jsonRpcRequest, clearTextValues);
 }
 
@@ -429,6 +501,46 @@ function getRelayerMetadataMethodOrUndefined(
   return async () => method.call(runtimeEnvironment);
 }
 
+function parseRelayerV1InputProofPayload(
+  payload: unknown,
+): RelayerV1InputProofPayload | undefined {
+  try {
+    relayer.assertIsMockRelayerV1InputProofPayload(payload);
+    return payload;
+  } catch {
+    return undefined;
+  }
+}
+
+async function assertRelayerInputProofAclAddress(
+  context: HookContext,
+  payload: RelayerV1InputProofPayload,
+): Promise<void> {
+  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined(context);
+  if (relayerMetadataMethod === undefined) {
+    return;
+  }
+
+  const relayerMetadata = await relayerMetadataMethod();
+  if (isRecord(relayerMetadata) === false) {
+    return;
+  }
+
+  const expectedAclAddress = relayerMetadata["ACLAddress"];
+  if (typeof expectedAclAddress !== "string") {
+    return;
+  }
+
+  const payloadAclAddress = payload["mockData"]["aclContractAddress"];
+  if (expectedAclAddress.toLowerCase() === payloadAclAddress.toLowerCase()) {
+    return;
+  }
+
+  throw new HardhatFhevmError(
+    `ACL address mismatch. Expecting ${expectedAclAddress}, got ${payloadAclAddress} instead.`,
+  );
+}
+
 function getSingleRequestParam(jsonRpcRequest: JsonRpcRequest): unknown {
   const params = jsonRpcRequest.params;
   if (Array.isArray(params) === false) {
@@ -445,6 +557,46 @@ function passthroughRequest<ChainTypeT extends ChainType | string>(
   next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   return next(context, networkConnection, jsonRpcRequest);
+}
+
+function ensureHexPrefix(value: string): string {
+  return value.startsWith("0x") ? value : `0x${value}`;
+}
+
+function parseNonNegativeSafeInteger(
+  value: unknown,
+  label: string,
+): number {
+  if (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+  ) {
+    return value;
+  }
+
+  if (
+    typeof value === "bigint" &&
+    value >= 0n &&
+    value <= BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    return Number(value);
+  }
+
+  if (typeof value === "string") {
+    try {
+      const bigintValue = BigInt(value);
+      if (bigintValue >= 0n && bigintValue <= BigInt(Number.MAX_SAFE_INTEGER)) {
+        return Number(bigintValue);
+      }
+    } catch {
+      // Normalized below.
+    }
+  }
+
+  throw new HardhatFhevmError(
+    `Expected ${label} to be a non-negative safe integer, received '${String(value)}'`,
+  );
 }
 
 async function handleEthSendTransactionRequest<

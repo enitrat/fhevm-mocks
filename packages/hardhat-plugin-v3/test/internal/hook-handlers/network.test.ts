@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
-import { relayer } from "@fhevm/mock-utils";
+import { FhevmType, relayer, type MockCoprocessor } from "@fhevm/mock-utils";
 import { AbiCoder } from "ethers";
 import type { HookContext, NetworkHooks } from "hardhat/types/hooks";
 import type {
@@ -17,10 +17,12 @@ import { createHookContext } from "./fixtures.ts";
 
 import { fhevmContext } from "../../../src/internal/hook-handlers/hre.ts";
 import networkHookHandlersFactory from "../../../src/internal/hook-handlers/network.ts";
+import { setActiveMockCoprocessor } from "../../../src/internal/mock-coprocessor-context.ts";
 
 describe("network hook handlers", () => {
   afterEach(() => {
     fhevmContext["fhevmEnv"] = undefined;
+    setActiveMockCoprocessor(undefined);
   });
 
   it("returns newConnection, onRequest, and closeConnection handlers", async () => {
@@ -910,23 +912,60 @@ describe("network hook handlers", () => {
     });
   });
 
-  it("intercepts fhevm_relayer_v1_input_proof requests", async () => {
+  it("intercepts fhevm_relayer_v1_input_proof requests when a mock coprocessor is active", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_INPUT_PROOF);
+    const requestPayload = createInputProofPayload();
     let nextInvocationCount = 0;
+    let observedContractChainId: number | undefined;
+    let observedContractAddress: string | undefined;
+    let observedUserAddress: string | undefined;
+    let observedExtraData: string | undefined;
+    const insertedHandles: {
+      readonly handle: string;
+      readonly clearTextValue: string;
+      readonly metadata: Record<string, unknown>;
+    }[] = [];
+
+    setActiveMockCoprocessor({
+      async computeCoprocessorSignatures(
+        _handlesBytes32List: readonly Uint8Array[],
+        contractChainId: number,
+        contractAddress: string,
+        userAddress: string,
+        extraData: string,
+      ) {
+        observedContractChainId = contractChainId;
+        observedContractAddress = contractAddress;
+        observedUserAddress = userAddress;
+        observedExtraData = extraData;
+
+        return {
+          handles: ["1111"],
+          signatures: ["0xdeadbeef"],
+        };
+      },
+      async insertHandleBytes32(
+        handle: string,
+        clearTextValue: string,
+        metadata: unknown,
+      ) {
+        insertedHandles.push({
+          handle,
+          clearTextValue,
+          metadata: metadata as Record<string, unknown>,
+        });
+      },
+    } as unknown as MockCoprocessor);
 
     const actualResponse = await onRequest(
       hookContext,
       networkConnection,
       {
         ...jsonRpcRequest,
-        params: [
-          {
-            contractAddress: "0x1111",
-          },
-        ],
+        params: [requestPayload],
       },
       async (): Promise<JsonRpcResponse> => {
         nextInvocationCount += 1;
@@ -943,18 +982,69 @@ describe("network hook handlers", () => {
       jsonrpc: "2.0",
       id: jsonRpcRequest.id,
       result: {
-        handles: [],
-        signatures: [],
+        handles: ["1111"],
+        signatures: ["0xdeadbeef"],
       },
     });
+    assert.equal(observedContractChainId, 31337);
+    assert.equal(observedContractAddress, requestPayload["contractAddress"]);
+    assert.equal(observedUserAddress, requestPayload["userAddress"]);
+    assert.equal(observedExtraData, requestPayload["extraData"]);
+    assert.deepEqual(insertedHandles, [
+      {
+        handle: "0x1111",
+        clearTextValue: requestPayload["mockData"]["clearTextValuesBigIntHex"][0],
+        metadata: requestPayload["mockData"]["metadatas"][0],
+      },
+    ]);
   });
 
-  it("intercepts fhevm_getClearText requests", async () => {
+  it("passes through fhevm_relayer_v1_input_proof requests when no mock coprocessor is active", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_INPUT_PROOF);
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: {
+        handles: ["0x01"],
+        signatures: ["0x02"],
+      },
+    };
+    let nextInvocationCount = 0;
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      {
+        ...jsonRpcRequest,
+        params: [createInputProofPayload()],
+      },
+      async (): Promise<JsonRpcResponse> => {
+        nextInvocationCount += 1;
+        return expectedResponse;
+      },
+    );
+
+    assert.equal(nextInvocationCount, 1);
+    assert.equal(actualResponse, expectedResponse);
+  });
+
+  it("intercepts fhevm_getClearText requests when a mock coprocessor is active", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.FHEVM_GET_CLEAR_TEXT);
     let nextInvocationCount = 0;
+    let queriedHandles: readonly string[] | undefined;
+
+    setActiveMockCoprocessor({
+      async queryHandlesBytes32AsHex(handles: readonly string[]) {
+        queriedHandles = handles;
+        return ["0x01", "0x02"];
+      },
+    } as unknown as MockCoprocessor);
 
     const actualResponse = await onRequest(
       hookContext,
@@ -977,8 +1067,38 @@ describe("network hook handlers", () => {
     assert.deepEqual(actualResponse, {
       jsonrpc: "2.0",
       id: jsonRpcRequest.id,
-      result: ["0x", "0x"],
+      result: ["0x01", "0x02"],
     });
+    assert.deepEqual(queriedHandles, ["0x1111", "0x2222"]);
+  });
+
+  it("passes through fhevm_getClearText requests when no mock coprocessor is active", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.FHEVM_GET_CLEAR_TEXT);
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: ["0xab"],
+    };
+    let nextInvocationCount = 0;
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      {
+        ...jsonRpcRequest,
+        params: [["0x1111"]],
+      },
+      async (): Promise<JsonRpcResponse> => {
+        nextInvocationCount += 1;
+        return expectedResponse;
+      },
+    );
+
+    assert.equal(nextInvocationCount, 1);
+    assert.equal(actualResponse, expectedResponse);
   });
 
   it("forwards closeConnection arguments to next handler", async () => {
@@ -1072,5 +1192,43 @@ function createJsonRpcRequest(method: string = "eth_blockNumber"): JsonRpcReques
     id: 1,
     method,
     params: [],
+  };
+}
+
+type InputProofPayload = {
+  readonly contractAddress: string;
+  readonly userAddress: string;
+  readonly ciphertextWithInputVerification: string;
+  readonly contractChainId: string;
+  readonly extraData: string;
+  readonly mockData: {
+    readonly clearTextValuesBigIntHex: readonly [string];
+    readonly metadatas: readonly [Record<string, unknown>];
+    readonly fheTypes: readonly [number];
+    readonly fhevmTypes: readonly [FhevmType];
+    readonly aclContractAddress: string;
+    readonly random32List: readonly [string];
+  };
+};
+
+function createInputProofPayload(): InputProofPayload {
+  return {
+    contractAddress: "0x0000000000000000000000000000000000000001",
+    userAddress: "0x0000000000000000000000000000000000000002",
+    ciphertextWithInputVerification: "0x1234",
+    contractChainId: "31337",
+    extraData: "0x",
+    mockData: {
+      clearTextValuesBigIntHex: ["0x2a"],
+      metadatas: [
+        {
+          type: "test",
+        },
+      ],
+      fheTypes: [2],
+      fhevmTypes: [FhevmType.euint8],
+      aclContractAddress: "0x0000000000000000000000000000000000000000",
+      random32List: ["0x00"],
+    },
   };
 }
