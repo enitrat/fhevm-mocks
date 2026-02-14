@@ -1,38 +1,57 @@
 import type { HookContext } from "hardhat/types/hooks";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
+import { createMockFhevmApi } from "../fhevm-api.ts";
+
 const MOCK_VERSIONS = {
   hardhat: "3.0.0",
   edr: "0.0.0",
 } as const;
 
-type RuntimeFixtureBase = {
-  config: unknown;
-  userConfig: unknown;
-  globalOptions: unknown;
-  interruptions: unknown;
-  versions: HookContext["versions"];
-};
+type RuntimeFixtureBase = Pick<
+  HookContext,
+  | "config"
+  | "userConfig"
+  | "globalOptions"
+  | "interruptions"
+  | "versions"
+  | "artifacts"
+  | "solidity"
+>;
 
 function createRuntimeFixtureBase(): RuntimeFixtureBase {
   return {
-    config: {},
-    userConfig: {},
-    globalOptions: {},
-    interruptions: {},
+    config: {} as HookContext["config"],
+    userConfig: {} as HookContext["userConfig"],
+    globalOptions: {} as HookContext["globalOptions"],
+    interruptions: {} as HookContext["interruptions"],
     versions: {
       ...MOCK_VERSIONS,
     },
+    artifacts: {} as HookContext["artifacts"],
+    solidity: {} as HookContext["solidity"],
   };
 }
 
 export function createHookContext(): HookContext {
-  return {
+  const hookContext: HookContext = {
     ...createRuntimeFixtureBase(),
-    hooks: {},
-  } as HookContext;
+    hooks: {} as HookContext["hooks"],
+    fhevm: createMockFhevmApi(),
+    network: {} as HookContext["network"],
+  };
+
+  return hookContext;
 }
 
 export function createHardhatRuntimeEnvironment(): HardhatRuntimeEnvironment {
-  return createRuntimeFixtureBase() as HardhatRuntimeEnvironment;
+  const hardhatRuntimeEnvironment: HardhatRuntimeEnvironment = {
+    ...createRuntimeFixtureBase(),
+    hooks: {} as HardhatRuntimeEnvironment["hooks"],
+    tasks: {} as HardhatRuntimeEnvironment["tasks"],
+    fhevm: createMockFhevmApi(),
+    network: {} as HardhatRuntimeEnvironment["network"],
+  };
+
+  return hardhatRuntimeEnvironment;
 }

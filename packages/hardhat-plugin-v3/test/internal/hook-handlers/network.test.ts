@@ -764,7 +764,7 @@ describe("network hook handlers", () => {
     fhevmContext["fhevmEnv"] = {
       externalFhevmApi: createMockFhevmApi({
         async publicDecrypt() {
-          return [15 as unknown as bigint];
+          return [15n];
         },
       }),
     };
@@ -1058,11 +1058,10 @@ function createNetworkConnection<
   return {
     id: 1,
     networkName: "default",
-    networkConfig:
-      {} as unknown as NetworkConnection<ChainTypeT>["networkConfig"],
+    networkConfig: {} as NetworkConnection<ChainTypeT>["networkConfig"],
     chainType: "generic" as ChainTypeT,
-    provider: {} as unknown as NetworkConnection<ChainTypeT>["provider"],
-    ethers: {} as unknown as NetworkConnection<ChainTypeT>["ethers"],
+    provider: {} as NetworkConnection<ChainTypeT>["provider"],
+    ethers: {} as NetworkConnection<ChainTypeT>["ethers"],
     close: async (): Promise<void> => {},
   };
 }
