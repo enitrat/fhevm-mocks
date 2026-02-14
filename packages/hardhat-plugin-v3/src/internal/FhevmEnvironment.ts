@@ -1,20 +1,110 @@
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
-import { FhevmHandleCoder } from "@fhevm/mock-utils";
-import { Interface } from "ethers";
+import {
+  FhevmHandleCoder,
+  getCoprocessorConfig as readCoprocessorConfig,
+} from "@fhevm/mock-utils";
+import type { CoprocessorConfig, MinimalProvider } from "@fhevm/mock-utils";
+import { Interface, ZeroAddress } from "ethers";
 
+import { HardhatFhevmError } from "../error.js";
 import type {
   HardhatFhevmRuntimeDebugger,
   HardhatFhevmRuntimeEnvironment,
 } from "../types.js";
+import constants from "./constants.js";
+import { getLatestProvider } from "./provider-context.js";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
 const ZERO_HASH =
   "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
+const ZERO_COPROCESSOR_CONFIG: CoprocessorConfig = {
+  ACLAddress: ZERO_ADDRESS,
+  CoprocessorAddress: ZERO_ADDRESS,
+  KMSVerifierAddress: ZERO_ADDRESS,
+} as const;
+
+type ProviderConnection = {
+  readonly provider: MinimalProvider;
+  close(): Promise<void>;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isProviderConnection(value: unknown): value is ProviderConnection {
+  if (isRecord(value) === false) {
+    return false;
+  }
+
+  const provider = value["provider"];
+  const close = value["close"];
+
+  if (isRecord(provider) === false || typeof close !== "function") {
+    return false;
+  }
+
+  const request = provider["request"];
+  const send = provider["send"];
+  return typeof request === "function" || typeof send === "function";
+}
+
+type ProviderConnector = () => Promise<ProviderConnection>;
+
+function getProviderConnectorOrUndefined(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+): ProviderConnector | undefined {
+  const networkManager: unknown = hardhatRuntimeEnvironment["network"];
+  if (isRecord(networkManager) === false) {
+    return undefined;
+  }
+
+  const connect = networkManager["connect"];
+  if (typeof connect !== "function") {
+    return undefined;
+  }
+
+  return async () => {
+    const connection = await connect.call(networkManager);
+
+    if (isProviderConnection(connection) === false) {
+      throw new HardhatFhevmError(
+        "Expected Hardhat network.connect() to return a provider connection",
+      );
+    }
+
+    return connection;
+  };
+}
+
+async function loadCoprocessorConfigOrUndefined(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  contractAddress: string,
+): Promise<CoprocessorConfig | undefined> {
+  const latestProvider = getLatestProvider();
+  if (latestProvider !== undefined) {
+    return readCoprocessorConfig(latestProvider, contractAddress);
+  }
+
+  const providerConnector = getProviderConnectorOrUndefined(hardhatRuntimeEnvironment);
+
+  if (providerConnector === undefined) {
+    return undefined;
+  }
+
+  const connection = await providerConnector();
+
+  try {
+    return await readCoprocessorConfig(connection["provider"], contractAddress);
+  } finally {
+    await connection.close();
+  }
+}
 
 export class FhevmEnvironment {
   public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 
-  public constructor(_hre: HardhatRuntimeEnvironment) {
+  public constructor(hardhatRuntimeEnvironment: HardhatRuntimeEnvironment) {
     const debuggerApi: HardhatFhevmRuntimeDebugger = {
       createHandleCoder() {
         return new FhevmHandleCoder(ZERO_ADDRESS, 31337);
@@ -48,13 +138,40 @@ export class FhevmEnvironment {
           totalCost: 0n,
         };
       },
-      async assertCoprocessorInitialized() {},
-      async getCoprocessorConfig() {
-        return {
-          ACLAddress: ZERO_ADDRESS,
-          CoprocessorAddress: ZERO_ADDRESS,
-          KMSVerifierAddress: ZERO_ADDRESS,
-        };
+      async assertCoprocessorInitialized(contractAddress: string, contractName?: string) {
+        const coprocessorConfig = await loadCoprocessorConfigOrUndefined(
+          hardhatRuntimeEnvironment,
+          contractAddress,
+        );
+        if (coprocessorConfig === undefined) {
+          return;
+        }
+
+        const errorMessagePrefix =
+          contractName === undefined
+            ? `Contract at ${contractAddress}`
+            : `Contract ${contractName} at ${contractAddress}`;
+
+        if (
+          coprocessorConfig["ACLAddress"] === ZeroAddress ||
+          coprocessorConfig["CoprocessorAddress"] === ZeroAddress ||
+          coprocessorConfig["KMSVerifierAddress"] === ZeroAddress
+        ) {
+          const configFile = `${constants.FHEVM_SOLIDITY_PACKAGE.name}/${constants.FHEVM_SOLIDITY_PACKAGE.configFile}`;
+          const errorMessage = `${errorMessagePrefix} is not initialized for FHE operations. Make sure it either inherits from ${configFile}:${constants.FHEVM_SOLIDITY_PACKAGE.configContractName} or explicitly calls FHE.setCoprocessor() in its constructor.`;
+          throw new HardhatFhevmError(errorMessage);
+        }
+      },
+      async getCoprocessorConfig(contractAddress: string) {
+        const coprocessorConfig = await loadCoprocessorConfigOrUndefined(
+          hardhatRuntimeEnvironment,
+          contractAddress,
+        );
+        if (coprocessorConfig !== undefined) {
+          return coprocessorConfig;
+        }
+
+        return ZERO_COPROCESSOR_CONFIG;
       },
       async getRelayerMetadata() {
         return {
