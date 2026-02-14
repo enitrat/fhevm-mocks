@@ -154,6 +154,31 @@ describe("network hook handlers", () => {
     });
   });
 
+  it("increases number eth_estimateGas result by 120%", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest("eth_estimateGas");
+    const nextResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: 64,
+    };
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      jsonRpcRequest,
+      async (): Promise<JsonRpcResponse> => nextResponse,
+    );
+
+    assert.deepEqual(actualResponse, {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: "0x4c",
+    });
+  });
+
   it("passes through eth_estimateGas response with invalid string result", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
