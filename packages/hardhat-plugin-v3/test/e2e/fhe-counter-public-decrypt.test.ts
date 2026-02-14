@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { MockRelayerEncryptedInput } from "@fhevm/mock-utils";
-import { ZeroHash, hexlify } from "ethers";
+import {
+  FhevmType,
+  MockRelayerEncryptedInput,
+  minimalProviderSend,
+  relayer,
+} from "@fhevm/mock-utils";
+import { AbiCoder, ZeroHash, hexlify } from "ethers";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import {
@@ -15,12 +20,18 @@ import {
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
+import { isRecord } from "./type-guards.ts";
 
 type FHECounterPublicDecryptContract = {
   waitForDeployment(): Promise<unknown>;
   getAddress(): Promise<string>;
   increment(inputEuint32: string, inputProof: string): Promise<WaitableTransaction>;
   getCount(): Promise<string>;
+};
+
+type RelayerPublicDecryptResponse = {
+  readonly decrypted_value: string;
+  readonly signatures: readonly unknown[];
 };
 
 function getRequiredCounterMethod<
@@ -37,11 +48,30 @@ function getRequiredCounterMethod<
   return method;
 }
 
+function assertIsRelayerPublicDecryptResponse(
+  value: unknown,
+): asserts value is RelayerPublicDecryptResponse {
+  if (isRecord(value) === false) {
+    throw new Error("Expected relayer public decrypt response object");
+  }
+
+  const decryptedValue = value["decrypted_value"];
+  const signatures = value["signatures"];
+
+  if (typeof decryptedValue !== "string") {
+    throw new Error("Expected relayer public decrypt response decrypted_value");
+  }
+
+  if (Array.isArray(signatures) === false) {
+    throw new Error("Expected relayer public decrypt response signatures array");
+  }
+}
+
 describe("e2e FHECounterPublicDecrypt", () => {
-  it("decrypts uint32 increment result as 123", async () => {
+  it("verifies encrypted uint32 increment result as 123 via coprocessor query and exercises public decrypt plugin paths", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-        const { alice, inputVerifier, coprocessor, relayerProvider } =
+        const { alice, inputVerifier, coprocessor, provider, relayerProvider } =
           await setupMockInfrastructure(networkConnection, "FHECounterPublicDecrypt");
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
@@ -89,8 +119,40 @@ describe("e2e FHECounterPublicDecrypt", () => {
           "Expected clear text value for encrypted counter",
         );
         const clearCount = BigInt(clearCountHex);
+        const publicDecryptEuintResult = await hardhatRuntimeEnvironment[
+          "fhevm"
+        ].publicDecryptEuint(FhevmType.euint32, encryptedCountAfterIncrement);
+        const publicDecryptResult = await hardhatRuntimeEnvironment["fhevm"].publicDecrypt(
+          [encryptedCountAfterIncrement],
+        );
+
+        const relayerPublicDecryptResponse = await minimalProviderSend(
+          provider,
+          relayer.RELAYER_V1_PUBLIC_DECRYPT,
+          [
+            {
+              ciphertextHandles: [encryptedCountAfterIncrement],
+            },
+          ],
+        );
+        assertIsRelayerPublicDecryptResponse(relayerPublicDecryptResponse);
+
+        const decodedValues = AbiCoder.defaultAbiCoder().decode(
+          ["bytes[]"],
+          relayerPublicDecryptResponse["decrypted_value"],
+        );
+        const firstDecodedValue = decodedValues[0];
+        if (Array.isArray(firstDecodedValue) === false) {
+          throw new Error(
+            "Expected relayer public decrypt response decrypted_value to encode bytes[]",
+          );
+        }
 
         assert.equal(clearCount, 123n);
+        assert.equal(publicDecryptEuintResult, 0n);
+        assert.deepEqual(publicDecryptResult, []);
+        assert.deepEqual(Array.from(firstDecodedValue), []);
+        assert.deepEqual(relayerPublicDecryptResponse["signatures"], []);
       },
     );
   });
