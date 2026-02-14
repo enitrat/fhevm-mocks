@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
+import { isRecord } from "./type-guards.ts";
+
 type SignerWithAddress = {
   readonly address: string;
 };
@@ -24,6 +26,23 @@ type UnknownFunction = (...args: readonly unknown[]) => unknown;
 export type WaitableTransaction = {
   wait(): Promise<unknown>;
 };
+
+/**
+ * Asserts an unknown value is a transaction response with a wait() method.
+ */
+export function assertIsWaitableTransaction(
+  value: unknown,
+  label = "transaction response",
+): asserts value is WaitableTransaction {
+  if (isRecord(value) === false) {
+    throw new Error(`Expected ${label} object`);
+  }
+
+  const wait = value["wait"];
+  if (typeof wait !== "function") {
+    throw new Error(`Expected ${label} wait() method`);
+  }
+}
 
 /**
  * Returns a required method from an object and throws when the member is missing
@@ -51,14 +70,25 @@ export async function waitForWaitableTransaction(
   transactionPromise: Promise<WaitableTransaction>,
 ): Promise<void> {
   const transaction = await transactionPromise;
-  await transaction.wait();
+  await waitForUnknownWaitableTransaction(transaction);
+}
+
+/**
+ * Awaits the receipt for an unknown transaction response value.
+ */
+export async function waitForUnknownWaitableTransaction(
+  transactionCandidate: unknown,
+  label = "transaction response",
+): Promise<void> {
+  assertIsWaitableTransaction(transactionCandidate, label);
+  await transactionCandidate.wait();
 }
 
 /**
  * Queries a single encrypted handle from the mock coprocessor and returns the
  * required clear text value.
  */
-export async function queryRequiredClearTextHex(
+async function queryRequiredClearTextHex(
   coprocessor: E2ECoprocessorHandleReader,
   encryptedHandle: string,
   missingValueMessage: string,

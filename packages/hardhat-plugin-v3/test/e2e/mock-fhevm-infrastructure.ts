@@ -23,7 +23,7 @@ import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-co
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   getRequiredFirstSigner,
-  type WaitableTransaction,
+  waitForUnknownWaitableTransaction,
 } from "./scenario-helpers.ts";
 import { isRecord } from "./type-guards.ts";
 
@@ -131,19 +131,6 @@ async function callRequiredAddressMethod(
   const value = await method();
   assertIsAddress(value, label);
   return value;
-}
-
-function assertWaitableTransaction(
-  value: unknown,
-): asserts value is WaitableTransaction {
-  if (isRecord(value) === false) {
-    throw new Error("Expected transaction response object");
-  }
-
-  const wait = value["wait"];
-  if (typeof wait !== "function") {
-    throw new Error("Expected transaction response wait() method");
-  }
 }
 
 function assertIsAddress(
@@ -310,8 +297,10 @@ export async function setupMockInfrastructure(
     [alice.address],
     1,
   );
-  assertWaitableTransaction(initializeTransaction);
-  await initializeTransaction.wait();
+  await waitForUnknownWaitableTransaction(
+    initializeTransaction,
+    "InputVerifier.initializeFromEmptyProxy() transaction response",
+  );
 
   const inputVerifier = await contracts.InputVerifier.create(
     networkConnection["ethers"]["provider"],

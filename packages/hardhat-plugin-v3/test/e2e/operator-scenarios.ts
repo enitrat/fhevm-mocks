@@ -16,9 +16,8 @@ import {
   deployInitializedE2EContract,
   getRequiredMethod,
   queryRequiredClearTextBigInt,
-  type WaitableTransaction,
+  waitForUnknownWaitableTransaction,
 } from "./scenario-helpers.ts";
-import { isRecord } from "./type-guards.ts";
 
 type E2EFixtureNetworkConnection = Awaited<
   ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
@@ -57,19 +56,6 @@ type BinaryOperatorScenarioExecution = {
   >["coprocessor"];
   readonly alice: Awaited<ReturnType<typeof setupMockInfrastructure>>["alice"];
 };
-
-function assertIsWaitableTransaction(
-  value: unknown,
-): asserts value is WaitableTransaction {
-  if (isRecord(value) === false) {
-    throw new Error("Expected transaction response object");
-  }
-
-  const wait = value["wait"];
-  if (typeof wait !== "function") {
-    throw new Error("Expected transaction response wait() method");
-  }
-}
 
 async function executeBinaryEuint8OperatorScenario(
   params: BinaryOperatorScenarioParams & {
@@ -129,8 +115,10 @@ async function executeBinaryEuint8OperatorScenario(
       hexlify(encryptedInputs["inputProof"]),
     ),
   );
-  assertIsWaitableTransaction(operatorTransactionCandidate);
-  await operatorTransactionCandidate.wait();
+  await waitForUnknownWaitableTransaction(
+    operatorTransactionCandidate,
+    `${String(operatorMethodName)} transaction response`,
+  );
 
   const readResultMethod = getRequiredMethod(contract, resultMethodName);
   const encryptedResultCandidate = await Promise.resolve(readResultMethod());
