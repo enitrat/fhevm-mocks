@@ -57,7 +57,7 @@ type BinaryOperatorScenarioExecution = {
   readonly alice: Awaited<ReturnType<typeof setupMockInfrastructure>>["alice"];
 };
 
-async function executeBinaryEuint8OperatorScenario(
+async function executeBinaryOperatorScenario(
   params: BinaryOperatorScenarioParams & {
     readonly resultMethodName: "resEuint8" | "resEbool";
   },
@@ -147,7 +147,7 @@ export async function runBinaryEuint8OperatorScenario(
   const {
     expectedResult,
   } = params;
-  const execution = await executeBinaryEuint8OperatorScenario({
+  const execution = await executeBinaryOperatorScenario({
     ...params,
     resultMethodName: "resEuint8",
   });
@@ -181,7 +181,7 @@ export async function runBinaryEboolOperatorScenario(
   const {
     expectedResult,
   } = params;
-  const execution = await executeBinaryEuint8OperatorScenario({
+  const execution = await executeBinaryOperatorScenario({
     ...params,
     resultMethodName: "resEbool",
   });
