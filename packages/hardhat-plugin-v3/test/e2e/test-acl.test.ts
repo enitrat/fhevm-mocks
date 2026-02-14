@@ -8,6 +8,7 @@ import {
   withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
 import {
+  deployInitializedE2EContract,
   encryptSingleHandleInput,
   getRequiredFirstSigner,
   getRequiredSignerAtIndex,
@@ -37,12 +38,9 @@ describe("e2e TestACL", () => {
         [],
         TestACLContract
       >("TestACL", alice);
-      const contract = await contractFactory.deploy();
-      await contract.waitForDeployment();
-
-      const contractAddress = await contract.getAddress();
-      await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
-        contractAddress,
+      const { contract, contractAddress } = await deployInitializedE2EContract(
+        hardhatRuntimeEnvironment,
+        contractFactory,
         "TestACL",
       );
 

@@ -27,6 +27,44 @@ export type WaitableTransaction = {
   wait(): Promise<unknown>;
 };
 
+type DeployableE2EContract = {
+  waitForDeployment(): Promise<unknown>;
+  getAddress(): Promise<string>;
+};
+
+type DeployableE2EContractFactory<ContractType extends DeployableE2EContract> = {
+  deploy(): Promise<ContractType>;
+};
+
+/**
+ * Deploys an E2E fixture contract and asserts that the plugin initialized its
+ * coprocessor metadata.
+ */
+export async function deployInitializedE2EContract<
+  ContractType extends DeployableE2EContract,
+>(
+  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  contractFactory: DeployableE2EContractFactory<ContractType>,
+  contractName: string,
+): Promise<{
+  readonly contract: ContractType;
+  readonly contractAddress: string;
+}> {
+  const contract = await contractFactory.deploy();
+  await contract.waitForDeployment();
+
+  const contractAddress = await contract.getAddress();
+  await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+    contractAddress,
+    contractName,
+  );
+
+  return {
+    contract,
+    contractAddress,
+  };
+}
+
 /**
  * Returns the signer at a given index and throws when it does not exist.
  */

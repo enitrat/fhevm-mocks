@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import {
+  deployInitializedE2EContract,
   encryptTwoHandleInputs,
   getRequiredFirstSigner,
   type WaitableTransaction,
@@ -45,12 +46,9 @@ export async function expectArithmeticOperatorFlow(
         [],
         TestOperatorArithmeticContract<ArithmeticOperatorMethodName>
       >("TestOperatorArithmetic", alice);
-      const contract = await contractFactory.deploy();
-      await contract.waitForDeployment();
-
-      const contractAddress = await contract.getAddress();
-      await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
-        contractAddress,
+      const { contract, contractAddress } = await deployInitializedE2EContract(
+        hardhatRuntimeEnvironment,
+        contractFactory,
         "TestOperatorArithmetic",
       );
 
