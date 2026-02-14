@@ -206,26 +206,91 @@ E2E-relevant files:
 
 ## Current v3 E2E Baseline (Observed)
 From `packages/hardhat-plugin-v3/test/e2e/` listing:
-- Core flows already present:
+- Core flows already present (fixed — use real FHE operations + decrypt-and-assert):
   - `aplusb.test.ts`
   - `fhe-counter-public-decrypt.test.ts`
   - `fhe-counter-user-decrypt.test.ts`
   - `test-acl.test.ts`
   - `test-fhe-not-initialized.test.ts`
-- Operator tests currently present for a subset and `euint8` only:
-  - `operators-add-euint8-euint8.test.ts`
-  - `operators-sub-euint8-euint8.test.ts`
-  - `operators-mul-euint8-euint8.test.ts`
-  - `operators-and-euint8-euint8.test.ts`
-  - `operators-or-euint8-euint8.test.ts`
-  - `operators-xor-euint8-euint8.test.ts`
-  - `operators-eq-euint8-euint8.test.ts`
-  - `operators-ne-euint8-euint8.test.ts`
-  - `operators-ge-euint8-euint8.test.ts`
+- Operator tests: **NEED CONSOLIDATION** — currently separate files per operator, must be batched
+
+## CRITICAL — Operator Test Consolidation
+
+The current v3 operator tests use a wasteful 1-file-per-operator pattern (11 contracts + 11 test files).
+The v2 reference architecture uses ONE contract per type width and ONE test file per type width.
+
+**REQUIRED: Consolidate operators into batched files:**
+
+1. **One contract per type width** — ALL operators for that width in a single contract:
+   - `FHEVMTestSuiteEuint8.sol` — ~20 functions (add, sub, mul, div, rem, and, or, xor, eq, ne, ge, gt, le, lt, min, max, shl, shr, neg, not, select)
+   - `FHEVMTestSuiteEuint32.sol` — same operators for euint32
+   - Reference: `packages/hardhat-plugin/contracts/operators/FHEVMTestSuite1.sol` (90 functions, 648 lines)
+
+2. **One test file per type width** — ALL test definitions using `defineBinaryEuint8OperatorE2ETest`:
+   - `operators-euint8.test.ts` — ~20 declarative test definitions
+   - `operators-euint32.test.ts` — same for euint32
+   - Keep `operator-scenarios.ts` and `operator-test-definition.ts` helpers
+
+3. **Total: 4 files** instead of 40+
+
+**ACTION REQUIRED:**
+1. DELETE all per-operator contracts (`TestOperatorAdd.sol`, `TestOperatorSub.sol`, etc.)
+2. DELETE all per-operator test files (`operators-add-euint8-euint8.test.ts`, etc.)
+3. CREATE consolidated `FHEVMTestSuiteEuint8.sol` + `operators-euint8.test.ts`
+4. Repeat for euint32
+5. Do ALL in a SINGLE implement step — contract is pure boilerplate, tests are declarative
+
+## Randomness Tests — Single Atomic Step
+
+Port from v2 `packages/hardhat-plugin/test/hardhat-mock-engine/internal/Rand.ts` (14 active tests).
+V2 contract: `packages/hardhat-plugin/contracts/test/internal/Rand.sol` (~40 lines).
+
+**This is simple and repetitive.** All 14 tests follow the same pattern:
+call `generateXX()` → read handle → `publicDecrypt` → assert range + uniqueness.
+
+**Types:** `ebool`, `euint8`, `euint16`, `euint32`, `euint64`, `euint128`, `euint256`
+(unbounded for all, bounded for all except ebool).
+
+**Special tests:**
+- Reverting sub-call resilience (generate rand in reverted sub-call, then generate bounded rand in outer scope)
+- Snapshot/revert: SKIP (v2 skips it too — coprocessor block tracking bug)
+
+**Mock infrastructure:** All in `mock-utils` already — `CoprocessorEventsHandler` processes `FheRand`/`FheRandBounded` events, `getRandomBigInt()` generates values. **Zero new mock work.**
+
+**Files to create:**
+1. `test/e2e/fixture-project/contracts/Rand.sol`
+2. `test/e2e/rand.test.ts`
+
+## ConfidentialERC20 Smoke Test — Single Atomic Step
+
+Port from v2 `packages/hardhat-plugin/test/hardhat-mock-engine/confidentialERC20/ConfidentialERC20.test.ts` (11 tests, 402 lines).
+
+**Contract hierarchy (copy from v2):**
+- `ConfidentialERC20.sol` (238 lines) — base ERC20 with encrypted balances/allowances
+- `ConfidentialERC20Mintable.sol` (43 lines) — adds Ownable2Step + mint
+- `IConfidentialERC20.sol` (136 lines) — interface
+- `FHEErrors.sol` (9 lines) — error definitions
+- `TestConfidentialERC20Mintable.sol` (13 lines) — test wrapper
+
+**IMPORTANT:** Requires `@openzeppelin/contracts` as devDependency (Ownable2Step, IERC20Errors).
+
+**FHE operations exercised (beyond operator tests):**
+- `select` (conditional transfer), `isSenderAllowed` (ACL), `fromExternal` (encrypted input)
+- `add`, `sub`, `le`, `and` in multi-step flows (approve → transferFrom)
+- Raw `userDecrypt` with EIP-712 authorization (tests 6-7)
+- Revert assertions for unauthorized handle reuse
+
+**Files to create:**
+1. `test/e2e/fixture-project/contracts/token/` — 5 Solidity files from v2
+2. `test/e2e/confidential-erc20.test.ts`
+3. `test/e2e/confidential-erc20.fixture.ts`
 
 ## Immediate Guidance for Next Implementation Units
-- Continue in PRD order starting with missing arithmetic `div`, then `rem`.
-- Expand each operator category across additional widths (minimum `euint8`, `euint32`, `euint64`).
-- Add randomness suites next (`rand`, `randBounded`, snapshot/revert).
-- Add `ConfidentialERC20` smoke last.
-- Keep decrypt-and-assert mandatory in every E2E; avoid encrypted-handle-only assertions.
+
+Each of the following is a **single atomic implement step**:
+
+1. **Operator consolidation** — DELETE 22+ per-operator files, CREATE 4 batched files (see above)
+2. **Randomness** — CREATE 2 files (1 contract + 1 test), highly repetitive boilerplate
+3. **ConfidentialERC20** — COPY 5 contracts + CREATE 2 test files, largest single step but still mechanical
+
+Keep decrypt-and-assert mandatory in every E2E; avoid encrypted-handle-only assertions.

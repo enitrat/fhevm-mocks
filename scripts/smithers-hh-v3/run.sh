@@ -45,7 +45,7 @@ fi
 if [ $# -ge 1 ]; then
   # Single-phase mode: skip all other phases
   PHASE="$1"
-  ALL_PHASES="phase-1-research,phase-2-core,phase-3-tests"
+  ALL_PHASES="phase-1-research,phase-2-core,phase-3-tests,phase-4-e2e"
   OTHER_PHASES=$(echo "$ALL_PHASES" | tr ',' '\n' | grep -v "^${PHASE}$" | paste -sd ',' -)
   echo "=== Single-phase mode: ${PHASE} ==="
   echo "=== Skipping: ${OTHER_PHASES} ==="

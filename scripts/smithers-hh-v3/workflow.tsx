@@ -71,9 +71,10 @@ export default smithers((ctx) => {
 
   const allPhasesComplete = phases.every(({ id }) => {
     if (SKIP_PHASES.has(id)) return true;
-    const review = ctx.outputMaybe("finalReview", {
-      nodeId: `${id}:final-review`,
-    }) as FinalReviewOutput | undefined;
+    const review = ctx.latest(
+      "finalReview",
+      `${id}:final-review`,
+    ) as FinalReviewOutput | undefined;
     return review?.readyToMoveOn ?? false;
   });
 
@@ -112,9 +113,10 @@ export default smithers((ctx) => {
 
               // ── Phase-scoped outputs ────────────────────────────────
 
-              const latestFinalReview = ctx.outputMaybe("finalReview", {
-                nodeId: `${id}:final-review`,
-              }) as FinalReviewOutput | undefined;
+              const latestFinalReview = ctx.latest(
+                "finalReview",
+                `${id}:final-review`,
+              ) as FinalReviewOutput | undefined;
 
               const latestContext = ctx.outputMaybe("context", {
                 nodeId: `${id}:context`,
@@ -370,9 +372,10 @@ export default smithers((ctx) => {
               {`Pass ${currentPass + 1} complete. Return JSON: {"totalIterations":${currentPass + 1},"phasesCompleted":${JSON.stringify(
                 phases
                   .filter(({ id }) => {
-                    const r = ctx.outputMaybe("finalReview", {
-                      nodeId: `${id}:final-review`,
-                    }) as FinalReviewOutput | undefined;
+                    const r = ctx.latest(
+                      "finalReview",
+                      `${id}:final-review`,
+                    ) as FinalReviewOutput | undefined;
                     return r?.readyToMoveOn;
                   })
                   .map((p) => p.id),

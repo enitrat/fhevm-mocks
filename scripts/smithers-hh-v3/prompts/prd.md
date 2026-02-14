@@ -233,52 +233,78 @@ The v2 suite has 13 operator files testing all type widths exhaustively.
 A v3 port should cover at least 2-3 type widths per operator category to
 validate the mock engine works through the v3 network hook layer.
 
-**CRITICAL - Existing Operator Tests Are Broken and MUST Be Fixed:**
+**CRITICAL - CONSOLIDATE OPERATORS, DO NOT CREATE SEPARATE FILES PER OPERATOR:**
 
-The currently implemented operator tests in `test/e2e/operators-*.test.ts` are
-**FUNCTIONALLY WORTHLESS** because they:
-1. Use mock fixture contracts that operate on plaintext (not encrypted handles)
-2. Assert `encryptedResult === 0n` instead of decrypting and verifying computation
-3. Provide ZERO assurance that FHE operations work correctly
+The v2 pattern is the reference architecture. V2 puts ALL euint8 operators in
+ONE contract (`FHEVMTestSuite1.sol`, 90 functions, 648 lines) and tests them all
+from ONE test file (`fhevmOperations1.ts`). The v3 tests MUST follow this pattern.
 
-**Example of WRONG implementation (current v3 tests):**
-```typescript
-// TestOperatorArithmetic.sol - WRONG: operates on plaintext
-function add_euint8_euint8(bytes32 lhs, bytes32 rhs, bytes calldata inputProof) external {
-    uint8 left = uint8(uint256(lhs));   // Mock handles are 0x0
-    uint8 right = uint8(uint256(rhs));  // Mock handles are 0x0
-    _resEuint8 = bytes32(uint256(left + right));  // 0 + 0 = 0
-}
+**DO NOT** create separate contracts/tests per operator (e.g., TestOperatorAdd.sol,
+TestOperatorSub.sol, ...). This creates massive file bloat — 22+ files for what
+should be 2-4 files. The current v3 tests have 11 separate contracts and 11
+separate test files. This is wrong.
 
-// Test - WRONG: asserts zero
-const encryptedResult = await contract.resEuint8();
-assert.equal(BigInt(encryptedResult), 0n);  // ❌ Always passes, tests nothing
-```
+**REQUIRED structure — consolidate into these files:**
 
-**REQUIRED fix - follow v2 pattern:**
-```typescript
-// Deploy contract that uses real FHE operations (from v2 fhevmOperations*.sol)
-const contract = await factory.deploy();
+1. **One contract per type width** containing ALL operators for that width:
 
-// Create encrypted inputs with actual values
-const input = hre.fhevm.createEncryptedInput(contractAddress, alice.address);
-input.add8(80).add8(123);
-const encrypted = await input.encrypt();
+   `test/e2e/fixture-project/contracts/FHEVMTestSuiteEuint8.sol`:
+   ```solidity
+   import { FHE, euint8, ebool, externalEuint8 } from "@fhevm/solidity/lib/FHE.sol";
+   import { ZamaEthereumConfig } from "@fhevm/solidity/config/ZamaConfig.sol";
 
-// Execute FHE operation
-await contract.add_euint8_euint8(encrypted.handles[0], encrypted.handles[1], encrypted.inputProof);
+   contract FHEVMTestSuiteEuint8 is ZamaEthereumConfig {
+       euint8 public resEuint8;
+       ebool public resEbool;
 
-// Decrypt and verify computation
-const result = await contract.getResult();
-const clearResult = await hre.fhevm.userDecryptEuint(FhevmType.euint8, result, contractAddress, alice);
-expect(clearResult).to.eq(203);  // ✅ Verifies 80 + 123 = 203
-```
+       // Arithmetic
+       function add_euint8_euint8(externalEuint8 a, externalEuint8 b, bytes calldata inputProof) external {
+           euint8 aProc = FHE.fromExternal(a, inputProof);
+           euint8 bProc = FHE.fromExternal(b, inputProof);
+           euint8 result = FHE.add(aProc, bProc);
+           FHE.allowThis(result); FHE.allow(result, msg.sender);
+           resEuint8 = result;
+       }
+       function sub_euint8_euint8(...) external { /* same pattern */ }
+       function mul_euint8_euint8(...) external { /* same pattern */ }
+       // ... ALL operators: add, sub, mul, div, rem, and, or, xor, eq, ne, ge, gt, le, lt, min, max, shl, shr, neg, not, select
+   }
+   ```
 
-**ACTION REQUIRED:**
-1. DELETE all existing `test/e2e/operators-*.test.ts` files and their helper modules
-2. DELETE `test/e2e/fixture-project/contracts/TestOperatorArithmetic.sol`
-3. PORT the v2 operator test contracts from `packages/hardhat-plugin/contracts/test/fhevmOperations*.sol`
-4. REWRITE operator tests to use real FHE operations with decrypt-and-assert pattern
+   Reference: `packages/hardhat-plugin/contracts/operators/FHEVMTestSuite1.sol`
+
+2. **One test file per type width** using the existing helper pattern:
+
+   `test/e2e/operators-euint8.test.ts`:
+   ```typescript
+   import { runBinaryEuint8OperatorScenario } from "./operator-scenarios.ts";
+   import { defineBinaryEuint8OperatorE2ETest } from "./operator-test-definition.ts";
+
+   // Arithmetic
+   defineBinaryEuint8OperatorE2ETest({ contractName: "FHEVMTestSuiteEuint8", operatorMethodName: "add_euint8_euint8", leftOperand: 80n, rightOperand: 133n, expectedResult: 213n, runScenario: runBinaryEuint8OperatorScenario });
+   defineBinaryEuint8OperatorE2ETest({ contractName: "FHEVMTestSuiteEuint8", operatorMethodName: "sub_euint8_euint8", leftOperand: 34n, rightOperand: 30n, expectedResult: 4n, runScenario: runBinaryEuint8OperatorScenario });
+   defineBinaryEuint8OperatorE2ETest({ contractName: "FHEVMTestSuiteEuint8", operatorMethodName: "mul_euint8_euint8", leftOperand: 13n, rightOperand: 7n, expectedResult: 91n, runScenario: runBinaryEuint8OperatorScenario });
+   // ... ALL operators in one file
+   ```
+
+3. **Total target files for operator coverage:**
+   - `FHEVMTestSuiteEuint8.sol` — all euint8 operators (~20 functions)
+   - `FHEVMTestSuiteEuint32.sol` — same operators for euint32 width
+   - `operators-euint8.test.ts` — all euint8 test cases (~20 definitions)
+   - `operators-euint32.test.ts` — all euint32 test cases
+
+   That's **4 files** for complete operator coverage instead of 40+.
+
+**ACTION REQUIRED — consolidation steps:**
+1. DELETE all existing per-operator contracts (`TestOperatorAdd.sol`, `TestOperatorSub.sol`, etc.)
+2. DELETE all existing per-operator test files (`operators-add-euint8-euint8.test.ts`, etc.)
+3. CREATE `FHEVMTestSuiteEuint8.sol` with ALL euint8 operators in one contract
+4. CREATE `operators-euint8.test.ts` with ALL test cases using `defineBinaryEuint8OperatorE2ETest`
+5. Keep the existing `operator-scenarios.ts` and `operator-test-definition.ts` helpers
+6. Repeat for euint32 width
+7. Do ALL of this in a SINGLE implement step — the contract is pure boilerplate
+   (copy-paste the same 6-line function pattern per operator) and the test file
+   is just a list of declarative test definitions
 
 Every operator test MUST:
 - Use contracts that call actual FHE operations (not plaintext arithmetic)
@@ -288,21 +314,93 @@ Every operator test MUST:
 
 ### 4.5 Randomness Tests (Priority: MEDIUM)
 
-Port from v2 `test/hardhat-mock-engine/internal/Rand.ts`:
+Port from v2 `test/hardhat-mock-engine/internal/Rand.ts` — **do ALL in a SINGLE implement step**.
 
-- Random generation for `ebool`, `euint8`, `euint16`, `euint32`, `euint64`
-- Bounded random generation
-- Snapshot/revert compatibility with random state
+**V2 reference:** `packages/hardhat-plugin/test/hardhat-mock-engine/internal/Rand.ts` (347 lines, 14 active tests)
+**V2 contract:** `packages/hardhat-plugin/contracts/test/internal/Rand.sol` (~40 lines)
+
+**This is a simple, highly repetitive suite.** There is 1 contract and 1 test file.
+All 14 tests follow the exact same pattern: call `generateXX()`, read handle, decrypt, assert range + uniqueness.
+
+**Types to cover (all 7 in v2):**
+
+| Type | Unbounded | Bounded | Bound value |
+|------|-----------|---------|-------------|
+| `ebool` | Yes | No | N/A |
+| `euint8` | Yes | Yes | 128 |
+| `euint16` | Yes | Yes | 8192 |
+| `euint32` | Yes | Yes | 262144 |
+| `euint64` | Yes | Yes | 262144 |
+| `euint128` | Yes | Yes | 2^100 |
+| `euint256` | Yes | Yes | 2^200 |
+
+**Test pattern (identical for every type):**
+1. Loop 5-15 times
+2. Call `randContract.generateXX()` and wait for tx
+3. Read handle from contract state (e.g., `randContract.value8()`)
+4. Decrypt via `instance.publicDecrypt([handle])`
+5. Assert value is within type range (and < bound for bounded)
+6. Collect all values and assert uniqueness (`Set.size >= 2`)
+7. For wider types: assert at least one value exceeds the narrower type's range
+
+**Special tests to include:**
+- **Reverting sub-call resilience** (test 14 in v2): `generate64Reverting()` calls a sub-function that generates rand then reverts, then generates bounded rand in the outer scope. Verifies reverted randomness doesn't corrupt subsequent generation.
+- **Snapshot/revert** (test 15 in v2): SKIP this test (`it.skip`). V2 skips it too — the coprocessor's block tracking gets confused when blocks are reverted (`Error: Invalid block filter fromBlock=97 toBlock=92`).
+
+**Mock infrastructure:** All randomness mock code lives in `packages/mock-utils` (shared between v2/v3):
+- `CoprocessorEventsHandler` processes `FheRand` and `FheRandBounded` events
+- `getRandomBigInt()` in `mock-utils/src/utils/math.ts`
+- `FhevmDBMap.incRand()` tracks random counter
+- **Zero new mock work required** — just port the contract + test file
+
+**Files to create:**
+1. `test/e2e/fixture-project/contracts/Rand.sol` — port from v2's `contracts/test/internal/Rand.sol`
+2. `test/e2e/rand.test.ts` — port from v2's `Rand.ts`, adapt to v3 test harness (node:test + assert)
 
 ### 4.6 Application-Level Smoke Test (Priority: LOW)
 
-Port one application-level test to prove complex contracts work:
+Port one application-level test to prove complex contracts work — **do ALL in a SINGLE implement step**.
 
-- `ConfidentialERC20`: mint, transfer with encrypted amounts, balance checks
-  via decrypt
+**V2 reference:** `packages/hardhat-plugin/test/hardhat-mock-engine/confidentialERC20/ConfidentialERC20.test.ts` (402 lines, 11 tests)
+**V2 fixture:** `packages/hardhat-plugin/test/hardhat-mock-engine/confidentialERC20/ConfidentialERC20.fixture.ts` (39 lines)
 
-This is lower priority since it exercises the same underlying FHE
-primitives as 4.3/4.4, but provides confidence for real-world usage patterns.
+**Contract hierarchy (all existing in v2, copy to fixture-project):**
+- `contracts/token/ERC20/ConfidentialERC20.sol` (238 lines) — base ERC20 with encrypted balances/allowances
+- `contracts/token/ERC20/extensions/ConfidentialERC20Mintable.sol` (43 lines) — adds Ownable2Step + mint
+- `contracts/token/ERC20/IConfidentialERC20.sol` (136 lines) — interface
+- `contracts/utils/FHEErrors.sol` (9 lines) — `FHESenderNotAllowed` error
+- `contracts/test/token/ERC20/TestConfidentialERC20Mintable.sol` (13 lines) — test wrapper
+
+**IMPORTANT dependency:** These contracts import `@openzeppelin/contracts` (Ownable2Step, IERC20Errors).
+Add `@openzeppelin/contracts` as a devDependency in the fixture project or v3 plugin package.json.
+
+**Test cases to port (11 total):**
+
+| # | Test | FHE operations exercised |
+|---|------|--------------------------|
+| 1 | Post-deployment state | None (pure reads) |
+| 2 | Mint tokens | `add` (balance + mint amount), `publicDecrypt` |
+| 3 | Transfer between users | `fromExternal`, `le`, `select`, `add`, `sub`, `userDecryptEuint` |
+| 4 | Transfer fails on insufficient balance | Same as 3 but transfer amount > balance, balances unchanged |
+| 5 | TransferFrom with allowance | Full `approve` → `transferFrom` flow with `fromExternal`, `add`, `sub`, `and` |
+| 6 | Non-owner can't read allowance | Raw `userDecrypt` with EIP-712 — expects rejection |
+| 7 | Non-owner can't read balance | Raw `userDecrypt` with EIP-712 — expects rejection |
+| 8 | Receiver cannot be null address | Reverts with `ERC20InvalidReceiver` |
+| 9 | Unauthorized handle reuse (transfer) | Reverts with `FHESenderNotAllowed` |
+| 10 | Unauthorized handle reuse (transferFrom) | Reverts with `FHESenderNotAllowed` |
+| 11 | Only owner can mint | Access control check |
+
+**Decrypt APIs exercised:**
+- `hre.fhevm.userDecryptEuint(FhevmType.euint64, handle, contractAddr, signer)` — tests 2-5
+- `hre.fhevm.userDecrypt(handles, privateKey, publicKey, signature, ...)` — tests 6-7 (low-level w/ EIP-712)
+- `hre.fhevm.generateKeypair()` + `hre.fhevm.createEIP712(...)` — tests 6-7
+
+**This exercises operations beyond what operator tests cover:** `select`, `isSenderAllowed`, complex multi-step flows (approve → transferFrom), and the raw decrypt API with EIP-712 authorization.
+
+**Files to create:**
+1. `test/e2e/fixture-project/contracts/token/` — copy the 5 Solidity files from v2
+2. `test/e2e/confidential-erc20.test.ts` — port from v2's `ConfidentialERC20.test.ts`
+3. `test/e2e/confidential-erc20.fixture.ts` — port from v2's fixture (39 lines)
 
 ### 4.7 Fix Existing Broken Tests (Priority: CRITICAL)
 
