@@ -18,6 +18,7 @@ import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
   getRequiredMethod,
+  queryRequiredClearTextBigInt,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -97,15 +98,11 @@ describe("e2e FHECounterPublicDecrypt", () => {
 
         const getCount = getRequiredMethod(contract, "getCount");
         const encryptedCountAfterIncrement = await getCount();
-        const clearCountHexList = await coprocessor.queryHandlesBytes32AsHex([
+        const clearCount = await queryRequiredClearTextBigInt(
+          coprocessor,
           encryptedCountAfterIncrement,
-        ]);
-        const clearCountHex = getRequiredArrayValue(
-          clearCountHexList,
-          0,
           "Expected clear text value for encrypted counter",
         );
-        const clearCount = BigInt(clearCountHex);
         const publicDecryptEuintResult = await hardhatRuntimeEnvironment[
           "fhevm"
         ].publicDecryptEuint(FhevmType.euint32, encryptedCountAfterIncrement);

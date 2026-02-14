@@ -17,8 +17,8 @@ import {
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
-  getRequiredFirstSigner,
   getRequiredMethod,
+  queryRequiredClearTextBigInt,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -34,9 +34,8 @@ describe("e2e FHECounterUserDecrypt", () => {
   it("verifies encrypted uint32 increments as 1 then 3 via coprocessor query and exercises user decrypt plugin paths", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-        const { inputVerifier, coprocessor, relayerProvider } =
+        const { alice, inputVerifier, coprocessor, relayerProvider } =
           await setupMockInfrastructure(networkConnection, "FHECounterUserDecrypt");
-        const alice = await getRequiredFirstSigner(networkConnection);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
           [],
@@ -101,28 +100,18 @@ describe("e2e FHECounterUserDecrypt", () => {
         );
 
         const encryptedCountAfterIncrementTwo = await contract.getCount();
-        const clearTextValuesAfterIncrementOne = await coprocessor.queryHandlesBytes32AsHex([
-          encryptedCountAfterIncrementOne,
-        ]);
-        const clearTextValueAfterIncrementOneHex = getRequiredArrayValue(
-          clearTextValuesAfterIncrementOne,
-          0,
-          "Expected clear text value after first increment",
-        );
-        const clearCountAfterIncrementOneFromCoprocessor = BigInt(
-          clearTextValueAfterIncrementOneHex,
-        );
-        const clearTextValuesAfterIncrementTwo = await coprocessor.queryHandlesBytes32AsHex([
-          encryptedCountAfterIncrementTwo,
-        ]);
-        const clearTextValueAfterIncrementTwoHex = getRequiredArrayValue(
-          clearTextValuesAfterIncrementTwo,
-          0,
-          "Expected clear text value after second increment",
-        );
-        const clearCountAfterIncrementTwoFromCoprocessor = BigInt(
-          clearTextValueAfterIncrementTwoHex,
-        );
+        const clearCountAfterIncrementOneFromCoprocessor =
+          await queryRequiredClearTextBigInt(
+            coprocessor,
+            encryptedCountAfterIncrementOne,
+            "Expected clear text value after first increment",
+          );
+        const clearCountAfterIncrementTwoFromCoprocessor =
+          await queryRequiredClearTextBigInt(
+            coprocessor,
+            encryptedCountAfterIncrementTwo,
+            "Expected clear text value after second increment",
+          );
 
         const clearCountAfterIncrementOne = await hardhatRuntimeEnvironment[
           "fhevm"

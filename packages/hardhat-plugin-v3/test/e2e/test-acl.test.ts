@@ -12,9 +12,9 @@ import {
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
-  getRequiredFirstSigner,
   getRequiredMethod,
   getRequiredSignerAtIndex,
+  queryRequiredClearTextBigInt,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -35,9 +35,8 @@ describe("e2e TestACL", () => {
   it("enforces signer ownership for encrypted input with FHE ACL semantics and delegated increment", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-        const { inputVerifier, coprocessor, relayerProvider } =
+        const { alice, inputVerifier, coprocessor, relayerProvider } =
           await setupMockInfrastructure(networkConnection, "TestACL");
-        const alice = await getRequiredFirstSigner(networkConnection);
         const bob = await getRequiredSignerAtIndex(networkConnection, 1);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
@@ -77,17 +76,12 @@ describe("e2e TestACL", () => {
         );
 
         const encryptedCountAfterAliceIncrement = await getCount();
-        const clearTextValuesAfterAliceIncrement = await coprocessor.queryHandlesBytes32AsHex([
-          encryptedCountAfterAliceIncrement,
-        ]);
-        const clearTextValueAfterAliceIncrementHex = getRequiredArrayValue(
-          clearTextValuesAfterAliceIncrement,
-          0,
-          "Expected clear text value after Alice increment",
-        );
-        const clearCountAfterAliceIncrementFromCoprocessor = BigInt(
-          clearTextValueAfterAliceIncrementHex,
-        );
+        const clearCountAfterAliceIncrementFromCoprocessor =
+          await queryRequiredClearTextBigInt(
+            coprocessor,
+            encryptedCountAfterAliceIncrement,
+            "Expected clear text value after Alice increment",
+          );
         const clearCountAfterAliceIncrementFromPlugin = await hardhatRuntimeEnvironment[
           "fhevm"
         ].userDecryptEuint(
@@ -121,17 +115,12 @@ describe("e2e TestACL", () => {
         );
 
         const encryptedCountAfterBobIncrement = await getCount();
-        const clearTextValuesAfterBobIncrement = await coprocessor.queryHandlesBytes32AsHex([
-          encryptedCountAfterBobIncrement,
-        ]);
-        const clearTextValueAfterBobIncrementHex = getRequiredArrayValue(
-          clearTextValuesAfterBobIncrement,
-          0,
-          "Expected clear text value after Bob delegated increment",
-        );
-        const clearCountAfterBobIncrementFromCoprocessor = BigInt(
-          clearTextValueAfterBobIncrementHex,
-        );
+        const clearCountAfterBobIncrementFromCoprocessor =
+          await queryRequiredClearTextBigInt(
+            coprocessor,
+            encryptedCountAfterBobIncrement,
+            "Expected clear text value after Bob delegated increment",
+          );
         const clearCountAlice = await hardhatRuntimeEnvironment[
           "fhevm"
         ].userDecryptEuint(

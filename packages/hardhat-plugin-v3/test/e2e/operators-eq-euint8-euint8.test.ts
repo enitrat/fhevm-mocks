@@ -13,6 +13,7 @@ import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
   getRequiredMethod,
+  queryRequiredClearTextBigInt,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -85,15 +86,11 @@ describe("e2e operators eq_euint8_euint8", () => {
         const pluginDecryptedResult = await hardhatRuntimeEnvironment[
           "fhevm"
         ].userDecryptEbool(encryptedResult, contractAddress, alice);
-        const clearTextValues = await coprocessor.queryHandlesBytes32AsHex([
+        const clearResult = (await queryRequiredClearTextBigInt(
+          coprocessor,
           encryptedResult,
-        ]);
-        const clearResultHex = getRequiredArrayValue(
-          clearTextValues,
-          0,
           "Expected decrypted clear text value",
-        );
-        const clearResult = BigInt(clearResultHex) === 1n;
+        )) === 1n;
 
         assert.equal(clearResult, true);
         assert.equal(pluginDecryptedResult, true);

@@ -16,6 +16,7 @@ import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
   getRequiredMethod,
+  queryRequiredClearTextBigInt,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -93,15 +94,11 @@ describe("e2e operators add_euint8_euint8", () => {
           contractAddress,
           alice,
         );
-        const clearTextValues = await coprocessor.queryHandlesBytes32AsHex([
+        const clearResult = await queryRequiredClearTextBigInt(
+          coprocessor,
           encryptedResult,
-        ]);
-        const clearResultHex = getRequiredArrayValue(
-          clearTextValues,
-          0,
           "Expected decrypted clear text value",
         );
-        const clearResult = BigInt(clearResultHex);
 
         assert.equal(clearResult, 213n);
         assert.equal(pluginDecryptedResult, 213n);

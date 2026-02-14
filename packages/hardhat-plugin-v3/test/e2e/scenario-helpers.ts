@@ -12,6 +12,10 @@ type E2EConnectionWithSigners<SignerType extends SignerWithAddress> = {
   };
 };
 
+type E2ECoprocessorHandleReader = {
+  queryHandlesBytes32AsHex(handles: readonly string[]): Promise<readonly string[]>;
+};
+
 type UnknownFunction = (...args: readonly unknown[]) => unknown;
 
 /**
@@ -48,6 +52,45 @@ export async function waitForWaitableTransaction(
 ): Promise<void> {
   const transaction = await transactionPromise;
   await transaction.wait();
+}
+
+/**
+ * Queries a single encrypted handle from the mock coprocessor and returns the
+ * required clear text value.
+ */
+export async function queryRequiredClearTextHex(
+  coprocessor: E2ECoprocessorHandleReader,
+  encryptedHandle: string,
+  missingValueMessage: string,
+): Promise<string> {
+  const clearTextValues = await coprocessor.queryHandlesBytes32AsHex([
+    encryptedHandle,
+  ]);
+  const clearTextValue = clearTextValues[0];
+
+  if (clearTextValue === undefined) {
+    throw new Error(missingValueMessage);
+  }
+
+  return clearTextValue;
+}
+
+/**
+ * Queries a single encrypted handle from the mock coprocessor and parses the
+ * required clear text value as bigint.
+ */
+export async function queryRequiredClearTextBigInt(
+  coprocessor: E2ECoprocessorHandleReader,
+  encryptedHandle: string,
+  missingValueMessage: string,
+): Promise<bigint> {
+  const clearTextValue = await queryRequiredClearTextHex(
+    coprocessor,
+    encryptedHandle,
+    missingValueMessage,
+  );
+
+  return BigInt(clearTextValue);
 }
 
 type DeployableE2EContract = {
