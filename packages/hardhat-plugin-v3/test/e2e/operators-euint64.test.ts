@@ -4,6 +4,11 @@ import {
   defineSelectEuintOperatorE2ETest,
   defineUnaryEuintOperatorE2ETest,
 } from "./operator-test-definition.ts";
+import type {
+  EboolOperatorScenario,
+  SelectEuintOperatorScenario,
+  UnaryEuintOperatorScenario,
+} from "./operator-scenario-types.ts";
 
 const OPERATORS_EUINT64_SUITE_NAME = "e2e operators euint64" as const;
 const OPERATORS_EUINT64_CONTRACT_NAME = "TestOperatorsEuint64" as const;
@@ -26,30 +31,6 @@ type Euint64OperatorScenario = {
   readonly runScenario:
     | typeof runBinaryEuint64OperatorScenario
     | typeof runScalarEuint64Uint64OperatorScenario;
-};
-
-type EboolOperatorScenario = {
-  readonly testName: string;
-  readonly operatorMethodName: string;
-  readonly leftOperand: bigint;
-  readonly rightOperand: bigint;
-  readonly expectedResult: boolean;
-};
-
-type UnaryEuint64OperatorScenario = {
-  readonly testName: string;
-  readonly operatorMethodName: string;
-  readonly operand: bigint;
-  readonly expectedResult: bigint;
-};
-
-type SelectEuint64OperatorScenario = {
-  readonly testName: string;
-  readonly operatorMethodName: string;
-  readonly controlOperand: boolean;
-  readonly ifTrueOperand: bigint;
-  readonly ifFalseOperand: bigint;
-  readonly expectedResult: bigint;
 };
 
 const EUINT64_OPERATOR_SCENARIOS: readonly Euint64OperatorScenario[] = [
@@ -196,7 +177,7 @@ const EBOOL_OPERATOR_SCENARIOS: readonly EboolOperatorScenario[] = [
   },
 ];
 
-const UNARY_EUINT64_OPERATOR_SCENARIOS: readonly UnaryEuint64OperatorScenario[] = [
+const UNARY_EUINT64_OPERATOR_SCENARIOS: readonly UnaryEuintOperatorScenario[] = [
   {
     testName: "decrypts concrete clear result for encrypted neg(euint64)",
     operatorMethodName: "neg_euint64",
@@ -211,7 +192,7 @@ const UNARY_EUINT64_OPERATOR_SCENARIOS: readonly UnaryEuint64OperatorScenario[] 
   },
 ];
 
-const SELECT_EUINT64_OPERATOR_SCENARIOS: readonly SelectEuint64OperatorScenario[] = [
+const SELECT_EUINT64_OPERATOR_SCENARIOS: readonly SelectEuintOperatorScenario[] = [
   {
     testName: "decrypts ifTrue branch for encrypted select(ebool, euint64, euint64)",
     operatorMethodName: "select_ebool_euint64_euint64",

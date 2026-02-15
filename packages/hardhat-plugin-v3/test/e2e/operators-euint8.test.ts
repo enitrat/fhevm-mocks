@@ -4,6 +4,11 @@ import {
   defineSelectEuintOperatorE2ETest,
   defineUnaryEuintOperatorE2ETest,
 } from "./operator-test-definition.ts";
+import type {
+  EboolOperatorScenario,
+  SelectEuintOperatorScenario,
+  UnaryEuintOperatorScenario,
+} from "./operator-scenario-types.ts";
 
 const OPERATORS_EUINT8_SUITE_NAME = "e2e operators euint8" as const;
 const OPERATORS_EUINT8_CONTRACT_NAME = "TestOperatorsEuint8" as const;
@@ -26,30 +31,6 @@ type Euint8OperatorScenario = {
   readonly runScenario:
     | typeof runBinaryEuint8OperatorScenario
     | typeof runScalarEuint8Uint8OperatorScenario;
-};
-
-type EboolOperatorScenario = {
-  readonly testName: string;
-  readonly operatorMethodName: string;
-  readonly leftOperand: bigint;
-  readonly rightOperand: bigint;
-  readonly expectedResult: boolean;
-};
-
-type UnaryEuint8OperatorScenario = {
-  readonly testName: string;
-  readonly operatorMethodName: string;
-  readonly operand: bigint;
-  readonly expectedResult: bigint;
-};
-
-type SelectEuint8OperatorScenario = {
-  readonly testName: string;
-  readonly operatorMethodName: string;
-  readonly controlOperand: boolean;
-  readonly ifTrueOperand: bigint;
-  readonly ifFalseOperand: bigint;
-  readonly expectedResult: bigint;
 };
 
 const EUINT8_OPERATOR_SCENARIOS: readonly Euint8OperatorScenario[] = [
@@ -196,7 +177,7 @@ const EBOOL_OPERATOR_SCENARIOS: readonly EboolOperatorScenario[] = [
   },
 ];
 
-const UNARY_EUINT8_OPERATOR_SCENARIOS: readonly UnaryEuint8OperatorScenario[] = [
+const UNARY_EUINT8_OPERATOR_SCENARIOS: readonly UnaryEuintOperatorScenario[] = [
   {
     testName: "decrypts concrete clear result for encrypted neg(euint8)",
     operatorMethodName: "neg_euint8",
@@ -211,7 +192,7 @@ const UNARY_EUINT8_OPERATOR_SCENARIOS: readonly UnaryEuint8OperatorScenario[] = 
   },
 ];
 
-const SELECT_EUINT8_OPERATOR_SCENARIOS: readonly SelectEuint8OperatorScenario[] = [
+const SELECT_EUINT8_OPERATOR_SCENARIOS: readonly SelectEuintOperatorScenario[] = [
   {
     testName: "decrypts ifTrue branch for encrypted select(ebool, euint8, euint8)",
     operatorMethodName: "select_ebool_euint8_euint8",
