@@ -158,27 +158,37 @@ Key files read and why:
 - `packages/mock-utils/src/ethers/FhevmMockProvider.ts`
   - provider typing/detection across Hardhat/Anvil/Ethereum modes.
 
-## Current v3 Phase-4 Status Snapshot (for next implementation step)
+## Current v3 Phase-4 Status Snapshot (closure update on February 15, 2026)
 
-Current E2E files (already present):
+Current E2E files:
 - Core flow tests present: `aplusb`, `fhe-counter-public-decrypt`, `fhe-counter-user-decrypt`, `test-acl`, `test-fhe-not-initialized`.
 - Randomness suite present: `rand.test.ts`.
 - Application suite present: `confidential-erc20.test.ts`, `confidential-erc20.fixture.ts`.
-- Operator suites present for `euint8` and `euint32`:
-  - contracts: `TestOperatorsEuint8.sol`, `TestOperatorsEuint32.sol`
-  - tests: `operators-euint8.test.ts`, `operators-euint32.test.ts`
+- Operator suites present for `euint8`, `euint32`, and `euint64`:
+  - contracts: `TestOperatorsEuint8.sol`, `TestOperatorsEuint32.sol`, `TestOperatorsEuint64.sol`
+  - tests: `operators-euint8.test.ts`, `operators-euint32.test.ts`, `operators-euint64.test.ts`
 
-Validated remaining scope gaps (matches the provided feedback and PRD 4.4 requirement):
-- `euint64` operator-width coverage is missing (no `TestOperatorsEuint64.sol`, no `operators-euint64.test.ts`).
-- `euint32` is missing operator parity with `euint8` for:
-  - `neg`
-  - `not`
-  - `select`
-- `euint8` already includes `neg`, `not`, `select` (contract + tests).
+## Final Gap Audit (PRD §4.2-§4.5)
 
-## Immediate Implementation Guidance for Phase Completion
-- Add consolidated `euint64` operator contract + test file following existing euint8/euint32 pattern.
-- Add `neg_euint32`, `not_euint32`, and `select_ebool_euint32_euint32` to:
-  - `test/e2e/fixture-project/contracts/TestOperatorsEuint32.sol`
-  - `test/e2e/operators-euint32.test.ts`
-- Keep decrypt-and-assert flow for every new operator test via existing operator scenario helpers.
+Audit command set:
+- `fd -e test.ts . test/e2e | sort`
+- `fd TestOperators test/e2e/fixture-project/contracts | sort`
+- `rg -o 'operatorMethodName: "[a-z0-9_]+' test/e2e/operators-euint8.test.ts test/e2e/operators-euint32.test.ts test/e2e/operators-euint64.test.ts | sed 's/.*"//' | sort`
+- `rg -n "assert\\.equal\\(BigInt\\(encryptedResult\\), 0n\\)|encryptedResult\\s*===\\s*0" test/e2e -g '*.ts'`
+- `rg -n "reverting sub-call|snapshot/revert" test/e2e/rand.test.ts`
+
+Audit result:
+- PRD §4.3 core flow scenarios: **PASS**
+  - Evidence: all 5 required suites exist in `test/e2e/`.
+- PRD §4.4 operator categories (arithmetic/comparison/bitwise/special): **PASS**
+  - Evidence: `operators-euint8.test.ts`, `operators-euint32.test.ts`, and `operators-euint64.test.ts` each include add/sub/mul/div/rem, eq/ne/ge/gt/le/lt, and/or/xor/shl/shr, min/max/neg/not/select.
+- PRD §4.4 width coverage (`euint8`, `euint32`, `euint64`): **PASS**
+  - Evidence: one consolidated contract + one consolidated test per width for all required operators.
+- PRD §4.5 randomness coverage and revert-resilience path: **PASS**
+  - Evidence: decryptable unbounded/bounded random tests plus `reverting sub-call` case in `rand.test.ts`; skipped `snapshot/revert` case remains explicitly documented with rationale.
+- Decrypt-and-assert quality gate: **PASS**
+  - Evidence: no forbidden encrypted-handle smoke assertion pattern found by repository scan.
+
+## Remaining E2E Scope Blockers
+
+None found for Phase 4 PRD scope. PRD §4.4 width coverage closure is complete.
