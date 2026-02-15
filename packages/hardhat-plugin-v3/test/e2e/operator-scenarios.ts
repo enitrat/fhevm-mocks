@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import {
   FhevmType,
+  type FhevmTypeEuint,
 } from "@fhevm/mock-utils";
 import { hexlify } from "ethers";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
@@ -84,6 +85,10 @@ type BinaryOperatorScenarioContext = {
   readonly coprocessor: BinaryOperatorScenarioExecution["coprocessor"];
   readonly alice: BinaryOperatorScenarioExecution["alice"];
 };
+
+type EuintInputMethodName = "add8" | "add32";
+type EuintResultMethodName = "resEuint8" | "resEuint32";
+type BinaryScenarioResultMethodName = EuintResultMethodName | "resEbool";
 
 function assertIsBinaryOperatorContract(
   contractCandidate: unknown,
@@ -168,14 +173,25 @@ async function readRequiredEncryptedResult<
   return encryptedResultCandidate;
 }
 
-async function assertEuint8ResultMatchesExpected(
-  params: {
-    readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
-    readonly contractAddress: string;
-    readonly encryptedResult: string;
-    readonly coprocessor: BinaryOperatorScenarioExecution["coprocessor"];
-    readonly alice: BinaryOperatorScenarioExecution["alice"];
+function addEuintOperand(
+  encryptedInputBuilder: ReturnType<
+    HardhatRuntimeEnvironment["fhevm"]["createEncryptedInput"]
+  >,
+  methodName: EuintInputMethodName,
+  operand: bigint,
+): void {
+  if (methodName === "add8") {
+    encryptedInputBuilder.add8(operand);
+    return;
+  }
+
+  encryptedInputBuilder.add32(operand);
+}
+
+async function assertEuintResultMatchesExpected(
+  params: BinaryOperatorScenarioExecution & {
     readonly expectedResult: bigint;
+    readonly fhevmType: FhevmTypeEuint;
   },
 ): Promise<void> {
   const {
@@ -185,11 +201,12 @@ async function assertEuint8ResultMatchesExpected(
     coprocessor,
     alice,
     expectedResult,
+    fhevmType,
   } = params;
   const pluginDecryptedResult = await hardhatRuntimeEnvironment["fhevm"][
     "userDecryptEuint"
   ](
-    FhevmType.euint8,
+    fhevmType,
     encryptedResult,
     contractAddress,
     alice,
@@ -204,14 +221,9 @@ async function assertEuint8ResultMatchesExpected(
   assert.equal(pluginDecryptedResult, expectedResult);
 }
 
-async function assertEuint32ResultMatchesExpected(
-  params: {
-    readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
-    readonly contractAddress: string;
-    readonly encryptedResult: string;
-    readonly coprocessor: BinaryOperatorScenarioExecution["coprocessor"];
-    readonly alice: BinaryOperatorScenarioExecution["alice"];
-    readonly expectedResult: bigint;
+async function assertEboolResultMatchesExpected(
+  params: BinaryOperatorScenarioExecution & {
+    readonly expectedResult: boolean;
   },
 ): Promise<void> {
   const {
@@ -222,27 +234,25 @@ async function assertEuint32ResultMatchesExpected(
     alice,
     expectedResult,
   } = params;
-  const pluginDecryptedResult = await hardhatRuntimeEnvironment["fhevm"][
-    "userDecryptEuint"
-  ](
-    FhevmType.euint32,
+  const pluginDecryptedResult = await hardhatRuntimeEnvironment["fhevm"].userDecryptEbool(
     encryptedResult,
     contractAddress,
     alice,
   );
-  const clearResult = await queryRequiredClearTextBigInt(
+  const clearResult = (await queryRequiredClearTextBigInt(
     coprocessor,
     encryptedResult,
     "Expected decrypted clear text value",
-  );
+  )) === 1n;
 
   assert.equal(clearResult, expectedResult);
   assert.equal(pluginDecryptedResult, expectedResult);
 }
 
-async function executeBinaryOperatorScenario(
+async function executeBinaryEuintOperatorScenario(
   params: BinaryOperatorScenarioParams & {
-    readonly resultMethodName: "resEuint8" | "resEbool";
+    readonly addOperandMethodName: EuintInputMethodName;
+    readonly resultMethodName: BinaryScenarioResultMethodName;
   },
 ): Promise<BinaryOperatorScenarioExecution> {
   const {
@@ -251,6 +261,7 @@ async function executeBinaryOperatorScenario(
     operatorMethodName,
     leftOperand,
     rightOperand,
+    addOperandMethodName,
     resultMethodName,
   } = params;
   const {
@@ -271,8 +282,8 @@ async function executeBinaryOperatorScenario(
     contractAddress,
     alice.address,
   );
-  encryptedInputBuilder.add8(leftOperand);
-  encryptedInputBuilder.add8(rightOperand);
+  addEuintOperand(encryptedInputBuilder, addOperandMethodName, leftOperand);
+  addEuintOperand(encryptedInputBuilder, addOperandMethodName, rightOperand);
   const encryptedInputs = await encryptedInputBuilder.encrypt();
 
   const firstHandle = getRequiredArrayValue(
@@ -314,33 +325,12 @@ async function executeBinaryOperatorScenario(
   };
 }
 
-/**
- * Runs a binary euint8 operator E2E scenario and verifies both coprocessor and
- * plugin user decrypt outputs match the expected clear result.
- */
-export async function runBinaryEuint8OperatorScenario(
+async function runScalarEuintUintOperatorScenario(
   params: BinaryOperatorScenarioParams & {
     readonly expectedResult: bigint;
-  },
-): Promise<void> {
-  const { expectedResult } = params;
-  const execution = await executeBinaryOperatorScenario({
-    ...params,
-    resultMethodName: "resEuint8",
-  });
-  await assertEuint8ResultMatchesExpected({
-    ...execution,
-    expectedResult,
-  });
-}
-
-/**
- * Runs a scalar `euint8 x uint8 -> euint8` operator E2E scenario and verifies
- * both coprocessor and plugin decrypt outputs match the expected clear result.
- */
-export async function runScalarEuint8Uint8OperatorScenario(
-  params: BinaryOperatorScenarioParams & {
-    readonly expectedResult: bigint;
+    readonly addOperandMethodName: EuintInputMethodName;
+    readonly resultMethodName: EuintResultMethodName;
+    readonly fhevmType: FhevmTypeEuint;
   },
 ): Promise<void> {
   const {
@@ -350,6 +340,9 @@ export async function runScalarEuint8Uint8OperatorScenario(
     leftOperand,
     rightOperand,
     expectedResult,
+    addOperandMethodName,
+    resultMethodName,
+    fhevmType,
   } = params;
   const {
     hardhatRuntimeEnvironment,
@@ -369,7 +362,7 @@ export async function runScalarEuint8Uint8OperatorScenario(
     contractAddress,
     alice.address,
   );
-  encryptedInputBuilder.add8(leftOperand);
+  addEuintOperand(encryptedInputBuilder, addOperandMethodName, leftOperand);
   const encryptedInputs = await encryptedInputBuilder.encrypt();
   const leftHandle = getRequiredArrayValue(
     encryptedInputs["handles"],
@@ -390,19 +383,59 @@ export async function runScalarEuint8Uint8OperatorScenario(
     `${String(operatorMethodName)} transaction response`,
   );
 
-  const encryptedResultCandidate = await readRequiredEncryptedResult(
+  const encryptedResult = await readRequiredEncryptedResult(
     contract,
-    "resEuint8",
+    resultMethodName,
     `Expected ${String(operatorMethodName)} result encrypted handle as hex string`,
   );
 
-  await assertEuint8ResultMatchesExpected({
+  await assertEuintResultMatchesExpected({
     hardhatRuntimeEnvironment,
     contractAddress,
-    encryptedResult: encryptedResultCandidate,
+    encryptedResult,
     coprocessor,
     alice,
     expectedResult,
+    fhevmType,
+  });
+}
+
+/**
+ * Runs a binary euint8 operator E2E scenario and verifies both coprocessor and
+ * plugin user decrypt outputs match the expected clear result.
+ */
+export async function runBinaryEuint8OperatorScenario(
+  params: BinaryOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  const { expectedResult } = params;
+  const execution = await executeBinaryEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add8",
+    resultMethodName: "resEuint8",
+  });
+  await assertEuintResultMatchesExpected({
+    ...execution,
+    expectedResult,
+    fhevmType: FhevmType.euint8,
+  });
+}
+
+/**
+ * Runs a scalar `euint8 x uint8 -> euint8` operator E2E scenario and verifies
+ * both coprocessor and plugin decrypt outputs match the expected clear result.
+ */
+export async function runScalarEuint8Uint8OperatorScenario(
+  params: BinaryOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  await runScalarEuintUintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add8",
+    resultMethodName: "resEuint8",
+    fhevmType: FhevmType.euint8,
   });
 }
 
@@ -466,13 +499,14 @@ export async function runUnaryEuint8OperatorScenario(
     `Expected ${String(operatorMethodName)} result encrypted handle as hex string`,
   );
 
-  await assertEuint8ResultMatchesExpected({
+  await assertEuintResultMatchesExpected({
     hardhatRuntimeEnvironment,
     contractAddress,
     encryptedResult: encryptedResultCandidate,
     coprocessor,
     alice,
     expectedResult,
+    fhevmType: FhevmType.euint8,
   });
 }
 
@@ -553,13 +587,14 @@ export async function runSelectEuint8OperatorScenario(
     `Expected ${String(operatorMethodName)} result encrypted handle as hex string`,
   );
 
-  await assertEuint8ResultMatchesExpected({
+  await assertEuintResultMatchesExpected({
     hardhatRuntimeEnvironment,
     contractAddress,
     encryptedResult: encryptedResultCandidate,
     coprocessor,
     alice,
     expectedResult,
+    fhevmType: FhevmType.euint8,
   });
 }
 
@@ -573,99 +608,15 @@ export async function runBinaryEboolOperatorScenario(
   },
 ): Promise<void> {
   const { expectedResult } = params;
-  const execution = await executeBinaryOperatorScenario({
+  const execution = await executeBinaryEuintOperatorScenario({
     ...params,
+    addOperandMethodName: "add8",
     resultMethodName: "resEbool",
   });
-  const pluginDecryptedResult = await execution["hardhatRuntimeEnvironment"][
-    "fhevm"
-  ].userDecryptEbool(
-    execution["encryptedResult"],
-    execution["contractAddress"],
-    execution["alice"],
-  );
-  const clearResult = (await queryRequiredClearTextBigInt(
-    execution["coprocessor"],
-    execution["encryptedResult"],
-    "Expected decrypted clear text value",
-  )) === 1n;
-
-  assert.equal(clearResult, expectedResult);
-  assert.equal(pluginDecryptedResult, expectedResult);
-}
-
-async function executeBinaryEuint32OperatorScenario(
-  params: BinaryOperatorScenarioParams & {
-    readonly resultMethodName: "resEuint32" | "resEbool";
-  },
-): Promise<BinaryOperatorScenarioExecution> {
-  const {
-    networkConnection,
-    contractName,
-    operatorMethodName,
-    leftOperand,
-    rightOperand,
-    resultMethodName,
-  } = params;
-  const {
-    hardhatRuntimeEnvironment,
-    contract,
-    contractAddress,
-    coprocessor,
-    alice,
-  } = await prepareBinaryOperatorScenarioContext({
-    hardhatRuntimeEnvironment: params["hardhatRuntimeEnvironment"],
-    networkConnection,
-    contractName,
+  await assertEboolResultMatchesExpected({
+    ...execution,
+    expectedResult,
   });
-
-  const encryptedInputBuilder = hardhatRuntimeEnvironment[
-    "fhevm"
-  ].createEncryptedInput(
-    contractAddress,
-    alice.address,
-  );
-  encryptedInputBuilder.add32(leftOperand);
-  encryptedInputBuilder.add32(rightOperand);
-  const encryptedInputs = await encryptedInputBuilder.encrypt();
-
-  const firstHandle = getRequiredArrayValue(
-    encryptedInputs["handles"],
-    0,
-    `Expected first encrypted handle for ${String(operatorMethodName)}`,
-  );
-  const secondHandle = getRequiredArrayValue(
-    encryptedInputs["handles"],
-    1,
-    `Expected second encrypted handle for ${String(operatorMethodName)}`,
-  );
-
-  const operatorMethod = getRequiredMethod(contract, operatorMethodName);
-  const operatorTransactionCandidate = await Promise.resolve(
-    operatorMethod(
-      hexlify(firstHandle),
-      hexlify(secondHandle),
-      hexlify(encryptedInputs["inputProof"]),
-    ),
-  );
-  await waitForUnknownWaitableTransaction(
-    operatorTransactionCandidate,
-    `${String(operatorMethodName)} transaction response`,
-  );
-
-  const encryptedResultCandidate = await readRequiredEncryptedResult(
-    contract,
-    resultMethodName,
-    "Expected operator result encrypted handle as hex string",
-  );
-
-  return {
-    hardhatRuntimeEnvironment,
-    contractAddress,
-    encryptedResult: encryptedResultCandidate,
-    coprocessor,
-    alice,
-  };
 }
 
 /**
@@ -678,13 +629,15 @@ export async function runBinaryEuint32OperatorScenario(
   },
 ): Promise<void> {
   const { expectedResult } = params;
-  const execution = await executeBinaryEuint32OperatorScenario({
+  const execution = await executeBinaryEuintOperatorScenario({
     ...params,
+    addOperandMethodName: "add32",
     resultMethodName: "resEuint32",
   });
-  await assertEuint32ResultMatchesExpected({
+  await assertEuintResultMatchesExpected({
     ...execution,
     expectedResult,
+    fhevmType: FhevmType.euint32,
   });
 }
 
@@ -697,66 +650,11 @@ export async function runScalarEuint32Uint32OperatorScenario(
     readonly expectedResult: bigint;
   },
 ): Promise<void> {
-  const {
-    networkConnection,
-    contractName,
-    operatorMethodName,
-    leftOperand,
-    rightOperand,
-    expectedResult,
-  } = params;
-  const {
-    hardhatRuntimeEnvironment,
-    contract,
-    contractAddress,
-    coprocessor,
-    alice,
-  } = await prepareBinaryOperatorScenarioContext({
-    hardhatRuntimeEnvironment: params["hardhatRuntimeEnvironment"],
-    networkConnection,
-    contractName,
-  });
-
-  const encryptedInputBuilder = hardhatRuntimeEnvironment[
-    "fhevm"
-  ].createEncryptedInput(
-    contractAddress,
-    alice.address,
-  );
-  encryptedInputBuilder.add32(leftOperand);
-  const encryptedInputs = await encryptedInputBuilder.encrypt();
-  const leftHandle = getRequiredArrayValue(
-    encryptedInputs["handles"],
-    0,
-    `Expected encrypted handle for ${String(operatorMethodName)}`,
-  );
-
-  const operatorMethod = getRequiredMethod(contract, operatorMethodName);
-  const operatorTransactionCandidate = await Promise.resolve(
-    operatorMethod(
-      hexlify(leftHandle),
-      rightOperand,
-      hexlify(encryptedInputs["inputProof"]),
-    ),
-  );
-  await waitForUnknownWaitableTransaction(
-    operatorTransactionCandidate,
-    `${String(operatorMethodName)} transaction response`,
-  );
-
-  const encryptedResultCandidate = await readRequiredEncryptedResult(
-    contract,
-    "resEuint32",
-    `Expected ${String(operatorMethodName)} result encrypted handle as hex string`,
-  );
-
-  await assertEuint32ResultMatchesExpected({
-    hardhatRuntimeEnvironment,
-    contractAddress,
-    encryptedResult: encryptedResultCandidate,
-    coprocessor,
-    alice,
-    expectedResult,
+  await runScalarEuintUintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add32",
+    resultMethodName: "resEuint32",
+    fhevmType: FhevmType.euint32,
   });
 }
 
@@ -770,23 +668,13 @@ export async function runBinaryEboolFromEuint32OperatorScenario(
   },
 ): Promise<void> {
   const { expectedResult } = params;
-  const execution = await executeBinaryEuint32OperatorScenario({
+  const execution = await executeBinaryEuintOperatorScenario({
     ...params,
+    addOperandMethodName: "add32",
     resultMethodName: "resEbool",
   });
-  const pluginDecryptedResult = await execution["hardhatRuntimeEnvironment"][
-    "fhevm"
-  ].userDecryptEbool(
-    execution["encryptedResult"],
-    execution["contractAddress"],
-    execution["alice"],
-  );
-  const clearResult = (await queryRequiredClearTextBigInt(
-    execution["coprocessor"],
-    execution["encryptedResult"],
-    "Expected decrypted clear text value",
-  )) === 1n;
-
-  assert.equal(clearResult, expectedResult);
-  assert.equal(pluginDecryptedResult, expectedResult);
+  await assertEboolResultMatchesExpected({
+    ...execution,
+    expectedResult,
+  });
 }
