@@ -31,16 +31,17 @@ describe("e2e hre bootstrap", () => {
     );
   });
 
-  it("initializes hre.fhevm via the plugin", async () => {
-    const hardhatRuntimeEnvironment =
-      await createE2EFixtureHardhatRuntimeEnvironment();
+  it("initializes connection.fhevm via the plugin", async () => {
+    await withE2EFixtureNetworkConnection(
+      async ({ networkConnection }) => {
+        const fhevmRuntimeEnvironment = networkConnection["fhevm"];
 
-    const fhevmRuntimeEnvironment = hardhatRuntimeEnvironment["fhevm"];
-
-    assert.equal(fhevmRuntimeEnvironment["isMock"], true);
-    assert.equal(
-      typeof fhevmRuntimeEnvironment["initializeCLIApi"],
-      "function",
+        assert.equal(fhevmRuntimeEnvironment["isMock"], true);
+        assert.equal(
+          typeof fhevmRuntimeEnvironment["initializeCLIApi"],
+          "function",
+        );
+      },
     );
   });
 

@@ -14,7 +14,17 @@ const resolveFhevmConfigTaskAction: NewTaskActionFunction<ResolveFhevmConfigTask
   const aclAddress = requireTaskOption(resolveFhevmConfigTaskArgs["acl"], "acl");
   const kmsAddress = requireTaskOption(resolveFhevmConfigTaskArgs["kms"], "kms");
 
-  const relayerMetadata = await hre.fhevm.getRelayerMetadata();
+  const networkConnection = await hre["network"].connect();
+  let relayerMetadata: Awaited<
+    ReturnType<typeof networkConnection["fhevm"]["getRelayerMetadata"]>
+  >;
+
+  try {
+    relayerMetadata = await networkConnection["fhevm"].getRelayerMetadata();
+  } finally {
+    await networkConnection.close();
+  }
+
   console.log(
     JSON.stringify(
       {

@@ -17,7 +17,7 @@ const NOT_INITIALIZED_ERROR_PATTERN =
 describe("e2e TestFHENotInitialized", () => {
   it("fails coprocessor initialization checks for uninitialized contracts", async () => {
     await withE2EFixtureNetworkConnection(
-      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+      async ({ networkConnection }) => {
         const alice = await getRequiredFirstSigner(networkConnection);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
@@ -30,14 +30,14 @@ describe("e2e TestFHENotInitialized", () => {
         const contractAddress = await contract.getAddress();
 
         await assert.rejects(
-          hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+          networkConnection["fhevm"].assertCoprocessorInitialized(
             contractAddress,
           ),
           NOT_INITIALIZED_ERROR_PATTERN,
         );
 
         await assert.rejects(
-          hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+          networkConnection["fhevm"].assertCoprocessorInitialized(
             contractAddress,
             "TestFHENotInitialized",
           ),

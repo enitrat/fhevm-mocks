@@ -62,10 +62,8 @@ export function createCreatedHookHandler(
   ): Promise<void> => {
     const FhevmEnvironment = await loadFhevmEnvironmentConstructor();
     const fhevmEnvironment = new FhevmEnvironment(hre);
-    const externalFhevmApi = fhevmEnvironment["externalFhevmApi"];
 
     fhevmContext["fhevmEnv"] = fhevmEnvironment;
-    hre["fhevm"] = externalFhevmApi;
   };
 }
 

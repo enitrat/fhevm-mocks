@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 
 import { MockFhevmInstance } from "@fhevm/mock-utils";
 import { AbiCoder, hexlify, id, zeroPadValue } from "ethers";
-import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import {
   attachConfidentialERC20Fixture,
@@ -13,7 +12,10 @@ import {
   type E2EFixtureSigner,
   type TestConfidentialERC20MintableContract,
 } from "./confidential-erc20.fixture.ts";
-import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
+import {
+  type E2EFixtureNetworkConnection,
+  withE2EFixtureNetworkConnection,
+} from "./hre-bootstrap.ts";
 import {
   LOCAL_ACL_ADDRESS,
   setupMockInfrastructure,
@@ -37,10 +39,7 @@ const ERC20_EVENT_PLACEHOLDER = (1n << 256n) - 1n;
 const EVENT_DATA_CODER = AbiCoder.defaultAbiCoder();
 
 type ConfidentialERC20FixtureContext = {
-  readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
-  readonly networkConnection: Awaited<
-    ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
-  >;
+  readonly networkConnection: E2EFixtureNetworkConnection;
   readonly signers: {
     readonly alice: E2EFixtureSigner;
     readonly bob: E2EFixtureSigner;
@@ -54,12 +53,11 @@ async function withConfidentialERC20Fixture(
   run: (params: ConfidentialERC20FixtureContext) => Promise<void>,
 ): Promise<void> {
   await withE2EFixtureNetworkConnection(
-    async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+    async ({ networkConnection }) => {
       const { alice } = await setupMockInfrastructure(networkConnection);
       const bob = await getRequiredSignerAtIndex(networkConnection, 1);
       const carol = await getRequiredSignerAtIndex(networkConnection, 2);
       const { contract, contractAddress } = await deployConfidentialERC20Fixture(
-        hardhatRuntimeEnvironment,
         networkConnection,
         alice,
         TOKEN_NAME,
@@ -68,7 +66,6 @@ async function withConfidentialERC20Fixture(
       );
 
       await run({
-        hardhatRuntimeEnvironment,
         networkConnection,
         signers: {
           alice,
@@ -83,7 +80,7 @@ async function withConfidentialERC20Fixture(
 }
 
 async function getConfidentialERC20AsSigner(
-  networkConnection: Awaited<ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>>,
+  networkConnection: E2EFixtureNetworkConnection,
   signer: E2EFixtureSigner,
   confidentialERC20Address: string,
 ): Promise<TestConfidentialERC20MintableContract> {
@@ -95,7 +92,7 @@ async function getConfidentialERC20AsSigner(
 }
 
 async function createEncryptedUint64Input(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  networkConnection: E2EFixtureNetworkConnection,
   tokenAddress: string,
   userAddress: string,
   value: bigint,
@@ -103,7 +100,7 @@ async function createEncryptedUint64Input(
   readonly handle: string;
   readonly inputProof: string;
 }> {
-  const inputBuilder = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
+  const inputBuilder = networkConnection["fhevm"].createEncryptedInput(
     tokenAddress,
     userAddress,
   );
@@ -289,7 +286,7 @@ async function assertRejectionContainsAny(
 }
 
 async function assertUnauthorizedUserDecrypt(
-  networkConnection: Awaited<ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>>,
+  networkConnection: E2EFixtureNetworkConnection,
   unauthorizedUser: E2EFixtureSigner,
   encryptedHandle: string,
   confidentialERC20Address: string,
@@ -322,13 +319,13 @@ async function assertUnauthorizedUserDecrypt(
 describe("e2e ConfidentialERC20", () => {
   it("validates post-deployment token metadata and initialization", async () => {
     await withConfidentialERC20Fixture(
-      async ({ hardhatRuntimeEnvironment, confidentialERC20, confidentialERC20Address }) => {
+      async ({ networkConnection, confidentialERC20, confidentialERC20Address }) => {
         assert.equal(await confidentialERC20.totalSupply(), 0n);
         assert.equal(await confidentialERC20.name(), TOKEN_NAME);
         assert.equal(await confidentialERC20.symbol(), TOKEN_SYMBOL);
         assert.equal(await confidentialERC20.decimals(), 6n);
 
-        await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+        await networkConnection["fhevm"].assertCoprocessorInitialized(
           confidentialERC20Address,
           "TestConfidentialERC20Mintable",
         );
@@ -338,7 +335,7 @@ describe("e2e ConfidentialERC20", () => {
 
   it("mints encrypted balances and updates total supply", async () => {
     await withConfidentialERC20Fixture(
-      async ({ hardhatRuntimeEnvironment, signers, confidentialERC20, confidentialERC20Address }) => {
+      async ({ networkConnection, signers, confidentialERC20, confidentialERC20Address }) => {
         const mintAmount = 1000n;
         const mintReceipt = await waitForWaitableTransactionReceipt(
           confidentialERC20.mint(signers["alice"].address, mintAmount),
@@ -353,7 +350,7 @@ describe("e2e ConfidentialERC20", () => {
 
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["alice"],
             confidentialERC20,
             confidentialERC20Address,
@@ -367,7 +364,7 @@ describe("e2e ConfidentialERC20", () => {
 
   it("transfers encrypted amounts between users", async () => {
     await withConfidentialERC20Fixture(
-      async ({ hardhatRuntimeEnvironment, signers, confidentialERC20, confidentialERC20Address }) => {
+      async ({ networkConnection, signers, confidentialERC20, confidentialERC20Address }) => {
         const mintAmount = 10_000n;
         const transferAmount = 1337n;
 
@@ -376,7 +373,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedTransferAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["alice"].address,
           transferAmount,
@@ -398,7 +395,7 @@ describe("e2e ConfidentialERC20", () => {
 
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["alice"],
             confidentialERC20,
             confidentialERC20Address,
@@ -407,7 +404,7 @@ describe("e2e ConfidentialERC20", () => {
         );
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["bob"],
             confidentialERC20,
             confidentialERC20Address,
@@ -420,7 +417,7 @@ describe("e2e ConfidentialERC20", () => {
 
   it("leaves balances unchanged when transfer amount exceeds sender balance", async () => {
     await withConfidentialERC20Fixture(
-      async ({ hardhatRuntimeEnvironment, signers, confidentialERC20, confidentialERC20Address }) => {
+      async ({ networkConnection, signers, confidentialERC20, confidentialERC20Address }) => {
         const mintAmount = 1000n;
         const transferAmount = 1337n;
 
@@ -429,7 +426,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedTransferAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["alice"].address,
           transferAmount,
@@ -445,7 +442,7 @@ describe("e2e ConfidentialERC20", () => {
 
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["alice"],
             confidentialERC20,
             confidentialERC20Address,
@@ -454,7 +451,7 @@ describe("e2e ConfidentialERC20", () => {
         );
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["bob"],
             confidentialERC20,
             confidentialERC20Address,
@@ -468,7 +465,6 @@ describe("e2e ConfidentialERC20", () => {
   it("allows transferFrom only when allowance is sufficient", async () => {
     await withConfidentialERC20Fixture(
       async ({
-        hardhatRuntimeEnvironment,
         networkConnection,
         signers,
         confidentialERC20,
@@ -482,7 +478,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedAllowanceAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["alice"].address,
           transferAmount,
@@ -504,7 +500,7 @@ describe("e2e ConfidentialERC20", () => {
 
         assert.equal(
           await userDecryptAllowance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["alice"],
             signers["bob"],
             confidentialERC20,
@@ -514,7 +510,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedTransferAmountAboveAllowance = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["bob"].address,
           transferAmount + 1n,
@@ -537,7 +533,7 @@ describe("e2e ConfidentialERC20", () => {
 
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["alice"],
             confidentialERC20,
             confidentialERC20Address,
@@ -546,7 +542,7 @@ describe("e2e ConfidentialERC20", () => {
         );
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["bob"],
             confidentialERC20,
             confidentialERC20Address,
@@ -555,7 +551,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedTransferAmountWithinAllowance = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["bob"].address,
           transferAmount,
@@ -578,7 +574,7 @@ describe("e2e ConfidentialERC20", () => {
 
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["alice"],
             confidentialERC20,
             confidentialERC20Address,
@@ -587,7 +583,7 @@ describe("e2e ConfidentialERC20", () => {
         );
         assert.equal(
           await userDecryptBalance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["bob"],
             confidentialERC20,
             confidentialERC20Address,
@@ -596,7 +592,7 @@ describe("e2e ConfidentialERC20", () => {
         );
         assert.equal(
           await userDecryptAllowance(
-            hardhatRuntimeEnvironment,
+            networkConnection,
             signers["alice"],
             signers["bob"],
             confidentialERC20,
@@ -611,7 +607,6 @@ describe("e2e ConfidentialERC20", () => {
   it("rejects unauthorized allowance user decrypt", async () => {
     await withConfidentialERC20Fixture(
       async ({
-        hardhatRuntimeEnvironment,
         networkConnection,
         signers,
         confidentialERC20,
@@ -619,7 +614,7 @@ describe("e2e ConfidentialERC20", () => {
       }) => {
         const amount = 10_000n;
         const encryptedAllowanceAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["alice"].address,
           amount,
@@ -678,7 +673,7 @@ describe("e2e ConfidentialERC20", () => {
 
   it("reverts transfer when receiver is the null address", async () => {
     await withConfidentialERC20Fixture(
-      async ({ hardhatRuntimeEnvironment, signers, confidentialERC20, confidentialERC20Address }) => {
+      async ({ networkConnection, signers, confidentialERC20, confidentialERC20Address }) => {
         const mintAmount = 100_000n;
         const transferAmount = 50_000n;
 
@@ -687,7 +682,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedTransferAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["alice"].address,
           transferAmount,
@@ -708,7 +703,6 @@ describe("e2e ConfidentialERC20", () => {
   it("reverts transfer handle reuse by unauthorized sender", async () => {
     await withConfidentialERC20Fixture(
       async ({
-        hardhatRuntimeEnvironment,
         networkConnection,
         signers,
         confidentialERC20,
@@ -722,7 +716,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedTransferAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["alice"].address,
           transferAmount,
@@ -757,7 +751,6 @@ describe("e2e ConfidentialERC20", () => {
   it("reverts transferFrom handle reuse by unauthorized sender", async () => {
     await withConfidentialERC20Fixture(
       async ({
-        hardhatRuntimeEnvironment,
         networkConnection,
         signers,
         confidentialERC20,
@@ -771,7 +764,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedAllowanceAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["alice"].address,
           mintAmount,
@@ -786,7 +779,7 @@ describe("e2e ConfidentialERC20", () => {
         );
 
         const encryptedTransferAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["carol"].address,
           transferAmount,
@@ -833,7 +826,6 @@ describe("e2e ConfidentialERC20", () => {
   it("reverts approve handle reuse by unauthorized sender", async () => {
     await withConfidentialERC20Fixture(
       async ({
-        hardhatRuntimeEnvironment,
         networkConnection,
         signers,
         confidentialERC20,
@@ -841,7 +833,7 @@ describe("e2e ConfidentialERC20", () => {
       }) => {
         const amount = 100_000n;
         const encryptedAllowanceAmount = await createEncryptedUint64Input(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           confidentialERC20Address,
           signers["alice"].address,
           amount,

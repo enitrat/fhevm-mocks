@@ -14,7 +14,17 @@ const checkFhevmCompatibilityTaskAction: NewTaskActionFunction<
     "address",
   );
 
-  const coprocessorConfig = await hre.fhevm.getCoprocessorConfig(contractAddress);
+  const networkConnection = await hre["network"].connect();
+  let coprocessorConfig: Awaited<
+    ReturnType<typeof networkConnection["fhevm"]["getCoprocessorConfig"]>
+  >;
+
+  try {
+    coprocessorConfig =
+      await networkConnection["fhevm"].getCoprocessorConfig(contractAddress);
+  } finally {
+    await networkConnection.close();
+  }
 
   console.log(JSON.stringify(coprocessorConfig, null, 2));
 };

@@ -43,8 +43,13 @@ describe("network hook handlers", () => {
     const { newConnection } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const expectedConnection = createNetworkConnection<"generic">();
+    const expectedFhevmApi = createMockFhevmApi();
     let nextInvocationCount = 0;
     let forwardedContext: HookContext | undefined;
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: expectedFhevmApi,
+    };
 
     const actualConnection = await newConnection(
       hookContext,
@@ -58,6 +63,7 @@ describe("network hook handlers", () => {
     assert.equal(nextInvocationCount, 1);
     assert.equal(forwardedContext, hookContext);
     assert.equal(actualConnection, expectedConnection);
+    assert.equal(actualConnection["fhevm"], expectedFhevmApi);
   });
 
   it("propagates newConnection errors from next handler", async () => {
@@ -74,6 +80,27 @@ describe("network hook handlers", () => {
       ),
       (error: unknown): boolean => {
         assert.equal(error, expectedError);
+        return true;
+      },
+    );
+  });
+
+  it("throws when newConnection is called before fhevm environment initialization", async () => {
+    const { newConnection } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+
+    await assert.rejects(
+      newConnection(
+        hookContext,
+        async (): Promise<NetworkConnection<"generic">> =>
+          createNetworkConnection<"generic">(),
+      ),
+      (error: unknown): boolean => {
+        assert.equal(error instanceof HardhatFhevmError, true);
+        if (error instanceof HardhatFhevmError) {
+          assert.equal(error.message, "FhevmEnvironment not initialized");
+        }
+
         return true;
       },
     );
@@ -1366,6 +1393,7 @@ function createNetworkConnection<
     networkConfig: {} as NetworkConnection<ChainTypeT>["networkConfig"],
     chainType: "generic" as ChainTypeT,
     provider: {} as NetworkConnection<ChainTypeT>["provider"],
+    fhevm: createMockFhevmApi(),
     ethers: {} as NetworkConnection<ChainTypeT>["ethers"],
     close: async (): Promise<void> => {},
   };

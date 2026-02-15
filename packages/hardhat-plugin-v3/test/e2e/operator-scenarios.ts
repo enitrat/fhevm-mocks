@@ -75,7 +75,7 @@ type SelectEuintOperatorScenarioParams = {
 };
 
 type BinaryOperatorScenarioExecution = {
-  readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+  readonly networkConnection: E2EFixtureNetworkConnection;
   readonly contractAddress: string;
   readonly encryptedResult: string;
   readonly coprocessor: Awaited<
@@ -85,7 +85,7 @@ type BinaryOperatorScenarioExecution = {
 };
 
 type BinaryOperatorScenarioContext = {
-  readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+  readonly networkConnection: E2EFixtureNetworkConnection;
   readonly contract: BinaryOperatorContract;
   readonly contractAddress: string;
   readonly coprocessor: BinaryOperatorScenarioExecution["coprocessor"];
@@ -211,11 +211,10 @@ function assertIsBinaryOperatorContract(
 async function prepareBinaryOperatorScenarioContext(
   params: Pick<
     BinaryOperatorScenarioParams,
-    "hardhatRuntimeEnvironment" | "networkConnection" | "contractName"
+    "networkConnection" | "contractName"
   >,
 ): Promise<BinaryOperatorScenarioContext> {
   const {
-    hardhatRuntimeEnvironment,
     networkConnection,
     contractName,
   } = params;
@@ -227,14 +226,14 @@ async function prepareBinaryOperatorScenarioContext(
     BinaryOperatorContract
   >(contractName, alice);
   const { contract, contractAddress } = await deployInitializedE2EContract(
-    hardhatRuntimeEnvironment,
+    networkConnection,
     contractFactory,
     contractName,
   );
   assertIsBinaryOperatorContract(contract);
 
   return {
-    hardhatRuntimeEnvironment,
+    networkConnection,
     contract,
     contractAddress,
     coprocessor,
@@ -261,7 +260,7 @@ async function readRequiredEncryptedResult<
 
 function addEuintOperand(
   encryptedInputBuilder: ReturnType<
-    HardhatRuntimeEnvironment["fhevm"]["createEncryptedInput"]
+    E2EFixtureNetworkConnection["fhevm"]["createEncryptedInput"]
   >,
   methodName: EuintInputMethodName,
   operand: bigint,
@@ -286,7 +285,7 @@ async function assertEuintResultMatchesExpected(
   },
 ): Promise<void> {
   const {
-    hardhatRuntimeEnvironment,
+    networkConnection,
     contractAddress,
     encryptedResult,
     coprocessor,
@@ -294,7 +293,7 @@ async function assertEuintResultMatchesExpected(
     expectedResult,
     fhevmType,
   } = params;
-  const pluginDecryptedResult = await hardhatRuntimeEnvironment["fhevm"][
+  const pluginDecryptedResult = await networkConnection["fhevm"][
     "userDecryptEuint"
   ](
     fhevmType,
@@ -318,14 +317,14 @@ async function assertEboolResultMatchesExpected(
   },
 ): Promise<void> {
   const {
-    hardhatRuntimeEnvironment,
+    networkConnection,
     contractAddress,
     encryptedResult,
     coprocessor,
     alice,
     expectedResult,
   } = params;
-  const pluginDecryptedResult = await hardhatRuntimeEnvironment["fhevm"].userDecryptEbool(
+  const pluginDecryptedResult = await networkConnection["fhevm"].userDecryptEbool(
     encryptedResult,
     contractAddress,
     alice,
@@ -356,20 +355,16 @@ async function executeBinaryEuintOperatorScenario(
     resultMethodName,
   } = params;
   const {
-    hardhatRuntimeEnvironment,
     contract,
     contractAddress,
     coprocessor,
     alice,
   } = await prepareBinaryOperatorScenarioContext({
-    hardhatRuntimeEnvironment: params["hardhatRuntimeEnvironment"],
     networkConnection,
     contractName,
   });
 
-  const encryptedInputBuilder = hardhatRuntimeEnvironment[
-    "fhevm"
-  ].createEncryptedInput(
+  const encryptedInputBuilder = networkConnection["fhevm"].createEncryptedInput(
     contractAddress,
     alice.address,
   );
@@ -408,7 +403,7 @@ async function executeBinaryEuintOperatorScenario(
   );
 
   return {
-    hardhatRuntimeEnvironment,
+    networkConnection,
     contractAddress,
     encryptedResult: encryptedResultCandidate,
     coprocessor,
@@ -436,20 +431,16 @@ async function runScalarEuintUintOperatorScenarioWithTypeConfig(
     fhevmType,
   } = params;
   const {
-    hardhatRuntimeEnvironment,
     contract,
     contractAddress,
     coprocessor,
     alice,
   } = await prepareBinaryOperatorScenarioContext({
-    hardhatRuntimeEnvironment: params["hardhatRuntimeEnvironment"],
     networkConnection,
     contractName,
   });
 
-  const encryptedInputBuilder = hardhatRuntimeEnvironment[
-    "fhevm"
-  ].createEncryptedInput(
+  const encryptedInputBuilder = networkConnection["fhevm"].createEncryptedInput(
     contractAddress,
     alice.address,
   );
@@ -481,7 +472,7 @@ async function runScalarEuintUintOperatorScenarioWithTypeConfig(
   );
 
   await assertEuintResultMatchesExpected({
-    hardhatRuntimeEnvironment,
+    networkConnection,
     contractAddress,
     encryptedResult,
     coprocessor,
@@ -555,20 +546,16 @@ async function runUnaryEuintOperatorScenarioWithTypeConfig(
     fhevmType,
   } = params;
   const {
-    hardhatRuntimeEnvironment,
     contract,
     contractAddress,
     coprocessor,
     alice,
   } = await prepareBinaryOperatorScenarioContext({
-    hardhatRuntimeEnvironment: params["hardhatRuntimeEnvironment"],
     networkConnection,
     contractName,
   });
 
-  const encryptedInputBuilder = hardhatRuntimeEnvironment[
-    "fhevm"
-  ].createEncryptedInput(
+  const encryptedInputBuilder = networkConnection["fhevm"].createEncryptedInput(
     contractAddress,
     alice.address,
   );
@@ -599,7 +586,7 @@ async function runUnaryEuintOperatorScenarioWithTypeConfig(
   );
 
   await assertEuintResultMatchesExpected({
-    hardhatRuntimeEnvironment,
+    networkConnection,
     contractAddress,
     encryptedResult: encryptedResultCandidate,
     coprocessor,
@@ -630,20 +617,16 @@ async function runSelectEuintOperatorScenarioWithTypeConfig(
     fhevmType,
   } = params;
   const {
-    hardhatRuntimeEnvironment,
     contract,
     contractAddress,
     coprocessor,
     alice,
   } = await prepareBinaryOperatorScenarioContext({
-    hardhatRuntimeEnvironment: params["hardhatRuntimeEnvironment"],
     networkConnection,
     contractName,
   });
 
-  const encryptedInputBuilder = hardhatRuntimeEnvironment[
-    "fhevm"
-  ].createEncryptedInput(
+  const encryptedInputBuilder = networkConnection["fhevm"].createEncryptedInput(
     contractAddress,
     alice.address,
   );
@@ -688,7 +671,7 @@ async function runSelectEuintOperatorScenarioWithTypeConfig(
   );
 
   await assertEuintResultMatchesExpected({
-    hardhatRuntimeEnvironment,
+    networkConnection,
     contractAddress,
     encryptedResult: encryptedResultCandidate,
     coprocessor,

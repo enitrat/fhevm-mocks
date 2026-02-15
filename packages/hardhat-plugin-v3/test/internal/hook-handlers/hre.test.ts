@@ -25,7 +25,7 @@ describe("hre hook handlers", () => {
     assert.deepEqual(Object.keys(hookHandlers), ["created"]);
   });
 
-  it("initializes fhevm context and attaches fhevm api on hre", async () => {
+  it("initializes fhevm context without mutating hre", async () => {
     fhevmContext["fhevmEnv"] = undefined;
 
     const hookContext = createHookContext();
@@ -68,8 +68,6 @@ describe("hre hook handlers", () => {
       storedFhevmEnvironment["externalFhevmApi"],
       expectedFhevmApi,
     );
-
-    assert.equal(hardhatRuntimeEnvironment["fhevm"], expectedFhevmApi);
   });
 
   it("throws a hardhat assertion error when loaded module is invalid", async () => {

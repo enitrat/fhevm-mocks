@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { FhevmType, type FhevmTypeEuint } from "@fhevm/mock-utils";
-import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
-import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
+import {
+  type E2EFixtureNetworkConnection,
+  withE2EFixtureNetworkConnection,
+} from "./hre-bootstrap.ts";
 import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import {
   deployInitializedE2EContract,
@@ -49,7 +51,7 @@ type RandContract = {
 };
 
 type RandFixtureContext = {
-  readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+  readonly networkConnection: E2EFixtureNetworkConnection;
   readonly randContract: RandContract;
 };
 
@@ -68,7 +70,7 @@ async function withDeployedRandContract(
   run: (params: RandFixtureContext) => Promise<void>,
 ): Promise<void> {
   await withE2EFixtureNetworkConnection(
-    async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+    async ({ networkConnection }) => {
       const { alice } = await setupMockInfrastructure(networkConnection);
 
       const contractFactory = await networkConnection["ethers"].getContractFactory<
@@ -76,13 +78,13 @@ async function withDeployedRandContract(
         RandContract
       >("Rand", alice);
       const { contract } = await deployInitializedE2EContract(
-        hardhatRuntimeEnvironment,
+        networkConnection,
         contractFactory,
         "Rand",
       );
 
       await run({
-        hardhatRuntimeEnvironment,
+        networkConnection,
         randContract: contract,
       });
     },
@@ -91,7 +93,7 @@ async function withDeployedRandContract(
 
 async function collectDecryptedEuintValues(
   params: {
-    readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+    readonly networkConnection: E2EFixtureNetworkConnection;
     readonly randContract: RandContract;
     readonly iterations: number;
     readonly fhevmType: FhevmTypeEuint;
@@ -104,7 +106,7 @@ async function collectDecryptedEuintValues(
   for (let index = 0; index < params["iterations"]; index += 1) {
     await waitForWaitableTransaction(params["invokeGenerate"](params["randContract"]));
     const handle = await params["readEncryptedHandle"](params["randContract"]);
-    const value = await params["hardhatRuntimeEnvironment"]["fhevm"].publicDecryptEuint(
+    const value = await params["networkConnection"]["fhevm"].publicDecryptEuint(
       params["fhevmType"],
       handle,
     );
@@ -116,7 +118,7 @@ async function collectDecryptedEuintValues(
 
 async function collectDecryptedEboolValues(
   params: {
-    readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+    readonly networkConnection: E2EFixtureNetworkConnection;
     readonly randContract: RandContract;
     readonly iterations: number;
   },
@@ -126,7 +128,7 @@ async function collectDecryptedEboolValues(
   for (let index = 0; index < params["iterations"]; index += 1) {
     await waitForWaitableTransaction(params["randContract"].generateBool());
     const handle = await params["randContract"].valueb();
-    const value = await params["hardhatRuntimeEnvironment"]["fhevm"].publicDecryptEbool(
+    const value = await params["networkConnection"]["fhevm"].publicDecryptEbool(
       handle,
     );
     values.push(value);
@@ -262,9 +264,9 @@ const RAND_EUINT_SCENARIOS: readonly RandEuintScenario[] = [
 describe("e2e Rand", () => {
   it("generates decryptable random ebool values", async () => {
     await withDeployedRandContract(
-      async ({ hardhatRuntimeEnvironment, randContract }) => {
+      async ({ networkConnection, randContract }) => {
         const values = await collectDecryptedEboolValues({
-          hardhatRuntimeEnvironment,
+          networkConnection,
           randContract,
           iterations: 15,
         });
@@ -277,9 +279,9 @@ describe("e2e Rand", () => {
   for (const scenario of RAND_EUINT_SCENARIOS) {
     it(scenario["testName"], async () => {
       await withDeployedRandContract(
-        async ({ hardhatRuntimeEnvironment, randContract }) => {
+        async ({ networkConnection, randContract }) => {
           const values = await collectDecryptedEuintValues({
-            hardhatRuntimeEnvironment,
+            networkConnection,
             randContract,
             iterations: scenario["iterations"],
             fhevmType: scenario["fhevmType"],
@@ -317,7 +319,7 @@ describe("e2e Rand", () => {
 
   it("reverts when failingCall is invoked directly and keeps subsequent rand generation healthy", async () => {
     await withDeployedRandContract(
-      async ({ hardhatRuntimeEnvironment, randContract }) => {
+      async ({ networkConnection, randContract }) => {
         await assert.rejects(
           async () => {
             await waitForWaitableTransaction(randContract.failingCall());
@@ -327,7 +329,7 @@ describe("e2e Rand", () => {
 
         await waitForWaitableTransaction(randContract.generate64UpperBound(1024));
         const encryptedHandle = await randContract.value64();
-        const decryptedValue = await hardhatRuntimeEnvironment["fhevm"][
+        const decryptedValue = await networkConnection["fhevm"][
           "publicDecryptEuint"
         ](FhevmType.euint64, encryptedHandle);
 

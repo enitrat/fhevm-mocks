@@ -4,6 +4,15 @@ import type { HardhatFhevmRuntimeEnvironment } from "../../../../src/types.ts";
 import { createMockFhevmApi } from "../../fhevm-api.ts";
 
 type ConsoleLogCall = readonly unknown[];
+type NetworkConnectionType = Awaited<
+  ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
+>;
+
+type TaskRuntimeEnvironmentFixture = {
+  readonly runtimeEnvironment: HardhatRuntimeEnvironment;
+  getConnectCalls(): number;
+  getCloseCalls(): number;
+};
 
 /**
  * Creates a minimal task runtime environment fixture with optional fhevm API
@@ -12,9 +21,38 @@ type ConsoleLogCall = readonly unknown[];
 export function createTaskRuntimeEnvironment(
   fhevmOverrides: Partial<HardhatFhevmRuntimeEnvironment> = {},
 ): HardhatRuntimeEnvironment {
+  return createTaskRuntimeEnvironmentFixture(fhevmOverrides)["runtimeEnvironment"];
+}
+
+export function createTaskRuntimeEnvironmentFixture(
+  fhevmOverrides: Partial<HardhatFhevmRuntimeEnvironment> = {},
+): TaskRuntimeEnvironmentFixture {
+  let connectCalls = 0;
+  let closeCalls = 0;
+  const fhevm = createMockFhevmApi(fhevmOverrides);
+  const networkConnection = {
+    fhevm,
+    async close() {
+      closeCalls += 1;
+    },
+  } as unknown as NetworkConnectionType;
+
   return {
-    fhevm: createMockFhevmApi(fhevmOverrides),
-  } as unknown as HardhatRuntimeEnvironment;
+    runtimeEnvironment: {
+      network: {
+        connect: async () => {
+          connectCalls += 1;
+          return networkConnection;
+        },
+      },
+    } as unknown as HardhatRuntimeEnvironment,
+    getConnectCalls() {
+      return connectCalls;
+    },
+    getCloseCalls() {
+      return closeCalls;
+    },
+  };
 }
 
 function captureConsoleLog(): {

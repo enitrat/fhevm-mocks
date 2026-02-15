@@ -1,5 +1,4 @@
 import { FhevmType } from "@fhevm/mock-utils";
-import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import type { WaitableTransaction } from "./scenario-helpers.ts";
@@ -84,7 +83,6 @@ async function getConfidentialERC20Factory(
  * coprocessor initialization metadata.
  */
 export async function deployConfidentialERC20Fixture(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   networkConnection: E2EFixtureNetworkConnection,
   account: E2EFixtureSigner,
   name: string,
@@ -102,7 +100,7 @@ export async function deployConfidentialERC20Fixture(
   await contract.waitForDeployment();
 
   const contractAddress = await contract.getAddress();
-  await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+  await networkConnection["fhevm"].assertCoprocessorInitialized(
     contractAddress,
     "TestConfidentialERC20Mintable",
   );
@@ -130,12 +128,12 @@ export async function attachConfidentialERC20Fixture(
 }
 
 async function userDecryptEuint64Handle(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  networkConnection: E2EFixtureNetworkConnection,
   account: E2EFixtureSigner,
   tokenAddress: string,
   encryptedHandle: string,
 ): Promise<bigint> {
-  return hardhatRuntimeEnvironment["fhevm"].userDecryptEuint(
+  return networkConnection["fhevm"].userDecryptEuint(
     FhevmType.euint64,
     encryptedHandle,
     tokenAddress,
@@ -147,7 +145,7 @@ async function userDecryptEuint64Handle(
  * Decrypts the allowance from `account` to `spender` as an `euint64`.
  */
 export async function userDecryptAllowance(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  networkConnection: E2EFixtureNetworkConnection,
   account: E2EFixtureSigner,
   spender: E2EFixtureSigner,
   token: ConfidentialERC20Readable,
@@ -155,7 +153,7 @@ export async function userDecryptAllowance(
 ): Promise<bigint> {
   const allowanceHandle = await token.allowance(account.address, spender.address);
   return userDecryptEuint64Handle(
-    hardhatRuntimeEnvironment,
+    networkConnection,
     account,
     tokenAddress,
     allowanceHandle,
@@ -166,14 +164,14 @@ export async function userDecryptAllowance(
  * Decrypts the `account` balance as an `euint64`.
  */
 export async function userDecryptBalance(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  networkConnection: E2EFixtureNetworkConnection,
   account: E2EFixtureSigner,
   token: ConfidentialERC20Readable,
   tokenAddress: string,
 ): Promise<bigint> {
   const balanceHandle = await token.balanceOf(account.address);
   return userDecryptEuint64Handle(
-    hardhatRuntimeEnvironment,
+    networkConnection,
     account,
     tokenAddress,
     balanceHandle,

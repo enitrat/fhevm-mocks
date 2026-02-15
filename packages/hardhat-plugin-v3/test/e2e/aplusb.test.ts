@@ -26,7 +26,7 @@ type APlusBContract = {
 describe("e2e AplusB", () => {
   it("decrypts uint8 add result as 80 + 123 = 203", async () => {
     await withE2EFixtureNetworkConnection(
-      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+      async ({ networkConnection }) => {
         const { alice, coprocessor } =
           await setupMockInfrastructure(networkConnection);
 
@@ -35,12 +35,12 @@ describe("e2e AplusB", () => {
           APlusBContract
         >("APlusB", alice);
         const { contract, contractAddress } = await deployInitializedE2EContract(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           contractFactory,
           "APlusB",
         );
 
-        const encryptedInputA = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
+        const encryptedInputA = networkConnection["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
         );
@@ -57,7 +57,7 @@ describe("e2e AplusB", () => {
           setA(hexlify(handleA), hexlify(encryptedValuesA["inputProof"])),
         );
 
-        const encryptedInputB = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
+        const encryptedInputB = networkConnection["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
         );

@@ -4,7 +4,13 @@ const initializeCliApiTaskAction: NewTaskActionFunction = async (
   _taskArgs,
   hre,
 ) => {
-  await hre.fhevm.initializeCLIApi();
+  const networkConnection = await hre["network"].connect();
+
+  try {
+    await networkConnection["fhevm"].initializeCLIApi();
+  } finally {
+    await networkConnection.close();
+  }
 };
 
 export default initializeCliApiTaskAction;

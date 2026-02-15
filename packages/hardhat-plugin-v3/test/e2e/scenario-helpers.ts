@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 
-import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
-
 import { isRecord } from "../../src/internal/type-guards.ts";
 
 type SignerWithAddress = {
@@ -11,6 +9,15 @@ type SignerWithAddress = {
 type E2EConnectionWithSigners<SignerType extends SignerWithAddress> = {
   readonly ["ethers"]: {
     getSigners(): Promise<readonly SignerType[]>;
+  };
+};
+
+type E2EConnectionWithFhevm = {
+  readonly ["fhevm"]: {
+    assertCoprocessorInitialized(
+      contractAddress: string,
+      contractName?: string,
+    ): Promise<void>;
   };
 };
 
@@ -153,7 +160,7 @@ type DeployableE2EContractFactory<ContractType extends DeployableE2EContract> = 
 export async function deployInitializedE2EContract<
   ContractType extends DeployableE2EContract,
 >(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
+  networkConnection: E2EConnectionWithFhevm,
   contractFactory: DeployableE2EContractFactory<ContractType>,
   contractName: string,
 ): Promise<{
@@ -164,7 +171,7 @@ export async function deployInitializedE2EContract<
   await contract.waitForDeployment();
 
   const contractAddress = await contract.getAddress();
-  await hardhatRuntimeEnvironment["fhevm"].assertCoprocessorInitialized(
+  await networkConnection["fhevm"].assertCoprocessorInitialized(
     contractAddress,
     contractName,
   );

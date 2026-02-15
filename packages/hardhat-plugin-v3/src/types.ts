@@ -129,7 +129,7 @@ export interface HardhatFhevmRuntimeDebugger {
 }
 
 /**
- * Runtime API injected into `hre.fhevm` by the plugin.
+ * Runtime API injected into `networkConnection.fhevm` by the plugin.
  */
 export interface HardhatFhevmRuntimeEnvironment {
   /**

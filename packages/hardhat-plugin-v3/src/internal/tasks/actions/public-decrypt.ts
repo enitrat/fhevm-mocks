@@ -14,16 +14,23 @@ const publicDecryptTaskAction: NewTaskActionFunction<PublicDecryptTaskArgs> = as
   const typeName = requireTaskOption(publicDecryptTaskArgs["type"], "type");
   const handle = requireTaskOption(publicDecryptTaskArgs["handle"], "handle");
 
-  const clearValue = await dispatchDecryptByType<bigint | boolean | string>(
-    typeName,
-    {
-      onEuint: async (fhevmType) => hre.fhevm.publicDecryptEuint(fhevmType, handle),
-      onEbool: async () => hre.fhevm.publicDecryptEbool(handle),
-      onEaddress: async () => hre.fhevm.publicDecryptEaddress(handle),
-    },
-  );
+  const networkConnection = await hre["network"].connect();
 
-  console.log(clearValue);
+  try {
+    const fhevm = networkConnection["fhevm"];
+    const clearValue = await dispatchDecryptByType<bigint | boolean | string>(
+      typeName,
+      {
+        onEuint: async (fhevmType) => fhevm.publicDecryptEuint(fhevmType, handle),
+        onEbool: async () => fhevm.publicDecryptEbool(handle),
+        onEaddress: async () => fhevm.publicDecryptEaddress(handle),
+      },
+    );
+
+    console.log(clearValue);
+  } finally {
+    await networkConnection.close();
+  }
 };
 
 export default publicDecryptTaskAction;

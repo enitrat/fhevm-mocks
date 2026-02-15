@@ -31,7 +31,7 @@ type TestACLContract = {
 describe("e2e TestACL", () => {
   it("enforces signer ownership for encrypted input with FHE ACL semantics and delegated increment", async () => {
     await withE2EFixtureNetworkConnection(
-      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+      async ({ networkConnection }) => {
         const { alice, coprocessor } =
           await setupMockInfrastructure(networkConnection);
         const bob = await getRequiredSignerAtIndex(networkConnection, 1);
@@ -41,7 +41,7 @@ describe("e2e TestACL", () => {
           TestACLContract
         >("TestACL", alice);
         const { contract, contractAddress } = await deployInitializedE2EContract(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           contractFactory,
           "TestACL",
         );
@@ -50,7 +50,7 @@ describe("e2e TestACL", () => {
         const encryptedCountBeforeIncrement = await getCount();
         assert.equal(encryptedCountBeforeIncrement, ZeroHash);
 
-        const encryptedInput = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
+        const encryptedInput = networkConnection["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
         );
@@ -75,7 +75,7 @@ describe("e2e TestACL", () => {
             encryptedCountAfterAliceIncrement,
             "Expected clear text value after Alice increment",
           );
-        const clearCountAfterAliceIncrementFromPlugin = await hardhatRuntimeEnvironment[
+        const clearCountAfterAliceIncrementFromPlugin = await networkConnection[
           "fhevm"
         ].userDecryptEuint(
           FhevmType.euint32,
@@ -114,7 +114,7 @@ describe("e2e TestACL", () => {
             encryptedCountAfterBobIncrement,
             "Expected clear text value after Bob delegated increment",
           );
-        const clearCountAlice = await hardhatRuntimeEnvironment[
+        const clearCountAlice = await networkConnection[
           "fhevm"
         ].userDecryptEuint(
           FhevmType.euint32,
@@ -122,7 +122,7 @@ describe("e2e TestACL", () => {
           contractAddress,
           alice,
         );
-        const clearCountBob = await hardhatRuntimeEnvironment[
+        const clearCountBob = await networkConnection[
           "fhevm"
         ].userDecryptEuint(
           FhevmType.euint32,

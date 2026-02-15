@@ -54,7 +54,7 @@ function assertIsRelayerPublicDecryptResponse(
 describe("e2e FHECounterPublicDecrypt", () => {
   it("verifies encrypted uint32 increment result as 123 via coprocessor query and exercises public decrypt plugin paths", async () => {
     await withE2EFixtureNetworkConnection(
-      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+      async ({ networkConnection }) => {
         const { alice, coprocessor, provider } =
           await setupMockInfrastructure(networkConnection);
 
@@ -63,7 +63,7 @@ describe("e2e FHECounterPublicDecrypt", () => {
           FHECounterPublicDecryptContract
         >("FHECounterPublicDecrypt", alice);
         const { contract, contractAddress } = await deployInitializedE2EContract(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           contractFactory,
           "FHECounterPublicDecrypt",
         );
@@ -71,7 +71,7 @@ describe("e2e FHECounterPublicDecrypt", () => {
         const encryptedCountBeforeIncrement = await contract.getCount();
         assert.equal(encryptedCountBeforeIncrement, ZeroHash);
 
-        const encryptedInput = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
+        const encryptedInput = networkConnection["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
         );
@@ -95,14 +95,14 @@ describe("e2e FHECounterPublicDecrypt", () => {
           encryptedCountAfterIncrement,
           "Expected clear text value for encrypted counter",
         );
-        const publicDecryptEuintResult = await hardhatRuntimeEnvironment[
+        const publicDecryptEuintResult = await networkConnection[
           "fhevm"
         ].publicDecryptEuint(FhevmType.euint32, encryptedCountAfterIncrement);
-        const publicDecryptResult = await hardhatRuntimeEnvironment["fhevm"].publicDecrypt(
+        const publicDecryptResult = await networkConnection["fhevm"].publicDecrypt(
           [encryptedCountAfterIncrement],
         );
 
-        const encryptedBoolInput = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
+        const encryptedBoolInput = networkConnection["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
         );
@@ -115,7 +115,7 @@ describe("e2e FHECounterPublicDecrypt", () => {
         );
         const encryptedBoolHandleHex = hexlify(encryptedBoolHandle);
 
-        const encryptedAddressInput = hardhatRuntimeEnvironment["fhevm"].createEncryptedInput(
+        const encryptedAddressInput = networkConnection["fhevm"].createEncryptedInput(
           contractAddress,
           alice.address,
         );
@@ -145,13 +145,13 @@ describe("e2e FHECounterPublicDecrypt", () => {
         const clearAddress = getAddress(
           `0x${BigInt(clearAddressHex).toString(16).padStart(40, "0")}`,
         );
-        const publicDecryptEboolResult = await hardhatRuntimeEnvironment[
+        const publicDecryptEboolResult = await networkConnection[
           "fhevm"
         ].publicDecryptEbool(encryptedBoolHandleHex);
-        const publicDecryptEaddressResult = await hardhatRuntimeEnvironment[
+        const publicDecryptEaddressResult = await networkConnection[
           "fhevm"
         ].publicDecryptEaddress(encryptedAddressHandleHex);
-        const publicDecryptBoolAndAddressResult = await hardhatRuntimeEnvironment[
+        const publicDecryptBoolAndAddressResult = await networkConnection[
           "fhevm"
         ].publicDecrypt([encryptedBoolHandleHex, encryptedAddressHandleHex]);
 

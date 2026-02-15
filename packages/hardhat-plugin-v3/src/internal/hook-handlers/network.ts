@@ -95,6 +95,12 @@ const newConnection: NetworkHooks["newConnection"] = async <
   ) => Promise<NetworkConnection<ChainTypeT>>,
 ): Promise<NetworkConnection<ChainTypeT>> => {
   const networkConnection = await next(context);
+  const fhevmEnvironment = getFhevmEnvironmentOrUndefined();
+  if (fhevmEnvironment === undefined) {
+    throw new HardhatFhevmError("FhevmEnvironment not initialized");
+  }
+
+  networkConnection["fhevm"] = fhevmEnvironment["externalFhevmApi"];
   syncLatestProvider(networkConnection);
 
   return networkConnection;

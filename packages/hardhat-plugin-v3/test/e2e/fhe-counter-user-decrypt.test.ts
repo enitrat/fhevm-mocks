@@ -29,7 +29,7 @@ type FHECounterUserDecryptContract = {
 describe("e2e FHECounterUserDecrypt", () => {
   it("verifies encrypted uint32 increments as 1 then 3 via coprocessor query and exercises user decrypt plugin paths", async () => {
     await withE2EFixtureNetworkConnection(
-      async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+      async ({ networkConnection }) => {
         const { alice, coprocessor } =
           await setupMockInfrastructure(networkConnection);
 
@@ -38,12 +38,12 @@ describe("e2e FHECounterUserDecrypt", () => {
           FHECounterUserDecryptContract
         >("FHECounterUserDecrypt", alice);
         const { contract, contractAddress } = await deployInitializedE2EContract(
-          hardhatRuntimeEnvironment,
+          networkConnection,
           contractFactory,
           "FHECounterUserDecrypt",
         );
 
-        const encryptedInputBuilderOne = hardhatRuntimeEnvironment[
+        const encryptedInputBuilderOne = networkConnection[
           "fhevm"
         ].createEncryptedInput(
           contractAddress,
@@ -57,7 +57,7 @@ describe("e2e FHECounterUserDecrypt", () => {
           "Expected first encrypted handle for first counter increment",
         );
 
-        const encryptedInputBuilderTwo = hardhatRuntimeEnvironment[
+        const encryptedInputBuilderTwo = networkConnection[
           "fhevm"
         ].createEncryptedInput(
           contractAddress,
@@ -105,7 +105,7 @@ describe("e2e FHECounterUserDecrypt", () => {
             "Expected clear text value after second increment",
           );
 
-        const clearCountAfterIncrementOne = await hardhatRuntimeEnvironment[
+        const clearCountAfterIncrementOne = await networkConnection[
           "fhevm"
         ].userDecryptEuint(
           FhevmType.euint32,
@@ -113,7 +113,7 @@ describe("e2e FHECounterUserDecrypt", () => {
           contractAddress,
           alice,
         );
-        const clearCountAfterIncrementTwo = await hardhatRuntimeEnvironment[
+        const clearCountAfterIncrementTwo = await networkConnection[
           "fhevm"
         ].userDecryptEuint(
           FhevmType.euint32,
@@ -122,8 +122,8 @@ describe("e2e FHECounterUserDecrypt", () => {
           alice,
         );
 
-        const keyPair = hardhatRuntimeEnvironment["fhevm"].generateKeypair();
-        const decryptedResults = await hardhatRuntimeEnvironment["fhevm"].userDecrypt({
+        const keyPair = networkConnection["fhevm"].generateKeypair();
+        const decryptedResults = await networkConnection["fhevm"].userDecrypt({
           handles: [
             {
               handle: encryptedCountAfterIncrementOne,
