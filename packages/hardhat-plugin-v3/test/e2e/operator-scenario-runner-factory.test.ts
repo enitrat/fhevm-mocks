@@ -5,6 +5,7 @@ import {
   createTypedOperatorScenarioRunnersForType,
   createTypedOperatorScenarioRunnersFromDependencies,
 } from "./operator-scenario-runner-factory.ts";
+import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import * as operatorScenarios from "./operator-scenarios.ts";
 import * as operatorTestDefinition from "./operator-test-definition.ts";
 
@@ -168,17 +169,83 @@ describe("operator scenario runner factory", () => {
     });
   });
 
-  it("creates the full production runner set", () => {
-    const runners = createTypedOperatorScenarioRunnersForType("euint8");
+  it("creates production runners with operatorType bound for all categories", async () => {
+    await withE2EFixtureNetworkConnection(async (fixtureContext) => {
+      const runners = createTypedOperatorScenarioRunnersForType("euint8");
+      const missingContractName = "MissingOperatorContract";
 
-    assert.equal(typeof runners["runBinaryEuintOperatorScenario"], "function");
-    assert.equal(
-      typeof runners["runScalarEuintUintOperatorScenario"],
-      "function",
-    );
-    assert.equal(typeof runners["runUnaryEuintOperatorScenario"], "function");
-    assert.equal(typeof runners["runSelectEuintOperatorScenario"], "function");
-    assert.equal(typeof runners["runBinaryEboolOperatorScenario"], "function");
+      const assertRejectsWithoutMissingTypeConfig = async (
+        operation: () => Promise<void>,
+      ): Promise<void> => {
+        await assert.rejects(operation, (error) => {
+          if (error instanceof Error === false) {
+            return false;
+          }
+
+          assert.equal(
+            /addOperandMethodName|resultMethodName/.test(error.message),
+            false,
+          );
+          return true;
+        });
+      };
+
+      await assertRejectsWithoutMissingTypeConfig(() =>
+        runners["runBinaryEuintOperatorScenario"]({
+          hardhatRuntimeEnvironment: fixtureContext["hardhatRuntimeEnvironment"],
+          networkConnection: fixtureContext["networkConnection"],
+          contractName: missingContractName,
+          operatorMethodName: "add_euint8_euint8",
+          leftOperand: 1n,
+          rightOperand: 2n,
+          expectedResult: 3n,
+        }),
+      );
+      await assertRejectsWithoutMissingTypeConfig(() =>
+        runners["runScalarEuintUintOperatorScenario"]({
+          hardhatRuntimeEnvironment: fixtureContext["hardhatRuntimeEnvironment"],
+          networkConnection: fixtureContext["networkConnection"],
+          contractName: missingContractName,
+          operatorMethodName: "div_euint8_uint8",
+          leftOperand: 8n,
+          rightOperand: 2n,
+          expectedResult: 4n,
+        }),
+      );
+      await assertRejectsWithoutMissingTypeConfig(() =>
+        runners["runUnaryEuintOperatorScenario"]({
+          hardhatRuntimeEnvironment: fixtureContext["hardhatRuntimeEnvironment"],
+          networkConnection: fixtureContext["networkConnection"],
+          contractName: missingContractName,
+          operatorMethodName: "not_euint8",
+          operand: 0n,
+          expectedResult: 255n,
+        }),
+      );
+      await assertRejectsWithoutMissingTypeConfig(() =>
+        runners["runSelectEuintOperatorScenario"]({
+          hardhatRuntimeEnvironment: fixtureContext["hardhatRuntimeEnvironment"],
+          networkConnection: fixtureContext["networkConnection"],
+          contractName: missingContractName,
+          operatorMethodName: "select_ebool_euint8_euint8",
+          controlOperand: true,
+          ifTrueOperand: 77n,
+          ifFalseOperand: 19n,
+          expectedResult: 77n,
+        }),
+      );
+      await assertRejectsWithoutMissingTypeConfig(() =>
+        runners["runBinaryEboolOperatorScenario"]({
+          hardhatRuntimeEnvironment: fixtureContext["hardhatRuntimeEnvironment"],
+          networkConnection: fixtureContext["networkConnection"],
+          contractName: missingContractName,
+          operatorMethodName: "eq_euint8_euint8",
+          leftOperand: 99n,
+          rightOperand: 99n,
+          expectedResult: true,
+        }),
+      );
+    });
   });
 });
 
