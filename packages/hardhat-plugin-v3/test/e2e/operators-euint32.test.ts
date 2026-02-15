@@ -1,10 +1,4 @@
-import {
-  runBinaryEboolOperatorScenario,
-  runBinaryEuintOperatorScenario,
-  runSelectEuintOperatorScenario,
-  runScalarEuintUintOperatorScenario,
-  runUnaryEuintOperatorScenario,
-} from "./operator-scenarios.ts";
+import { createTypedOperatorScenarioRunnersForType } from "./operator-scenario-runner-factory.ts";
 import {
   defineBinaryOperatorE2ETest,
   defineSelectEuintOperatorE2ETest,
@@ -15,70 +9,13 @@ const OPERATORS_EUINT32_SUITE_NAME = "e2e operators euint32" as const;
 const OPERATORS_EUINT32_CONTRACT_NAME = "TestOperatorsEuint32" as const;
 const OPERATOR_TYPE = "euint32" as const;
 
-type BinaryScenarioParams = Omit<
-  Parameters<typeof runBinaryEuintOperatorScenario>[0],
-  "operatorType"
->;
-
-type UnaryScenarioParams = Omit<
-  Parameters<typeof runUnaryEuintOperatorScenario>[0],
-  "operatorType"
->;
-
-type SelectScenarioParams = Omit<
-  Parameters<typeof runSelectEuintOperatorScenario>[0],
-  "operatorType"
->;
-
-type BinaryEboolScenarioParams = Omit<
-  Parameters<typeof runBinaryEboolOperatorScenario>[0],
-  "operatorType"
->;
-
-async function runBinaryEuint32OperatorScenario(
-  params: BinaryScenarioParams,
-): Promise<void> {
-  await runBinaryEuintOperatorScenario({
-    ...params,
-    operatorType: OPERATOR_TYPE,
-  });
-}
-
-async function runScalarEuint32Uint32OperatorScenario(
-  params: BinaryScenarioParams,
-): Promise<void> {
-  await runScalarEuintUintOperatorScenario({
-    ...params,
-    operatorType: OPERATOR_TYPE,
-  });
-}
-
-async function runUnaryEuint32OperatorScenario(
-  params: UnaryScenarioParams,
-): Promise<void> {
-  await runUnaryEuintOperatorScenario({
-    ...params,
-    operatorType: OPERATOR_TYPE,
-  });
-}
-
-async function runSelectEuint32OperatorScenario(
-  params: SelectScenarioParams,
-): Promise<void> {
-  await runSelectEuintOperatorScenario({
-    ...params,
-    operatorType: OPERATOR_TYPE,
-  });
-}
-
-async function runBinaryEboolFromEuint32OperatorScenario(
-  params: BinaryEboolScenarioParams,
-): Promise<void> {
-  await runBinaryEboolOperatorScenario({
-    ...params,
-    operatorType: OPERATOR_TYPE,
-  });
-}
+const {
+  runBinaryEuintOperatorScenario: runBinaryEuint32OperatorScenario,
+  runScalarEuintUintOperatorScenario: runScalarEuint32Uint32OperatorScenario,
+  runUnaryEuintOperatorScenario: runUnaryEuint32OperatorScenario,
+  runSelectEuintOperatorScenario: runSelectEuint32OperatorScenario,
+  runBinaryEboolOperatorScenario: runBinaryEboolFromEuint32OperatorScenario,
+} = createTypedOperatorScenarioRunnersForType(OPERATOR_TYPE);
 
 type Euint32OperatorScenario = {
   readonly testName: string;
