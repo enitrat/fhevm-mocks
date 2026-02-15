@@ -12,16 +12,11 @@ describe("hardhat plugin", () => {
     assert.match(indexModuleSource, /npmPackage:\s*"@fhevm\/hardhat-plugin-v3"/);
   });
 
-  it("declares config, hre, and network hook handlers", async () => {
+  it("declares hre and network hook handlers", async () => {
     const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
 
-    assert.match(indexModuleSource, /hookHandlers:\s*{\s*config:/s);
     assert.match(indexModuleSource, /hookHandlers:\s*{[\s\S]*\bhre:/s);
     assert.match(indexModuleSource, /hookHandlers:\s*{[\s\S]*\bnetwork:/s);
-    assert.match(
-      indexModuleSource,
-      /config:\s*\(\)\s*=>\s*import\("\.\/internal\/hook-handlers\/config\.js"\)/,
-    );
     assert.match(
       indexModuleSource,
       /hre:\s*\(\)\s*=>\s*import\("\.\/internal\/hook-handlers\/hre\.js"\)/,
