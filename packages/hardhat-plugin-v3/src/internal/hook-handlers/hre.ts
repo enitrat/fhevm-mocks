@@ -6,8 +6,9 @@ import type {
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import type { HardhatFhevmRuntimeEnvironment } from "../../types.js";
 
-interface FhevmEnvironmentLike {
+export interface FhevmEnvironmentLike {
   readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
+  handleEvmRevert?(newBlockNumber: number): Promise<void>;
 }
 
 type FhevmEnvironmentConstructor = new (

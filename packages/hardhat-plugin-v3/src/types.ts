@@ -1,9 +1,82 @@
-import type { FhevmHandleCoder, FhevmTypeEuint } from "@fhevm/mock-utils";
+import type {
+  CoprocessorConfig,
+  CoprocessorEvent,
+  FhevmHandleCoder,
+  FhevmPublicDecryptOptions,
+  FhevmTypeEuint,
+  FhevmUserDecryptOptions,
+} from "@fhevm/mock-utils";
+import type {
+  EventLog,
+  Interface,
+  Log,
+  Signer,
+  TransactionReceipt,
+} from "ethers";
 
 /**
  * Scalar values returned by mock FHE decrypt operations.
  */
 export type FhevmScalar = bigint | boolean | string;
+
+export type HardhatFhevmUserContext = Signer | string;
+
+export type HardhatFhevmTransactionHCUInfo = {
+  readonly totalCost: bigint;
+};
+
+export type HardhatFhevmKeypair = {
+  readonly publicKey: string;
+  readonly privateKey: string;
+};
+
+export type HardhatFhevmRelayerMetadata = {
+  readonly version: string;
+  readonly chainId: number;
+  readonly gatewayChainId: number;
+  readonly ACLAddress: string;
+  readonly CoprocessorAddress: string;
+  readonly KMSVerifierAddress: string;
+  readonly InputVerifierAddress: string;
+  readonly relayerSignerAddress: string;
+};
+
+export type HardhatFhevmParsedError = {
+  readonly shortMessage?: string;
+  readonly message?: string;
+  readonly type?: string;
+  readonly name?: string;
+};
+
+export type HardhatFhevmErrorLike = {
+  readonly message: string;
+  readonly shortMessage?: string;
+  readonly type?: string;
+  readonly name?: string;
+};
+
+export type HardhatFhevmUserDecryptHandleContractPair = {
+  readonly handle: string | Uint8Array;
+  readonly contractAddress: string;
+};
+
+export type HardhatFhevmUserDecryptRequest = {
+  readonly handles: readonly HardhatFhevmUserDecryptHandleContractPair[];
+  readonly privateKey: string;
+  readonly publicKey: string;
+  readonly signature: string;
+  readonly contractAddresses: readonly string[];
+  readonly userAddress: string;
+  readonly startTimestamp: string | number;
+  readonly durationDays: string | number;
+};
+
+export type HardhatFhevmUserDecryptEIP712 = {
+  readonly publicKey: string;
+  readonly contractAddresses: readonly string[];
+  readonly startTimestamp: string | number;
+  readonly durationDays: string | number;
+};
 
 /**
  * Builder used to pack clear values and produce encrypted handles + input proof.
@@ -75,13 +148,15 @@ export interface HardhatFhevmRuntimeEnvironment {
   /**
    * Parses coprocessor logs into plugin-specific events.
    */
-  parseCoprocessorEvents(logs: readonly unknown[] | null | undefined): readonly unknown[];
+  parseCoprocessorEvents(
+    logs: readonly (EventLog | Log)[] | null | undefined,
+  ): readonly CoprocessorEvent[];
   /**
    * Computes HCU usage for a transaction receipt.
    */
-  computeTransactionHCU(transactionReceipt: unknown): {
-    readonly totalCost: bigint;
-  };
+  computeTransactionHCU(
+    transactionReceipt: TransactionReceipt,
+  ): HardhatFhevmTransactionHCUInfo;
   /**
    * Verifies that the target contract has been initialized with a coprocessor.
    */
@@ -92,45 +167,28 @@ export interface HardhatFhevmRuntimeEnvironment {
   /**
    * Reads deployed coprocessor contract addresses for the target contract.
    */
-  getCoprocessorConfig(contractAddress: string): Promise<{
-    readonly ACLAddress: string;
-    readonly CoprocessorAddress: string;
-    readonly KMSVerifierAddress: string;
-  }>;
+  getCoprocessorConfig(contractAddress: string): Promise<CoprocessorConfig>;
   /**
    * Returns relayer metadata used for decryption and compatibility checks.
    */
-  getRelayerMetadata(): Promise<{
-    readonly version: string;
-    readonly chainId: number;
-    readonly gatewayChainId: number;
-    readonly ACLAddress: string;
-    readonly CoprocessorAddress: string;
-    readonly KMSVerifierAddress: string;
-    readonly InputVerifierAddress: string;
-    readonly relayerSignerAddress: string;
-  }>;
+  getRelayerMetadata(): Promise<HardhatFhevmRelayerMetadata>;
   /**
    * Builds chai matcher args for asserting custom fhevm contract errors.
    */
   revertedWithCustomErrorArgs(
     contractName: string,
     customErrorName: string,
-  ): readonly [{ readonly interface: unknown }, string];
+  ): readonly [{ readonly interface: Interface }, string];
   /**
    * Attempts to decode fhevm-specific errors into a readable structure.
    */
   tryParseFhevmError(
-    error: unknown,
+    error: HardhatFhevmErrorLike,
     options?: {
-      readonly encryptedInput?: unknown;
+      readonly encryptedInput?: HardhatFhevmEncryptedInput;
       readonly out?: "stderr" | "stdout" | "console";
     },
-  ): Promise<unknown | undefined>;
-  /**
-   * Synchronizes mock coprocessor state after an `evm_revert` snapshot restore.
-   */
-  handleEvmRevert(newBlockNumber: number): Promise<void>;
+  ): Promise<HardhatFhevmParsedError | undefined>;
   /**
    * Starts constructing encrypted input payloads for a contract and user.
    */
@@ -146,46 +204,41 @@ export interface HardhatFhevmRuntimeEnvironment {
     contractAddresses: readonly string[],
     startTimestamp: string | number,
     durationDays: string | number,
-  ): Record<string, unknown>;
+  ): HardhatFhevmUserDecryptEIP712;
   /**
    * Generates a keypair for mock relayer interactions.
    */
-  generateKeypair(): {
-    readonly publicKey: string;
-    readonly privateKey: string;
-  };
+  generateKeypair(): HardhatFhevmKeypair;
 
   /**
    * Decrypts user-scoped handles using relayer credentials.
    */
   userDecrypt(
-    handles: readonly unknown[],
-    privateKey: string,
-    publicKey: string,
-    signature: string,
-    contractAddresses: readonly string[],
-    userAddress: string,
-    startTimestamp: string | number,
-    durationDays: string | number,
+    userDecryptRequest: HardhatFhevmUserDecryptRequest,
   ): Promise<Record<string, FhevmScalar>>;
 
   /**
    * Decrypts public handles without user credentials.
    */
-  publicDecrypt(handles: readonly (string | Uint8Array)[]): Promise<readonly FhevmScalar[]>;
+  publicDecrypt(
+    handles: readonly (string | Uint8Array)[],
+  ): Promise<readonly FhevmScalar[]>;
   /**
    * Decrypts an encrypted boolean handle with user context.
    */
   userDecryptEbool(
     handleBytes32: string,
     contractAddress: string,
-    user: unknown,
-    options?: unknown,
+    user: HardhatFhevmUserContext,
+    options?: FhevmUserDecryptOptions,
   ): Promise<boolean>;
   /**
    * Decrypts an encrypted boolean handle without user context.
    */
-  publicDecryptEbool(handleBytes32: string, options?: unknown): Promise<boolean>;
+  publicDecryptEbool(
+    handleBytes32: string,
+    options?: FhevmPublicDecryptOptions,
+  ): Promise<boolean>;
   /**
    * Decrypts an encrypted unsigned integer handle with user context.
    */
@@ -193,8 +246,8 @@ export interface HardhatFhevmRuntimeEnvironment {
     fhevmType: FhevmTypeEuint,
     handleBytes32: string,
     contractAddress: string,
-    user: unknown,
-    options?: unknown,
+    user: HardhatFhevmUserContext,
+    options?: FhevmUserDecryptOptions,
   ): Promise<bigint>;
   /**
    * Decrypts an encrypted unsigned integer handle without user context.
@@ -202,7 +255,7 @@ export interface HardhatFhevmRuntimeEnvironment {
   publicDecryptEuint(
     fhevmType: FhevmTypeEuint,
     handleBytes32: string,
-    options?: unknown,
+    options?: FhevmPublicDecryptOptions,
   ): Promise<bigint>;
   /**
    * Decrypts an encrypted address handle with user context.
@@ -210,11 +263,14 @@ export interface HardhatFhevmRuntimeEnvironment {
   userDecryptEaddress(
     handleBytes32: string,
     contractAddress: string,
-    user: unknown,
-    options?: unknown,
+    user: HardhatFhevmUserContext,
+    options?: FhevmUserDecryptOptions,
   ): Promise<string>;
   /**
    * Decrypts an encrypted address handle without user context.
    */
-  publicDecryptEaddress(handleBytes32: string, options?: unknown): Promise<string>;
+  publicDecryptEaddress(
+    handleBytes32: string,
+    options?: FhevmPublicDecryptOptions,
+  ): Promise<string>;
 }

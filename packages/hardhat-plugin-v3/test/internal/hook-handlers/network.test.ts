@@ -197,11 +197,10 @@ describe("network hook handlers", () => {
     let handledBlockNumber: number | undefined;
 
     fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async handleEvmRevert(newBlockNumber) {
-          handledBlockNumber = newBlockNumber;
-        },
-      }),
+      externalFhevmApi: createMockFhevmApi(),
+      async handleEvmRevert(newBlockNumber) {
+        handledBlockNumber = newBlockNumber;
+      },
     };
 
     const actualResponse = await onRequest(

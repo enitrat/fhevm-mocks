@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import type { CoprocessorConfig } from "@fhevm/mock-utils";
 import { HardhatFhevmError } from "../../../../src/error.ts";
 import checkFhevmCompatibilityTaskAction from "../../../../src/internal/tasks/actions/check-fhevm-compatibility.ts";
 import {
@@ -31,7 +32,7 @@ describe("check-fhevm-compatibility task action", () => {
       ACLAddress: "0x0000000000000000000000000000000000000001",
       CoprocessorAddress: "0x0000000000000000000000000000000000000002",
       KMSVerifierAddress: "0x0000000000000000000000000000000000000003",
-    };
+    } as const satisfies CoprocessorConfig;
     let receivedAddress: string | undefined;
     const runtimeEnvironment = createTaskRuntimeEnvironment({
       async getCoprocessorConfig(requestedAddress) {

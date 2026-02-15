@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 
 const INDEX_MODULE_PATH = new URL("../src/index.ts", import.meta.url);
+const TYPES_MODULE_PATH = new URL("../src/types.ts", import.meta.url);
 
 describe("hardhat plugin", () => {
   it("declares expected plugin metadata", async () => {
@@ -50,5 +51,25 @@ describe("hardhat plugin", () => {
     const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
 
     assert.match(indexModuleSource, /export default hardhatPlugin;/);
+  });
+
+  it("re-exports hardhat fhevm error and task constants", async () => {
+    const indexModuleSource = await readFile(INDEX_MODULE_PATH, "utf8");
+
+    assert.match(
+      indexModuleSource,
+      /export\s*{\s*HardhatFhevmError\s*}\s*from\s*"\.\/error\.js";/,
+    );
+    assert.match(
+      indexModuleSource,
+      /export\s*\*\s*from\s*"\.\/task-names\.js";/,
+    );
+  });
+
+  it("uses typed userDecrypt options and keeps handleEvmRevert internal", async () => {
+    const typesModuleSource = await readFile(TYPES_MODULE_PATH, "utf8");
+
+    assert.match(typesModuleSource, /userDecrypt\(\s*userDecryptRequest:/);
+    assert.doesNotMatch(typesModuleSource, /handleEvmRevert\(/);
   });
 });

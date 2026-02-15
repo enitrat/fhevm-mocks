@@ -21,7 +21,6 @@ const userDecryptTaskAction: NewTaskActionFunction<UserDecryptTaskArgs> = async 
     "contract",
   );
 
-  const userIdentity: unknown = user;
   const clearValue = await dispatchDecryptByType<bigint | boolean | string>(
     typeName,
     {
@@ -30,12 +29,12 @@ const userDecryptTaskAction: NewTaskActionFunction<UserDecryptTaskArgs> = async 
           fhevmType,
           handle,
           contractAddress,
-          userIdentity,
+          user,
         ),
       onEbool: async () =>
-        hre.fhevm.userDecryptEbool(handle, contractAddress, userIdentity),
+        hre.fhevm.userDecryptEbool(handle, contractAddress, user),
       onEaddress: async () =>
-        hre.fhevm.userDecryptEaddress(handle, contractAddress, userIdentity),
+        hre.fhevm.userDecryptEaddress(handle, contractAddress, user),
     },
   );
 

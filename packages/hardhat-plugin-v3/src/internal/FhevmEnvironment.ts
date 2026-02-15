@@ -28,6 +28,8 @@ import type {
   FhevmScalar,
   HardhatFhevmRuntimeDebugger,
   HardhatFhevmRuntimeEnvironment,
+  HardhatFhevmUserDecryptHandleContractPair,
+  HardhatFhevmUserDecryptRequest,
 } from "../types.js";
 import constants from "./constants.js";
 import { getActiveMockCoprocessor } from "./mock-coprocessor-context.js";
@@ -54,11 +56,6 @@ type Eip1193RequestArguments = {
 
 type Eip1193Provider = {
   request(args: Eip1193RequestArguments): Promise<unknown>;
-};
-
-type UserDecryptHandleContractPair = {
-  readonly handle: string | Uint8Array;
-  readonly contractAddress: string;
 };
 
 type BufferedEncryptedInputOperation =
@@ -96,7 +93,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isUserDecryptHandleContractPair(
   value: unknown,
-): value is UserDecryptHandleContractPair {
+): value is HardhatFhevmUserDecryptHandleContractPair {
   if (isRecord(value) === false) {
     return false;
   }
@@ -654,6 +651,8 @@ function toPublicDecryptScalar(
 export class FhevmEnvironment {
   public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 
+  public async handleEvmRevert(_newBlockNumber: number): Promise<void> {}
+
   public constructor(hardhatRuntimeEnvironment: HardhatRuntimeEnvironment) {
     const debuggerApi: HardhatFhevmRuntimeDebugger = {
       createHandleCoder() {
@@ -732,7 +731,6 @@ export class FhevmEnvironment {
       async tryParseFhevmError() {
         return undefined;
       },
-      async handleEvmRevert() {},
       createEncryptedInput(contractAddress: string, userAddress: string) {
         if (isAddress(contractAddress) === false) {
           throw new HardhatFhevmError(
@@ -838,16 +836,10 @@ export class FhevmEnvironment {
         };
       },
       async userDecrypt(
-        handles,
-        _privateKey,
-        _publicKey,
-        _signature,
-        _contractAddresses,
-        _userAddress,
-        _startTimestamp,
-        _durationDays,
+        userDecryptRequest: HardhatFhevmUserDecryptRequest,
       ) {
         const decryptedResults: Record<string, FhevmScalar> = {};
+        const handles = userDecryptRequest["handles"];
 
         for (const [index, handleContractPair] of handles.entries()) {
           if (isUserDecryptHandleContractPair(handleContractPair) === false) {

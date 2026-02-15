@@ -22,6 +22,7 @@ import {
   setLatestProvider,
 } from "../provider-context.js";
 import { fhevmContext } from "./hre.js";
+import type { FhevmEnvironmentLike } from "./hre.js";
 
 const ETH_ESTIMATE_GAS_METHOD = "eth_estimateGas" as const;
 const ETH_SEND_TRANSACTION_METHOD = "eth_sendTransaction" as const;
@@ -32,7 +33,6 @@ const ZERO_HASH =
 const ESTIMATE_GAS_PERCENTAGE = 120n;
 const ONE_HUNDRED_PERCENT = 100n;
 const METHOD_GET_RELAYER_METADATA = "getRelayerMetadata" as const;
-const METHOD_HANDLE_EVM_REVERT = "handleEvmRevert" as const;
 
 type RelayerMetadataMethod = () => Promise<unknown>;
 type HandleEvmRevertMethod = (newBlockNumber: number) => Promise<unknown>;
@@ -281,15 +281,17 @@ async function handleRelayerV1UserDecryptRequest<
   }
 
   const decryptedResults = await fhevmApi.userDecrypt(
-      payload.handleContractPairs,
-      "",
-      payload.publicKey,
-      payload.signature,
-      [...payload.contractAddresses],
-      payload.userAddress,
-      payload.requestValidity.startTimestamp,
-      payload.requestValidity.durationDays,
-    );
+    {
+      handles: payload.handleContractPairs,
+      privateKey: "",
+      publicKey: payload.publicKey,
+      signature: payload.signature,
+      contractAddresses: [...payload.contractAddresses],
+      userAddress: payload.userAddress,
+      startTimestamp: payload.requestValidity.startTimestamp,
+      durationDays: payload.requestValidity.durationDays,
+    },
+  );
 
   const decryptedValues = payload.handleContractPairs.map((pair) => {
     const handle = pair["handle"];
@@ -711,9 +713,17 @@ function extractParsedErrorMessage(parsedError: unknown): string | undefined {
 function getFhevmApiOrUndefined(
   _context: HookContext,
 ): HardhatFhevmRuntimeEnvironment | undefined {
+  const fhevmEnvironment = getFhevmEnvironmentOrUndefined();
+  if (fhevmEnvironment === undefined) {
+    return undefined;
+  }
+
+  return fhevmEnvironment["externalFhevmApi"];
+}
+
+function getFhevmEnvironmentOrUndefined(): FhevmEnvironmentLike | undefined {
   try {
-    const fhevmEnvironment = fhevmContext["get"]();
-    return fhevmEnvironment["externalFhevmApi"];
+    return fhevmContext["get"]();
   } catch (error) {
     if (
       HardhatError.isHardhatError(
@@ -729,22 +739,22 @@ function getFhevmApiOrUndefined(
 }
 
 function getHandleEvmRevertMethodOrUndefined(
-  context: HookContext,
+  _context: HookContext,
 ):
   | HandleEvmRevertMethod
   | undefined {
-  const runtimeEnvironment: unknown = getFhevmApiOrUndefined(context);
-  if (isRecord(runtimeEnvironment) === false) {
+  const fhevmEnvironment = getFhevmEnvironmentOrUndefined();
+  if (fhevmEnvironment === undefined) {
     return undefined;
   }
 
-  const method = runtimeEnvironment[METHOD_HANDLE_EVM_REVERT];
-  if (typeof method !== "function") {
+  const handleEvmRevert = fhevmEnvironment["handleEvmRevert"];
+  if (typeof handleEvmRevert !== "function") {
     return undefined;
   }
 
   return async (newBlockNumber) =>
-    method.call(runtimeEnvironment, newBlockNumber);
+    handleEvmRevert.call(fhevmEnvironment, newBlockNumber);
 }
 
 async function queryCurrentBlockNumber<ChainTypeT extends ChainType | string>(

@@ -1,4 +1,5 @@
 import { FhevmHandleCoder } from "@fhevm/mock-utils";
+import { Interface } from "ethers";
 
 import type { HardhatFhevmRuntimeEnvironment } from "../../src/types.ts";
 
@@ -60,12 +61,11 @@ export function createMockFhevmApi(
       return DEFAULT_RELAYER_METADATA;
     },
     revertedWithCustomErrorArgs(_contractName: string, customErrorName: string) {
-      return [{ interface: {} }, customErrorName] as const;
+      return [{ interface: new Interface([]) }, customErrorName] as const;
     },
     async tryParseFhevmError() {
       return undefined;
     },
-    async handleEvmRevert() {},
     createEncryptedInput() {
       const builder = {
         add8() {
@@ -102,8 +102,18 @@ export function createMockFhevmApi(
 
       return builder;
     },
-    createEIP712() {
-      return {};
+    createEIP712(
+      publicKey,
+      contractAddresses,
+      startTimestamp,
+      durationDays,
+    ) {
+      return {
+        publicKey,
+        contractAddresses,
+        startTimestamp,
+        durationDays,
+      };
     },
     generateKeypair() {
       return {
@@ -111,7 +121,7 @@ export function createMockFhevmApi(
         privateKey: ZERO_PRIVATE_KEY,
       };
     },
-    async userDecrypt() {
+    async userDecrypt(_userDecryptRequest) {
       return {};
     },
     async publicDecrypt() {

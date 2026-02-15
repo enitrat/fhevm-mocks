@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import type { MockCoprocessor } from "@fhevm/mock-utils";
 import { FhevmType } from "@fhevm/mock-utils";
 import { getAddress } from "ethers";
+import type { TransactionReceipt } from "ethers";
 import { FhevmEnvironment } from "../../src/internal/FhevmEnvironment.ts";
 import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
 import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
@@ -76,19 +77,35 @@ describe("FhevmEnvironment", () => {
     const fhevmApi = fhevmEnvironment.externalFhevmApi;
     assert.equal(fhevmApi.isMock, true);
     assert.deepEqual(fhevmApi.parseCoprocessorEvents(undefined), []);
-    assert.deepEqual(fhevmApi.computeTransactionHCU(undefined), {
+    assert.deepEqual(
+      fhevmApi.computeTransactionHCU(
+        undefined as unknown as TransactionReceipt,
+      ),
+      {
       totalCost: 0n,
-    });
+      },
+    );
 
     await assert.doesNotReject(fhevmApi.initializeCLIApi());
-    await assert.doesNotReject(fhevmApi.userDecrypt([], "", "", "", [], "", "", ""));
+    await assert.doesNotReject(
+      fhevmApi.userDecrypt({
+        handles: [],
+        privateKey: "",
+        publicKey: "",
+        signature: "",
+        contractAddresses: [],
+        userAddress: "",
+        startTimestamp: "",
+        durationDays: "",
+      }),
+    );
     await assert.doesNotReject(fhevmApi.publicDecrypt([]));
     await assert.doesNotReject(fhevmApi.assertCoprocessorInitialized(ZERO_ADDRESS));
     await assert.doesNotReject(fhevmApi.getCoprocessorConfig(ZERO_ADDRESS));
     await assert.doesNotReject(fhevmApi.getRelayerMetadata());
     await assert.doesNotReject(fhevmApi.tryParseFhevmError(new Error("test")));
     await assert.rejects(
-      fhevmApi.userDecryptEbool(ZERO_ADDRESS, ZERO_ADDRESS, {}),
+      fhevmApi.userDecryptEbool(ZERO_ADDRESS, ZERO_ADDRESS, ZERO_ADDRESS),
       /Invalid encrypted handle/,
     );
     await assert.rejects(
@@ -100,11 +117,16 @@ describe("FhevmEnvironment", () => {
       /Invalid encrypted handle/,
     );
     await assert.rejects(
-      fhevmApi.userDecryptEuint(FhevmType.euint8, ZERO_ADDRESS, ZERO_ADDRESS, {}),
+      fhevmApi.userDecryptEuint(
+        FhevmType.euint8,
+        ZERO_ADDRESS,
+        ZERO_ADDRESS,
+        ZERO_ADDRESS,
+      ),
       /Unable to access a network provider|No decrypted value found/,
     );
     await assert.rejects(
-      fhevmApi.userDecryptEaddress(ZERO_ADDRESS, ZERO_ADDRESS, {}),
+      fhevmApi.userDecryptEaddress(ZERO_ADDRESS, ZERO_ADDRESS, ZERO_ADDRESS),
       /Invalid encrypted handle/,
     );
     await assert.rejects(
@@ -151,22 +173,26 @@ describe("FhevmEnvironment", () => {
           FhevmType.euint32,
           SAMPLE_EUINT32_HANDLE,
           ZERO_ADDRESS,
-          {},
+          ZERO_ADDRESS,
         ),
         123n,
       );
       assert.equal(
-        await fhevmApi.userDecryptEbool(eboolHandle, ZERO_ADDRESS, {}),
+        await fhevmApi.userDecryptEbool(eboolHandle, ZERO_ADDRESS, ZERO_ADDRESS),
         true,
       );
       assert.equal(
-        await fhevmApi.userDecryptEaddress(eaddressHandle, ZERO_ADDRESS, {}),
+        await fhevmApi.userDecryptEaddress(
+          eaddressHandle,
+          ZERO_ADDRESS,
+          ZERO_ADDRESS,
+        ),
         expectedAddress,
       );
 
       assert.deepEqual(
-        await fhevmApi.userDecrypt(
-          [
+        await fhevmApi.userDecrypt({
+          handles: [
             {
               handle: eboolHandle,
               contractAddress: ZERO_ADDRESS,
@@ -176,14 +202,14 @@ describe("FhevmEnvironment", () => {
               contractAddress: ZERO_ADDRESS,
             },
           ],
-          "",
-          "",
-          "",
-          [ZERO_ADDRESS],
-          ZERO_ADDRESS,
-          "0",
-          "1",
-        ),
+          privateKey: "",
+          publicKey: "",
+          signature: "",
+          contractAddresses: [ZERO_ADDRESS],
+          userAddress: ZERO_ADDRESS,
+          startTimestamp: "0",
+          durationDays: "1",
+        }),
         {
           [eboolHandle]: true,
           [eaddressHandle]: expectedAddress,

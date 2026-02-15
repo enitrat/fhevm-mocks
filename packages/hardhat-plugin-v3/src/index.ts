@@ -15,5 +15,7 @@ const hardhatPlugin: HardhatPlugin = {
 };
 
 export type * from "./types.js";
+export { HardhatFhevmError } from "./error.js";
+export * from "./task-names.js";
 
 export default hardhatPlugin;

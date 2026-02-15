@@ -123,8 +123,8 @@ describe("e2e FHECounterUserDecrypt", () => {
         );
 
         const keyPair = hardhatRuntimeEnvironment["fhevm"].generateKeypair();
-        const decryptedResults = await hardhatRuntimeEnvironment["fhevm"].userDecrypt(
-          [
+        const decryptedResults = await hardhatRuntimeEnvironment["fhevm"].userDecrypt({
+          handles: [
             {
               handle: encryptedCountAfterIncrementOne,
               contractAddress,
@@ -134,14 +134,14 @@ describe("e2e FHECounterUserDecrypt", () => {
               contractAddress,
             },
           ],
-          keyPair["privateKey"],
-          keyPair["publicKey"],
-          ZeroHash,
-          [contractAddress],
-          alice.address,
-          Date.now().toString(),
-          365,
-        );
+          privateKey: keyPair["privateKey"],
+          publicKey: keyPair["publicKey"],
+          signature: ZeroHash,
+          contractAddresses: [contractAddress],
+          userAddress: alice.address,
+          startTimestamp: Date.now().toString(),
+          durationDays: 365,
+        });
 
         assert.equal(clearCountAfterIncrementOneFromCoprocessor, 1n);
         assert.equal(clearCountAfterIncrementTwoFromCoprocessor, 3n);
