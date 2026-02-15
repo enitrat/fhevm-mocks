@@ -19,17 +19,29 @@ import type {
  */
 export type FhevmScalar = bigint | boolean | string;
 
+/**
+ * User identity accepted by decrypt methods.
+ */
 export type HardhatFhevmUserContext = Signer | string;
 
+/**
+ * Hardware compute-unit accounting summary for a transaction.
+ */
 export type HardhatFhevmTransactionHCUInfo = {
   readonly totalCost: bigint;
 };
 
+/**
+ * Relayer keypair used for signing user decrypt payloads.
+ */
 export type HardhatFhevmKeypair = {
   readonly publicKey: string;
   readonly privateKey: string;
 };
 
+/**
+ * Relayer metadata returned by the mock runtime.
+ */
 export type HardhatFhevmRelayerMetadata = {
   readonly version: string;
   readonly chainId: number;
@@ -41,6 +53,9 @@ export type HardhatFhevmRelayerMetadata = {
   readonly relayerSignerAddress: string;
 };
 
+/**
+ * Parsed contract error details produced by fhevm error decoding.
+ */
 export type HardhatFhevmParsedError = {
   readonly shortMessage?: string;
   readonly message?: string;
@@ -48,6 +63,9 @@ export type HardhatFhevmParsedError = {
   readonly name?: string;
 };
 
+/**
+ * Minimum error shape required for plugin-side parsing.
+ */
 export type HardhatFhevmErrorLike = {
   readonly message: string;
   readonly shortMessage?: string;
@@ -55,11 +73,17 @@ export type HardhatFhevmErrorLike = {
   readonly name?: string;
 };
 
+/**
+ * Handle/contract tuple consumed by user decrypt requests.
+ */
 export type HardhatFhevmUserDecryptHandleContractPair = {
   readonly handle: string | Uint8Array;
   readonly contractAddress: string;
 };
 
+/**
+ * Full payload passed to the relayer-backed user decrypt endpoint.
+ */
 export type HardhatFhevmUserDecryptRequest = {
   readonly handles: readonly HardhatFhevmUserDecryptHandleContractPair[];
   readonly privateKey: string;
@@ -71,6 +95,9 @@ export type HardhatFhevmUserDecryptRequest = {
   readonly durationDays: string | number;
 };
 
+/**
+ * Typed data payload used to build relayer signatures for user decrypt.
+ */
 export type HardhatFhevmUserDecryptEIP712 = {
   readonly publicKey: string;
   readonly contractAddresses: readonly string[];
@@ -82,14 +109,41 @@ export type HardhatFhevmUserDecryptEIP712 = {
  * Builder used to pack clear values and produce encrypted handles + input proof.
  */
 export interface HardhatFhevmEncryptedInput {
+  /**
+   * Appends an 8-bit unsigned integer input.
+   */
   add8(value: number | bigint): HardhatFhevmEncryptedInput;
+  /**
+   * Appends a 16-bit unsigned integer input.
+   */
   add16(value: number | bigint): HardhatFhevmEncryptedInput;
+  /**
+   * Appends a 32-bit unsigned integer input.
+   */
   add32(value: number | bigint): HardhatFhevmEncryptedInput;
+  /**
+   * Appends a 64-bit unsigned integer input.
+   */
   add64(value: number | bigint): HardhatFhevmEncryptedInput;
+  /**
+   * Appends a 128-bit unsigned integer input.
+   */
   add128(value: number | bigint): HardhatFhevmEncryptedInput;
+  /**
+   * Appends a 256-bit unsigned integer input.
+   */
   add256(value: number | bigint): HardhatFhevmEncryptedInput;
+  /**
+   * Appends a boolean input.
+   */
   addBool(value: number | bigint | boolean): HardhatFhevmEncryptedInput;
+  /**
+   * Appends an address input.
+   */
   addAddress(value: string): HardhatFhevmEncryptedInput;
+  /**
+   * Encrypts all queued inputs and returns handles with the corresponding proof.
+   */
   encrypt(): Promise<{
     readonly handles: readonly Uint8Array[];
     readonly inputProof: Uint8Array;
