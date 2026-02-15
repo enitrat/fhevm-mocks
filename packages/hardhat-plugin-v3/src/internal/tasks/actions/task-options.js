@@ -1,1 +1,1 @@
-export { requireTaskOption } from "./task-options.ts";
+export { dispatchDecryptByType, requireTaskOption } from "./task-options.ts";

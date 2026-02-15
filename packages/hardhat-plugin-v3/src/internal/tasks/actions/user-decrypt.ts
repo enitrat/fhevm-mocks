@@ -1,13 +1,6 @@
-import {
-  isFhevmEaddress,
-  isFhevmEbool,
-  isFhevmEuint,
-  tryParseFhevmType,
-} from "@fhevm/mock-utils";
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
 
-import { HardhatFhevmError } from "../../../error.js";
-import { requireTaskOption } from "./task-options.js";
+import { dispatchDecryptByType, requireTaskOption } from "./task-options.js";
 
 type UserDecryptTaskArgs = {
   readonly type: string | undefined;
@@ -28,45 +21,25 @@ const userDecryptTaskAction: NewTaskActionFunction<UserDecryptTaskArgs> = async 
     "contract",
   );
 
-  const fhevmType = tryParseFhevmType(typeName);
-  if (fhevmType === undefined) {
-    throw new HardhatFhevmError(`Unknown FHE type '${typeName}'.`);
-  }
-
   const userIdentity: unknown = user;
+  const clearValue = await dispatchDecryptByType<bigint | boolean | string>(
+    typeName,
+    {
+      onEuint: async (fhevmType) =>
+        hre.fhevm.userDecryptEuint(
+          fhevmType,
+          handle,
+          contractAddress,
+          userIdentity,
+        ),
+      onEbool: async () =>
+        hre.fhevm.userDecryptEbool(handle, contractAddress, userIdentity),
+      onEaddress: async () =>
+        hre.fhevm.userDecryptEaddress(handle, contractAddress, userIdentity),
+    },
+  );
 
-  if (isFhevmEuint(fhevmType)) {
-    const clearValue = await hre.fhevm.userDecryptEuint(
-      fhevmType,
-      handle,
-      contractAddress,
-      userIdentity,
-    );
-    console.log(clearValue);
-    return;
-  }
-
-  if (isFhevmEbool(fhevmType)) {
-    const clearValue = await hre.fhevm.userDecryptEbool(
-      handle,
-      contractAddress,
-      userIdentity,
-    );
-    console.log(clearValue);
-    return;
-  }
-
-  if (isFhevmEaddress(fhevmType)) {
-    const clearValue = await hre.fhevm.userDecryptEaddress(
-      handle,
-      contractAddress,
-      userIdentity,
-    );
-    console.log(clearValue);
-    return;
-  }
-
-  throw new HardhatFhevmError(`Unsupported FHE type '${typeName}'.`);
+  console.log(clearValue);
 };
 
 export default userDecryptTaskAction;
