@@ -9,10 +9,11 @@ import { ZeroHash, hexlify } from "ethers";
 import {
   withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
-import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
+  getRequiredActiveMockCoprocessor,
+  getRequiredFirstSigner,
   getRequiredMethod,
   queryRequiredClearTextBigInt,
   type WaitableTransaction,
@@ -30,8 +31,8 @@ describe("e2e FHECounterUserDecrypt", () => {
   it("verifies encrypted uint32 increments as 1 then 3 via coprocessor query and exercises user decrypt plugin paths", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ networkConnection }) => {
-        const { alice, coprocessor } =
-          await setupMockInfrastructure(networkConnection);
+        const alice = await getRequiredFirstSigner(networkConnection);
+        const coprocessor = getRequiredActiveMockCoprocessor();
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
           [],

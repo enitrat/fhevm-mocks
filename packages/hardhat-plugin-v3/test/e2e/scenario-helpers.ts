@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 
+import type { MockCoprocessor } from "@fhevm/mock-utils";
+
+import { getActiveMockCoprocessor } from "../../src/testing.ts";
 import { isRecord } from "../../src/internal/type-guards.ts";
 
 type SignerWithAddress = {
@@ -209,4 +212,19 @@ export async function getRequiredFirstSigner<SignerType extends SignerWithAddres
   networkConnection: E2EConnectionWithSigners<SignerType>,
 ): Promise<SignerType> {
   return getRequiredSignerAtIndex(networkConnection, 0);
+}
+
+/**
+ * Returns the active mock coprocessor and throws when it is not initialized.
+ */
+export function getRequiredActiveMockCoprocessor(): MockCoprocessor {
+  const activeMockCoprocessor = getActiveMockCoprocessor();
+
+  if (activeMockCoprocessor === undefined) {
+    throw new Error(
+      "Expected active mock coprocessor. Ensure the network connection was created through the plugin.",
+    );
+  }
+
+  return activeMockCoprocessor;
 }

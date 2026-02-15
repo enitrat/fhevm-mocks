@@ -5,10 +5,11 @@ import { FhevmType } from "@fhevm/mock-utils";
 import { ZeroHash, hexlify } from "ethers";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
+  getRequiredActiveMockCoprocessor,
+  getRequiredFirstSigner,
   getRequiredMethod,
   getRequiredSignerAtIndex,
   queryRequiredClearTextBigInt,
@@ -32,8 +33,8 @@ describe("e2e TestACL", () => {
   it("enforces signer ownership for encrypted input with FHE ACL semantics and delegated increment", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ networkConnection }) => {
-        const { alice, coprocessor } =
-          await setupMockInfrastructure(networkConnection);
+        const alice = await getRequiredFirstSigner(networkConnection);
+        const coprocessor = getRequiredActiveMockCoprocessor();
         const bob = await getRequiredSignerAtIndex(networkConnection, 1);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<

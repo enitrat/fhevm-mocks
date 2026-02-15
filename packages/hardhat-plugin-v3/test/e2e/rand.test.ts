@@ -7,9 +7,9 @@ import {
   type E2EFixtureNetworkConnection,
   withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
-import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import {
   deployInitializedE2EContract,
+  getRequiredFirstSigner,
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
@@ -71,7 +71,7 @@ async function withDeployedRandContract(
 ): Promise<void> {
   await withE2EFixtureNetworkConnection(
     async ({ networkConnection }) => {
-      const { alice } = await setupMockInfrastructure(networkConnection);
+      const alice = await getRequiredFirstSigner(networkConnection);
 
       const contractFactory = await networkConnection["ethers"].getContractFactory<
         [],

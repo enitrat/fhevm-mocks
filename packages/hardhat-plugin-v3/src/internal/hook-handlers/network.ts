@@ -14,6 +14,7 @@ import { relayer } from "@fhevm/mock-utils";
 import { HardhatFhevmError } from "../../error.js";
 import type { HardhatFhevmRuntimeEnvironment } from "../../types.js";
 import { getActiveMockCoprocessor } from "../mock-coprocessor-context.js";
+import { ensureMockInfrastructure } from "../mock-infrastructure.js";
 import {
   clearLatestProvider,
   setLatestProvider,
@@ -86,25 +87,77 @@ export default async function networkHookHandlersFactory(): Promise<
   };
 }
 
-const newConnection: NetworkHooks["newConnection"] = async <
-  ChainTypeT extends ChainType | string,
->(
-  context: HookContext,
-  next: (
-    nextContext: HookContext,
-  ) => Promise<NetworkConnection<ChainTypeT>>,
-): Promise<NetworkConnection<ChainTypeT>> => {
-  const networkConnection = await next(context);
-  const fhevmEnvironment = getFhevmEnvironmentOrUndefined();
-  if (fhevmEnvironment === undefined) {
-    throw new HardhatFhevmError("FhevmEnvironment not initialized");
+const newConnection: NetworkHooks["newConnection"] =
+  createNewConnectionHookHandler(ensureMockInfrastructure);
+
+export function createNewConnectionHookHandler(
+  ensureConnectionInfrastructure: (
+    provider: NetworkConnection<ChainType>["provider"],
+    dependenciesOverrides?: Parameters<typeof ensureMockInfrastructure>[1],
+  ) => Promise<unknown>,
+): NetworkHooks["newConnection"] {
+  return async <ChainTypeT extends ChainType | string>(
+    context: HookContext,
+    next: (
+      nextContext: HookContext,
+    ) => Promise<NetworkConnection<ChainTypeT>>,
+  ): Promise<NetworkConnection<ChainTypeT>> => {
+    const networkConnection = await next(context);
+    const fhevmEnvironment = getFhevmEnvironmentOrUndefined();
+    if (fhevmEnvironment === undefined) {
+      throw new HardhatFhevmError("FhevmEnvironment not initialized");
+    }
+
+    await ensureConnectionInfrastructure(
+      networkConnection["provider"],
+      getMockInfrastructureDependenciesOverrides(networkConnection),
+    );
+
+    networkConnection["fhevm"] = fhevmEnvironment["externalFhevmApi"];
+    syncLatestProvider(networkConnection);
+
+    return networkConnection;
+  };
+}
+
+type EthersProviderLike = {
+  getSigner(index: number): Promise<{
+    getAddress(): Promise<string>;
+  }>;
+};
+
+function isEthersProviderLike(
+  value: unknown,
+): value is EthersProviderLike {
+  if (isRecord(value) === false) {
+    return false;
   }
 
-  networkConnection["fhevm"] = fhevmEnvironment["externalFhevmApi"];
-  syncLatestProvider(networkConnection);
+  const getSigner = value["getSigner"];
+  return typeof getSigner === "function";
+}
 
-  return networkConnection;
-};
+function getMockInfrastructureDependenciesOverrides<
+  ChainTypeT extends ChainType | string,
+>(
+  networkConnection: NetworkConnection<ChainTypeT>,
+): Parameters<typeof ensureMockInfrastructure>[1] {
+  const ethersCandidate = networkConnection["ethers"];
+  if (isRecord(ethersCandidate) === false) {
+    return {};
+  }
+
+  const ethersProviderCandidate = ethersCandidate["provider"];
+  if (isEthersProviderLike(ethersProviderCandidate) === false) {
+    return {};
+  }
+
+  return {
+    createReadonlyProvider() {
+      return ethersProviderCandidate;
+    },
+  };
+}
 
 const onRequest: NetworkHooks["onRequest"] = async <
   ChainTypeT extends ChainType | string,

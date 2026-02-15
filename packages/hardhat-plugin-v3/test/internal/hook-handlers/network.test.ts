@@ -17,8 +17,11 @@ import { createHookContext } from "./fixtures.ts";
 
 import { HardhatFhevmError } from "../../../src/error.ts";
 import { fhevmContext } from "../../../src/internal/hook-handlers/hre.ts";
-import networkHookHandlersFactory from "../../../src/internal/hook-handlers/network.ts";
+import networkHookHandlersFactory, {
+  createNewConnectionHookHandler,
+} from "../../../src/internal/hook-handlers/network.ts";
 import { setActiveMockCoprocessor } from "../../../src/internal/mock-coprocessor-context.ts";
+import { isRecord } from "../../../src/internal/type-guards.ts";
 
 describe("network hook handlers", () => {
   afterEach(() => {
@@ -66,6 +69,58 @@ describe("network hook handlers", () => {
     assert.equal(actualConnection["fhevm"], expectedFhevmApi);
   });
 
+  it("invokes mock infrastructure setup with the new connection provider", async () => {
+    const hookContext = createHookContext();
+    const expectedConnection = createNetworkConnection<"generic">();
+    const expectedFhevmApi = createMockFhevmApi();
+    const expectedEthersProvider = {
+      async getSigner() {
+        return {
+          async getAddress() {
+            return "0x0000000000000000000000000000000000000001";
+          },
+        };
+      },
+    } as unknown as NetworkConnection<"generic">["ethers"]["provider"];
+    expectedConnection["ethers"] = {
+      provider: expectedEthersProvider,
+    } as NetworkConnection<"generic">["ethers"];
+    let infrastructureSetupCount = 0;
+    let setupProvider:
+      | NetworkConnection<"generic">["provider"]
+      | undefined;
+    let setupDependencies: unknown;
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: expectedFhevmApi,
+    };
+
+    const newConnection = createNewConnectionHookHandler(
+      async (provider, dependenciesOverrides): Promise<void> => {
+        infrastructureSetupCount += 1;
+        setupProvider = provider;
+        setupDependencies = dependenciesOverrides;
+      },
+    );
+
+    const actualConnection = await newConnection(
+      hookContext,
+      async () => expectedConnection,
+    );
+
+    assert.equal(actualConnection, expectedConnection);
+    assert.equal(infrastructureSetupCount, 1);
+    assert.equal(setupProvider, expectedConnection["provider"]);
+    assert.equal(
+      typeof (
+        isRecord(setupDependencies)
+          ? setupDependencies["createReadonlyProvider"]
+          : undefined
+      ),
+      "function",
+    );
+  });
+
   it("propagates newConnection errors from next handler", async () => {
     const { newConnection } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
@@ -82,6 +137,29 @@ describe("network hook handlers", () => {
         assert.equal(error, expectedError);
         return true;
       },
+    );
+  });
+
+  it("propagates mock infrastructure setup errors from newConnection", async () => {
+    const hookContext = createHookContext();
+    const expectedError = new Error("mock infrastructure setup failed");
+    const newConnection = createNewConnectionHookHandler(
+      async (): Promise<void> => {
+        throw expectedError;
+      },
+    );
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi(),
+    };
+
+    await assert.rejects(
+      newConnection(
+        hookContext,
+        async (): Promise<NetworkConnection<"generic">> =>
+          createNetworkConnection<"generic">(),
+      ),
+      expectedError,
     );
   });
 

@@ -16,17 +16,15 @@ import {
   type E2EFixtureNetworkConnection,
   withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
-import {
-  LOCAL_ACL_ADDRESS,
-  setupMockInfrastructure,
-} from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
+  getRequiredFirstSigner,
   getRequiredSignerAtIndex,
   type WaitableTransaction,
   waitForWaitableTransactionReceipt,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
+import constants from "../../src/internal/constants.ts";
 import { isRecord } from "../../src/internal/type-guards.ts";
 
 const TOKEN_NAME = "Naraggara";
@@ -54,7 +52,7 @@ async function withConfidentialERC20Fixture(
 ): Promise<void> {
   await withE2EFixtureNetworkConnection(
     async ({ networkConnection }) => {
-      const { alice } = await setupMockInfrastructure(networkConnection);
+      const alice = await getRequiredFirstSigner(networkConnection);
       const bob = await getRequiredSignerAtIndex(networkConnection, 1);
       const carol = await getRequiredSignerAtIndex(networkConnection, 2);
       const { contract, contractAddress } = await deployConfidentialERC20Fixture(
@@ -294,7 +292,7 @@ async function assertUnauthorizedUserDecrypt(
   await assert.rejects(
     MockFhevmInstance.verifyUserACLPermissions(
       networkConnection["ethers"]["provider"],
-      LOCAL_ACL_ADDRESS,
+      constants.FHEVM_SOLIDITY_PACKAGE.LocalConfig.ACLAddress,
       [
         {
           handle: encryptedHandle,

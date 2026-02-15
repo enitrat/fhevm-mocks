@@ -7,14 +7,13 @@ import {
 import { hexlify } from "ethers";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
-import {
-  setupMockInfrastructure,
-} from "./mock-fhevm-infrastructure.ts";
 import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   type DeployableE2EContract,
   deployInitializedE2EContract,
+  getRequiredActiveMockCoprocessor,
+  getRequiredFirstSigner,
   getRequiredMethod,
   queryRequiredClearTextBigInt,
   waitForUnknownWaitableTransaction,
@@ -78,10 +77,10 @@ type BinaryOperatorScenarioExecution = {
   readonly networkConnection: E2EFixtureNetworkConnection;
   readonly contractAddress: string;
   readonly encryptedResult: string;
-  readonly coprocessor: Awaited<
-    ReturnType<typeof setupMockInfrastructure>
-  >["coprocessor"];
-  readonly alice: Awaited<ReturnType<typeof setupMockInfrastructure>>["alice"];
+  readonly coprocessor: ReturnType<typeof getRequiredActiveMockCoprocessor>;
+  readonly alice: Awaited<
+    ReturnType<E2EFixtureNetworkConnection["ethers"]["getSigners"]>
+  >[number];
 };
 
 type BinaryOperatorScenarioContext = {
@@ -218,8 +217,8 @@ async function prepareBinaryOperatorScenarioContext(
     networkConnection,
     contractName,
   } = params;
-  const { alice, coprocessor } =
-    await setupMockInfrastructure(networkConnection);
+  const alice = await getRequiredFirstSigner(networkConnection);
+  const coprocessor = getRequiredActiveMockCoprocessor();
 
   const contractFactory = await networkConnection["ethers"].getContractFactory<
     [],

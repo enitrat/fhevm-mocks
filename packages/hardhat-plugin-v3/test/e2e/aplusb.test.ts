@@ -4,10 +4,11 @@ import { describe, it } from "node:test";
 import { hexlify } from "ethers";
 
 import { withE2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
-import { setupMockInfrastructure } from "./mock-fhevm-infrastructure.ts";
 import { getRequiredArrayValue } from "./required-array-value.ts";
 import {
   deployInitializedE2EContract,
+  getRequiredActiveMockCoprocessor,
+  getRequiredFirstSigner,
   getRequiredMethod,
   queryRequiredClearTextBigInt,
   type WaitableTransaction,
@@ -27,8 +28,8 @@ describe("e2e AplusB", () => {
   it("decrypts uint8 add result as 80 + 123 = 203", async () => {
     await withE2EFixtureNetworkConnection(
       async ({ networkConnection }) => {
-        const { alice, coprocessor } =
-          await setupMockInfrastructure(networkConnection);
+        const alice = await getRequiredFirstSigner(networkConnection);
+        const coprocessor = getRequiredActiveMockCoprocessor();
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
           [],
