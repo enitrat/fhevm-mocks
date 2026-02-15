@@ -18,7 +18,7 @@ import {
   type WaitableTransaction,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
-import { isRecord } from "./type-guards.ts";
+import { isRecord } from "../../src/internal/type-guards.ts";
 
 type FHECounterPublicDecryptContract = {
   waitForDeployment(): Promise<unknown>;

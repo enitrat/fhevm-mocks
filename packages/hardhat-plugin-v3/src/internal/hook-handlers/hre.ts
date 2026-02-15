@@ -23,8 +23,6 @@ type FhevmEnvironmentModule = {
   readonly FhevmEnvironment: FhevmEnvironmentConstructor;
 };
 
-const UNINITIALIZED_FHEVM_ENVIRONMENT_MESSAGE =
-  "Unable to initialize HardhatFhevmRuntimeEnvironment" as const;
 const INVALID_FHEVM_ENVIRONMENT_EXPORT_MESSAGE =
   "Expected ../FhevmEnvironment.js to export FhevmEnvironment" as const;
 
@@ -36,17 +34,8 @@ function createAssertionError(message: string): HardhatError {
 
 export const fhevmContext: {
   fhevmEnv: FhevmEnvironmentLike | undefined;
-  get: () => FhevmEnvironmentLike;
 } = {
   fhevmEnv: undefined,
-  get: () => {
-    const fhevmEnvironment = fhevmContext["fhevmEnv"];
-    if (fhevmEnvironment === undefined) {
-      throw createAssertionError(UNINITIALIZED_FHEVM_ENVIRONMENT_MESSAGE);
-    }
-
-    return fhevmEnvironment;
-  },
 };
 
 const FHEVM_ENVIRONMENT_MODULE_PATH = "../FhevmEnvironment.js";

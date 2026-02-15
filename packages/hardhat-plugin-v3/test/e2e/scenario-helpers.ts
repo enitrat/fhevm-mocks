@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
-import { isRecord } from "./type-guards.ts";
+import { isRecord } from "../../src/internal/type-guards.ts";
 
 type SignerWithAddress = {
   readonly address: string;

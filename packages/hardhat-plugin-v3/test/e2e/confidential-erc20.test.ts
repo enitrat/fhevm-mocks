@@ -25,7 +25,7 @@ import {
   waitForWaitableTransactionReceipt,
   waitForWaitableTransaction,
 } from "./scenario-helpers.ts";
-import { isRecord } from "./type-guards.ts";
+import { isRecord } from "../../src/internal/type-guards.ts";
 
 const TOKEN_NAME = "Naraggara";
 const TOKEN_SYMBOL = "NARA";

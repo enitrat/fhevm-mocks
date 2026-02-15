@@ -21,7 +21,7 @@ import {
   getRequiredFirstSigner,
   waitForUnknownWaitableTransaction,
 } from "./scenario-helpers.ts";
-import { isRecord } from "./type-guards.ts";
+import { isRecord } from "../../src/internal/type-guards.ts";
 
 /**
  * ACL address expected by the local FHEVM executor fixture bytecode.

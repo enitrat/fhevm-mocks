@@ -9,7 +9,7 @@ import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
 import { clearActiveMockCoprocessor } from "../../src/testing.ts";
 import { getE2EFixtureConfigPath } from "./fixture-config-path.ts";
-import { isRecord } from "./type-guards.ts";
+import { isRecord } from "../../src/internal/type-guards.ts";
 
 let compileQueue: Promise<void> = Promise.resolve();
 const activeCompileLockDirectories = new Set<string>();

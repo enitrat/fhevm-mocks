@@ -8,7 +8,7 @@ import {
   compileE2EFixtureProject,
   createE2EFixtureHardhatRuntimeEnvironment,
 } from "./hre-bootstrap.ts";
-import { isRecord } from "./type-guards.ts";
+import { isRecord } from "../../src/internal/type-guards.ts";
 
 function getNodeErrorCode(error: unknown): string | undefined {
   if (isRecord(error) === false) {

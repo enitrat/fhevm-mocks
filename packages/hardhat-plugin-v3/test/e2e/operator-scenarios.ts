@@ -19,7 +19,7 @@ import {
   queryRequiredClearTextBigInt,
   waitForUnknownWaitableTransaction,
 } from "./scenario-helpers.ts";
-import { isRecord } from "./type-guards.ts";
+import { isRecord } from "../../src/internal/type-guards.ts";
 
 type BinaryEuint8OperatorContract = DeployableE2EContract &
   Record<string, unknown> & {

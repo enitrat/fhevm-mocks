@@ -155,17 +155,4 @@ describe("hre hook handlers", () => {
       expectedError,
     );
   });
-
-  it("throws when fhevm context is accessed before initialization", () => {
-    fhevmContext["fhevmEnv"] = undefined;
-
-    assert.throws(
-      () => fhevmContext["get"](),
-      (error: unknown): boolean =>
-        HardhatError.isHardhatError(
-          error,
-          HardhatError.ERRORS.CORE.INTERNAL.ASSERTION_ERROR,
-        ),
-    );
-  });
 });

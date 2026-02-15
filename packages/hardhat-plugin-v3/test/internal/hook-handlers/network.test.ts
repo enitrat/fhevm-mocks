@@ -691,42 +691,6 @@ describe("network hook handlers", () => {
     assert.equal(actualResponse, expectedResponse);
   });
 
-  it("does not rely on throwing context lookup for relayer metadata fallback", async () => {
-    const { onRequest } = await getNetworkHookHandlers();
-    const hookContext = createHookContext();
-    const networkConnection = createNetworkConnection<"generic">();
-    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_METADATA);
-    const expectedResponse: JsonRpcResponse = {
-      jsonrpc: "2.0",
-      id: jsonRpcRequest.id,
-      result: "from-next-handler",
-    };
-    const originalGet = fhevmContext["get"];
-    let nextInvocationCount = 0;
-
-    try {
-      fhevmContext["fhevmEnv"] = undefined;
-      fhevmContext["get"] = () => {
-        throw new Error("unexpected context failure");
-      };
-
-      const actualResponse = await onRequest(
-        hookContext,
-        networkConnection,
-        jsonRpcRequest,
-        async (): Promise<JsonRpcResponse> => {
-          nextInvocationCount += 1;
-          return expectedResponse;
-        },
-      );
-
-      assert.equal(nextInvocationCount, 1);
-      assert.equal(actualResponse, expectedResponse);
-    } finally {
-      fhevmContext["get"] = originalGet;
-    }
-  });
-
   it("intercepts fhevm_relayer_v1_user_decrypt requests", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
