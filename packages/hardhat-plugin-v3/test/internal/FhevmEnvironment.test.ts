@@ -120,7 +120,7 @@ describe("FhevmEnvironment", () => {
         ZERO_ADDRESS,
         ZERO_ADDRESS,
       ),
-      /Unable to access a network provider|No decrypted value found/,
+      /Invalid encrypted handle/,
     );
     await assert.rejects(
       fhevmApi.userDecryptEaddress(ZERO_ADDRESS, ZERO_ADDRESS, ZERO_ADDRESS),

@@ -900,10 +900,11 @@ export class FhevmEnvironment {
         handleBytes32: string,
         contractAddress: string,
       ) {
+        const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
         const clearTextHex = await queryHandleClearTextHex(
           hardhatRuntimeEnvironment,
           contractAddress,
-          handleBytes32,
+          normalizedHandleBytes32,
         );
         return BigInt(clearTextHex);
       },
