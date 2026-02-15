@@ -30,6 +30,56 @@ type BinaryOperatorE2ETestDefinition<ExpectedResult> = {
   readonly runScenario: BinaryOperatorScenarioRunner<ExpectedResult>;
 };
 
+type UnaryEuint8OperatorScenarioParams = {
+  readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+  readonly networkConnection: E2EFixtureNetworkConnection;
+  readonly contractName: string;
+  readonly operatorMethodName: string;
+  readonly operand: bigint;
+  readonly expectedResult: bigint;
+};
+
+type UnaryEuint8OperatorScenarioRunner = (
+  params: UnaryEuint8OperatorScenarioParams,
+) => Promise<void>;
+
+type UnaryEuint8OperatorE2ETestDefinition = {
+  readonly suiteName: string;
+  readonly testName: string;
+  readonly contractName: string;
+  readonly operatorMethodName: string;
+  readonly operand: bigint;
+  readonly expectedResult: bigint;
+  readonly runScenario: UnaryEuint8OperatorScenarioRunner;
+};
+
+type SelectEuint8OperatorScenarioParams = {
+  readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+  readonly networkConnection: E2EFixtureNetworkConnection;
+  readonly contractName: string;
+  readonly operatorMethodName: string;
+  readonly controlOperand: boolean;
+  readonly ifTrueOperand: bigint;
+  readonly ifFalseOperand: bigint;
+  readonly expectedResult: bigint;
+};
+
+type SelectEuint8OperatorScenarioRunner = (
+  params: SelectEuint8OperatorScenarioParams,
+) => Promise<void>;
+
+type SelectEuint8OperatorE2ETestDefinition = {
+  readonly suiteName: string;
+  readonly testName: string;
+  readonly contractName: string;
+  readonly operatorMethodName: string;
+  readonly controlOperand: boolean;
+  readonly ifTrueOperand: bigint;
+  readonly ifFalseOperand: bigint;
+  readonly expectedResult: bigint;
+  readonly runScenario: SelectEuint8OperatorScenarioRunner;
+};
+
 function defineBinaryOperatorE2ETest<ExpectedResult>(
   definition: BinaryOperatorE2ETestDefinition<ExpectedResult>,
 ): void {
@@ -55,6 +105,72 @@ function defineBinaryOperatorE2ETest<ExpectedResult>(
             operatorMethodName,
             leftOperand,
             rightOperand,
+            expectedResult,
+          });
+        },
+      );
+    });
+  });
+}
+
+function registerUnaryEuint8OperatorE2ETest(
+  definition: UnaryEuint8OperatorE2ETestDefinition,
+): void {
+  const {
+    suiteName,
+    testName,
+    contractName,
+    operatorMethodName,
+    operand,
+    expectedResult,
+    runScenario,
+  } = definition;
+
+  describe(suiteName, () => {
+    it(testName, async () => {
+      await withE2EFixtureNetworkConnection(
+        async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+          await runScenario({
+            hardhatRuntimeEnvironment,
+            networkConnection,
+            contractName,
+            operatorMethodName,
+            operand,
+            expectedResult,
+          });
+        },
+      );
+    });
+  });
+}
+
+function registerSelectEuint8OperatorE2ETest(
+  definition: SelectEuint8OperatorE2ETestDefinition,
+): void {
+  const {
+    suiteName,
+    testName,
+    contractName,
+    operatorMethodName,
+    controlOperand,
+    ifTrueOperand,
+    ifFalseOperand,
+    expectedResult,
+    runScenario,
+  } = definition;
+
+  describe(suiteName, () => {
+    it(testName, async () => {
+      await withE2EFixtureNetworkConnection(
+        async ({ hardhatRuntimeEnvironment, networkConnection }) => {
+          await runScenario({
+            hardhatRuntimeEnvironment,
+            networkConnection,
+            contractName,
+            operatorMethodName,
+            controlOperand,
+            ifTrueOperand,
+            ifFalseOperand,
             expectedResult,
           });
         },
@@ -97,4 +213,22 @@ export function defineBinaryEboolFromEuint32OperatorE2ETest(
   definition: BinaryOperatorE2ETestDefinition<boolean>,
 ): void {
   defineBinaryOperatorE2ETest(definition);
+}
+
+/**
+ * Registers an E2E test case for a unary `euint8 -> euint8` operator.
+ */
+export function defineUnaryEuint8OperatorE2ETest(
+  definition: UnaryEuint8OperatorE2ETestDefinition,
+): void {
+  registerUnaryEuint8OperatorE2ETest(definition);
+}
+
+/**
+ * Registers an E2E test case for encrypted `select(ebool, euint8, euint8)`.
+ */
+export function defineSelectEuint8OperatorE2ETest(
+  definition: SelectEuint8OperatorE2ETestDefinition,
+): void {
+  registerSelectEuint8OperatorE2ETest(definition);
 }
