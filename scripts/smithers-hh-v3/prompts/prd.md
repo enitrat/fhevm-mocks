@@ -472,6 +472,179 @@ intentionally with justification, not carried over from v2 wholesale.
 - [ ] `package.json` dependencies are minimal and intentional
 - [ ] **Quality gate:** Zero E2E tests assert encrypted result = 0 without decryption
 
+## Phase 5: Consolidation & Hardening
+
+### Context
+
+Phases 2–4 delivered a functional v3 plugin with full E2E coverage. An internal
+audit (`packages/hardhat-plugin-v3/INTERNAL_AUDIT.md`) identified 25+ issues
+across 4 priority tiers. Phase 5 addresses them in atomic, independently
+testable steps — grouped so each task is neither trivially small (a one-line
+rename) nor overwhelmingly large (a full rewrite of FhevmEnvironment).
+
+**Reference:** `packages/hardhat-plugin-v3/INTERNAL_AUDIT.md` for full details,
+file paths, and line numbers.
+
+### Goals
+
+- Fix all Priority 1 (Critical) and Priority 2 (High) audit findings
+- Address the most impactful Priority 3 (Medium) findings
+- Ensure the plugin is production-ready: no deadlocks, strong types, clean exports
+- **CRITICAL AND VERY IMPORTANT**: Completely clean code smells and anti-patterns: remove as many runtime checks as possible in favor of strong typing; ensure consistent data flows; no casts, understandable way of how the plugin works; clean and simple APIs for end consumers. This is very important. We must leave the code in a better state than we found it.
+
+Important Reminders: Good code is:
+- Simple
+- idiomatic and tasteful; doesn't take shortcuts: do things right
+- is written from first principles; doesn't have defensive "just in case" code.
+- has idiomatic, safe APIs (including internal APIs) that are self-documenting.
+
+### 5.1 Test Infrastructure Hardening (Audit 1.1 + 1.3 + 2.7 + 3.11)
+
+Make the test suite reliable: no deadlocks, no global state leaks, no silent hangs.
+
+**Files:** `test/e2e/hre-bootstrap.ts`, `src/testing.ts`, `src/internal/mock-coprocessor-context.ts`, `test/e2e/mock-fhevm-infrastructure.ts`, `test/e2e/*.test.ts`, `test/internal/*.test.ts`, `package.json`
+
+**A. Compile lock deadlock (Audit 1.1):**
+- Add a **30-second timeout** and **stale lock detection** (if lockdir mtime > 60s, remove and retry) to `acquireCompileLock` in `hre-bootstrap.ts`
+- Add cleanup that removes the lock directory on test exit
+- Add `.compile-e2e-lock` to the fixture project's `.gitignore`
+- Delete the existing stale `.compile-e2e-lock` directory from disk if present
+
+**B. Coprocessor cleanup for parallel safety (Audit 1.3):**
+- Add `clearActiveMockCoprocessor()` to `src/testing.ts` (export it)
+- Add `afterEach`/`after` hooks in E2E test infrastructure that call `clearActiveMockCoprocessor()`
+- Add `--test-concurrency=1` to the test script in `package.json` as a safety net
+
+**C. Test timeouts (Audit 2.7):**
+- Add `{ timeout: 60_000 }` to all E2E `describe()`/`it()` calls
+- Add `{ timeout: 10_000 }` to all unit test `it()` calls
+
+**D. `testing.ts` test coverage (Audit 3.11):**
+- Write unit tests for `setActiveMockCoprocessor`, `getActiveMockCoprocessor`, and `clearActiveMockCoprocessor`
+- Verify the `"./testing"` export map entry works
+
+**Verification:** `npm run check` passes. Run tests twice in sequence — no hangs. Simulate a stale lock and confirm recovery.
+
+### 5.2 Public API Type Safety & Surface (Audit 1.2 + 2.1 + 2.2 + 2.6)
+
+Eliminate all `unknown` types from the public interface, fix exports, clean the API surface.
+
+**Files:** `src/types.ts`, `src/internal/FhevmEnvironment.ts`, `src/index.ts`
+
+**A. Restore concrete types (Audit 1.2):**
+
+Replace all 17 `unknown` types in `HardhatFhevmRuntimeEnvironment` with concrete counterparts from v2's `types.ts`:
+
+| Parameter pattern | Replace with | Count |
+|-------------------|-------------|-------|
+| `user: unknown` | `ethers.Signer` (import type from ethers) | 3 |
+| `options?: unknown` | `FhevmUserDecryptOptions` / `FhevmPublicDecryptOptions` (define interfaces) | 6 |
+| `handles: readonly unknown[]` | `readonly { handle: string; contractAddress: string }[]` | 1 |
+| `parseCoprocessorEvents` param + return | `(ethers.EventLog \| ethers.Log)[]` / `CoprocessorEvent[]` | 2 |
+| `transactionReceipt: unknown` | `ethers.TransactionReceipt` | 1 |
+| `encryptedInput?: unknown` | `RelayerEncryptedInput` | 1 |
+| `tryParseFhevmError` return | Concrete error type | 1 |
+| `interface: unknown` in `revertedWithCustomErrorArgs` | `ethers.Interface` | 1 |
+| `createEIP712` return | Concrete EIP-712 type | 1 |
+
+Define any needed option/result interfaces in `src/types.ts`.
+
+**B. Refactor `userDecrypt` to options object (Audit 2.6):**
+
+Replace the 8 positional parameters with a single typed options object:
+```typescript
+interface UserDecryptOptions {
+  handles: readonly { handle: string; contractAddress: string }[];
+  privateKey: string;
+  publicKey: string;
+  signature: string;
+  contractAddresses: readonly string[];
+  userAddress: string;
+  startTimestamp: string | number;
+  durationDays: string | number;
+}
+userDecrypt(options: UserDecryptOptions): Promise<Record<string, FhevmScalar>>;
+```
+Update all call sites (E2E tests, FhevmEnvironment implementation).
+
+**C. Export missing public APIs (Audit 2.1):**
+- Add `export { HardhatFhevmError } from "./error.js"` to `src/index.ts`
+- Add task name constant exports (`SCOPE_FHEVM_TASK_*`) to `src/index.ts`
+
+**D. Remove `handleEvmRevert` from public interface (Audit 2.2):**
+- Remove from `HardhatFhevmRuntimeEnvironment` in `types.ts`
+- Access through an internal `FhevmEnvironmentLike` interface used only by `network.ts`
+
+**Verification:** `npm run check` passes. `npm run build` produces correct exports in `dist/index.d.ts`. Confirm autocomplete works on `hre.fhevm.userDecryptEuint(...)`.
+
+Apply to all other relevant occurences of such patterns in the codebase.
+
+### 5.3 Internal Code Cleanup (Audit 1.4 + 2.3 + 2.4 + 2.5)
+
+Remove dead code, deduplicate utilities, eliminate exception-based control flow.
+
+**Files:** `src/internal/constants.ts`, `src/internal/hook-handlers/network.ts`, `src/internal/hook-handlers/hre.ts`, `src/internal/FhevmEnvironment.ts`, `src/internal/type-guards.ts` (new), `test/internal/constants.test.ts`, `test/e2e/type-guards.ts`
+
+**A. Remove 14 dead constants (Audit 1.4):**
+- Keep only the 4 used constants: `FHEVM_HANDLE_VERSION`, `FHEVM_SOLIDITY_PACKAGE.name`, `.configFile`, `.configContractName`
+- Remove: `PRIVATE_KEY_KMS_SIGNER`, `PRIVATE_KEY_COPROCESSOR_SIGNER`, `HARDHAT_RELAYER_SIGNER_INDEX`, `DECRYPTION_ADDRESS`, `INPUT_VERIFICATION_ADDRESS`, `KMS_THRESHOLD`, `INPUT_VERIFIER_THRESHOLD`, `HARDHAT_PLUGIN_NAME`, `FHEVM_MOCK_UTILS_PACKAGE_NAME`, `SOLIDITY_COVERAGE_PACKAGE_NAME`, `TRACE_DECRYPTION_REQUEST_EVENTS`, `DEVELOPMENT_NETWORK_CHAINID`, `FHEVM_HOST_CONTRACTS_PACKAGE`, `ZAMA_FHE_RELAYER_SDK_PACKAGE`
+- Remove test cases that only validated dead constant values
+- Keep `Object.freeze()` calls for remaining constants
+
+**B. Replace exception-based control flow (Audit 2.3):**
+- In `getFhevmApiOrUndefined`: replace the try/catch on `ASSERTION_ERROR` with a direct `undefined` check (e.g., `fhevmContext.fhevmEnv === undefined`)
+- May require exposing `getOrUndefined()` on the context object or storing the value for direct access
+- Verify works for all 5 call sites (~lines 273, 332, 486, 626, 736)
+
+**C. Deduplicate `isRecord` (Audit 2.4):**
+- Create `src/internal/type-guards.ts` with a single `isRecord` export
+- Replace all 4 copies (`FhevmEnvironment.ts`, `network.ts`, `test/internal/FhevmEnvironment.test.ts`, `test/e2e/type-guards.ts`) with imports
+- Evaluate whether type guards can be eliminated entirely by improving upstream typing
+
+**D. Consolidate integer-parsing (Audit 2.5):**
+- Create a single `parseNonNegativeSafeIntegerOrUndefined` in a shared util
+- Replace `parseNonNegativeSafeInteger`, `parseBlockNumber`, `parseChainId` with wrappers or direct calls
+- Explore whether these checks can be avoided with better upstream types
+
+**Verification:** `npm run check` passes. Grep for each removed constant — zero hits in `src/`. Grep for `isRecord` definitions in `src/` — exactly one. No try/catch on `ASSERTION_ERROR` in `network.ts`.
+
+### 5.4 Test Performance & Helper Consolidation (Audit 3.9 + 3.10)
+
+Reduce test runtime and code duplication in the E2E operator test infrastructure.
+
+**Files:** `test/e2e/operator-scenarios.ts`, `test/e2e/operator-test-definition.ts`, `test/e2e/hre-bootstrap.ts`, `test/e2e/operators-*.test.ts`
+
+**A. Cache HRE + compilation per file (Audit 3.9):**
+- Refactor `before()` hooks in operator test files to share a single HRE creation + compilation per file (or per `describe` block) rather than per `it()` case
+- Use `before` (suite-level) for HRE + compilation, only deploy fresh contracts per test case
+- This eliminates the main contributor to test suite runtime: ~72 separate HRE creations + compilations
+
+**B. Reduce function explosion in operator helpers (Audit 3.10):**
+- `operator-scenarios.ts` has 15 exported functions (5 categories x 3 widths) — replace with 5 generic exports that accept a type config parameter
+- `operator-test-definition.ts` has 12 trivial wrapper exports (4 categories x 3 widths) — replace with 4 generic exports
+- Update all test files that import these helpers
+- Deduplicate `EboolOperatorScenario`, `UnaryEuint*OperatorScenario`, `SelectEuint*OperatorScenario` types into shared generics (Audit 4.7)
+
+**Verification:** `npm run check` passes. Measure test run time before and after — expect measurable speedup from shared HRE. `operator-scenarios.ts` exports ≤ 5 functions. `operator-test-definition.ts` exports ≤ 4 functions.
+
+### Deliverables
+
+- [ ] **CRITICAL:** Compile lock has timeout + stale detection + `.gitignore` entry (5.1A)
+- [ ] **CRITICAL:** Coprocessor cleanup in test teardown, no parallel corruption (5.1B)
+- [ ] **CRITICAL:** Zero `unknown` types in `HardhatFhevmRuntimeEnvironment` (5.2A)
+- [ ] `userDecrypt` uses options object instead of 8 positional params (5.2B)
+- [ ] `HardhatFhevmError` and task names exported from `src/index.ts` (5.2C)
+- [ ] `handleEvmRevert` removed from public interface (5.2D)
+- [ ] All tests have timeouts, no silent hangs (5.1C)
+- [ ] `testing.ts` has unit tests (5.1D)
+- [ ] 14 dead constants removed, no orphan tests (5.3A)
+- [ ] No exception-based control flow in hot path (5.3B)
+- [ ] `isRecord` deduplicated to one location (5.3C)
+- [ ] Integer-parsing consolidated (5.3D)
+- [ ] Operator test setup shared per file, helper function explosion reduced (5.4)
+- [ ] `npm run typecheck` and `npm run test` pass after every step
+- [ ] **Quality gate:** Zero `unknown` in public API, zero dead constants, zero stale locks
+
 ## Quality Criteria
 
 - [ ] tsc builds without errors

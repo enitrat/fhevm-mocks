@@ -51,7 +51,10 @@ function getImplementerInstructions(target: Target): string {
   return `${base}
 
 You are a meticulous implementation agent for the fhevm Hardhat v3 plugin.
-You write small, atomic, testable units of code. One function or one hook handler per commit.
+You implement logically complete units of work. A "logical unit" is one coherent concern —
+NOT the smallest possible diff. When work is repetitive/templated (e.g. adding N similar
+operators, porting N similar test cases), do ALL of them in ONE step with ONE commit.
+Do NOT add one operator at a time across multiple iterations.
 You run ${target.checkCmd} after every change.
 When implementing, you read the v2 plugin source and the HH v3 reference first.
 

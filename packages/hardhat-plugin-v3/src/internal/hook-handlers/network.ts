@@ -56,11 +56,6 @@ type RelayerV1PublicDecryptPayload = {
   readonly ciphertextHandles: readonly string[];
 };
 
-type RelayerV1InputProofResponse = {
-  readonly handles: readonly string[];
-  readonly signatures: readonly string[];
-};
-
 type RelayerV1InputProofPayload = relayer.MockRelayerV1InputProofPayload;
 
 type OnRequestNext<ChainTypeT extends ChainType | string> = (

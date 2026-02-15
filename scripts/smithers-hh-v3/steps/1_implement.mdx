@@ -4,13 +4,16 @@ Context file: {props.contextFilePath}
 Read that context file first for full reference.
 
 RULES:
-- Implement the SMALLEST ATOMIC UNIT of work possible — one struct, one function, one interface, one hook handler
+- Implement one LOGICALLY COMPLETE unit of work per step
+- A "logical unit" is one coherent concern, NOT the smallest possible diff
+- DO batch related repetitive work: adding N similar operators, porting N similar tests = ONE step
+- Do NOT add one operator/function/test at a time — that wastes iterations
 - Use the v3 declarative plugin API: HardhatPlugin object, hook handlers, task builders
 - Read the v2 plugin equivalent code first, then implement in idiomatic v3
 - After implementing, run: {props.target.checkCmd}
 - Write tests for every public function
 
-{props.previousWork ? `\nPrevious implementation did: ${props.previousWork.whatWasDone}\nNext smallest unit to implement: ${props.previousWork.nextSmallestUnit}` : props.migrationSpec ? `\nMigration spec available at: ${props.migrationSpec}\nRead it first. Start with the first logical unit from the spec.` : "Start with the first item from the plan."}
+{props.previousWork ? `\nPrevious implementation did: ${props.previousWork.whatWasDone}\nNext logical unit to implement: ${props.previousWork.nextSmallestUnit}` : props.migrationSpec ? `\nMigration spec available at: ${props.migrationSpec}\nRead it first. Start with the first logical unit from the spec.` : "Start with the first item from the plan."}
 
 {props.failingTests ? `\nFIX THESE FAILING TESTS FIRST:\n${props.failingTests}` : ""}
 
@@ -25,9 +28,15 @@ KEY CONSTRAINTS:
 - Handle undefined from indexed access (noUncheckedIndexedAccess)
 - Working directory: {props.target.pluginDir}/
 
+BATCHING RULE — CRITICAL:
+If the next unit involves repetitive/templated work (same pattern applied N times),
+do ALL instances in one step with one commit. Examples:
+- Adding 10 operators with identical function signatures → ONE step, ONE commit
+- Adding 3 test files that follow the same helper pattern → ONE step
+- Porting N similar contracts with the same structure → ONE step
+
 GIT COMMIT RULES:
-- Make atomic commits — one logical change per commit
-- Commit EACH smallest unit of work separately, do NOT batch everything into one commit
+- One logical concern per commit — repetitive items that share a pattern are ONE commit
 - Use emoji prefixes: 🐛 fix, ♻️ refactor, 🧪 test, ⚡ perf, ✨ feat
 - Format: "EMOJI type({props.phaseId}): description"
 - git add the specific files changed, then git commit with the emoji message

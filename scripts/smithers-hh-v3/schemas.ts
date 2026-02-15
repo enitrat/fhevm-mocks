@@ -40,7 +40,11 @@ export const implementSchema = z.object({
     .describe("Description of what was implemented"),
   nextSmallestUnit: z
     .string()
-    .describe("Next smallest unit of work to implement"),
+    .describe(
+      "Next logical unit of work to implement. A logical unit is the smallest LOGICALLY COMPLETE change, " +
+      "not the smallest possible diff. Repetitive boilerplate (adding N similar functions, porting N similar " +
+      "test cases) is ONE unit, not N units. Do NOT output 'add one more operator' — output 'add ALL remaining operators'."
+    ),
 });
 
 // ── Test ────────────────────────────────────────────────────────────────────

@@ -13,6 +13,7 @@ Read these files to understand what this phase MUST deliver:
 ## Implementation Status
 
 - Latest implement said next unit to do: {props.nextSmallestUnit ?? "none specified"}
+- **BATCHING CHECK**: If the next unit above says "add one operator/function/test", that is WRONG. The next unit should batch ALL similar remaining items into one step. Flag this in remainingIssues if you see over-granular chaining.
 - Files created so far: {props.filesCreated ? JSON.stringify(props.filesCreated) : "unknown"}
 - Files modified so far: {props.filesModified ? JSON.stringify(props.filesModified) : "unknown"}
 
@@ -43,7 +44,7 @@ REFUSE to approve unless ALL criteria are met:
 ### Scope Completeness Gates (ALL phase deliverables must exist)
 7. **Read the context file and PRD** — list every deliverable for this phase
 8. **Check each deliverable exists** — read the actual source files, not summaries
-9. **If `nextSmallestUnit` is non-empty** — the implementer says there's more work. The phase is NOT complete unless that work is clearly out of scope for this phase.
+9. **If `nextSmallestUnit` is non-empty** — the implementer says there's more work. The phase is NOT complete unless that work is clearly out of scope for this phase. If the next unit is over-granular (e.g. "add one more operator" when 10 similar ones remain), note this as a remaining issue and instruct the implementer to batch ALL similar items in one step.
 10. **v2 feature parity** — for implementation phases, compare src/ against the v2 plugin equivalent. Every v2 feature listed in the context file for this phase must have a v3 implementation.
 
 CRITICAL: A phase with clean code but incomplete scope is NOT ready. Two clean hook handlers when the phase requires provider interception, tasks, and CLI commands = NOT READY.
