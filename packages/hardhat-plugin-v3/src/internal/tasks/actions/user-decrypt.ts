@@ -1,5 +1,6 @@
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
 
+import { withNetworkConnection } from "./network-connection.js";
 import { dispatchDecryptByType, requireTaskOption } from "./task-options.js";
 
 type UserDecryptTaskArgs = {
@@ -21,31 +22,30 @@ const userDecryptTaskAction: NewTaskActionFunction<UserDecryptTaskArgs> = async 
     "contract",
   );
 
-  const networkConnection = await hre["network"].connect();
+  const clearValue = await withNetworkConnection(
+    hre,
+    async (networkConnection) => {
+      const fhevm = networkConnection["fhevm"];
+      return dispatchDecryptByType<bigint | boolean | string>(
+        typeName,
+        {
+          onEuint: async (fhevmType) =>
+            fhevm.userDecryptEuint(
+              fhevmType,
+              handle,
+              contractAddress,
+              user,
+            ),
+          onEbool: async () =>
+            fhevm.userDecryptEbool(handle, contractAddress, user),
+          onEaddress: async () =>
+            fhevm.userDecryptEaddress(handle, contractAddress, user),
+        },
+      );
+    },
+  );
 
-  try {
-    const fhevm = networkConnection["fhevm"];
-    const clearValue = await dispatchDecryptByType<bigint | boolean | string>(
-      typeName,
-      {
-        onEuint: async (fhevmType) =>
-          fhevm.userDecryptEuint(
-            fhevmType,
-            handle,
-            contractAddress,
-            user,
-          ),
-        onEbool: async () =>
-          fhevm.userDecryptEbool(handle, contractAddress, user),
-        onEaddress: async () =>
-          fhevm.userDecryptEaddress(handle, contractAddress, user),
-      },
-    );
-
-    console.log(clearValue);
-  } finally {
-    await networkConnection.close();
-  }
+  console.log(clearValue);
 };
 
 export default userDecryptTaskAction;

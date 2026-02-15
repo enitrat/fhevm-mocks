@@ -1,5 +1,6 @@
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
 
+import { withNetworkConnection } from "./network-connection.js";
 import { requireTaskOption } from "./task-options.js";
 
 type CheckFhevmCompatibilityTaskArgs = {
@@ -14,17 +15,11 @@ const checkFhevmCompatibilityTaskAction: NewTaskActionFunction<
     "address",
   );
 
-  const networkConnection = await hre["network"].connect();
-  let coprocessorConfig: Awaited<
-    ReturnType<typeof networkConnection["fhevm"]["getCoprocessorConfig"]>
-  >;
-
-  try {
-    coprocessorConfig =
-      await networkConnection["fhevm"].getCoprocessorConfig(contractAddress);
-  } finally {
-    await networkConnection.close();
-  }
+  const coprocessorConfig = await withNetworkConnection(
+    hre,
+    async (networkConnection) =>
+      networkConnection["fhevm"].getCoprocessorConfig(contractAddress),
+  );
 
   console.log(JSON.stringify(coprocessorConfig, null, 2));
 };

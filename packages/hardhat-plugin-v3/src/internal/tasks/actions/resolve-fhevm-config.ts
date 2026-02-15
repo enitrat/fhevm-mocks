@@ -1,5 +1,6 @@
 import type { NewTaskActionFunction } from "hardhat/types/tasks";
 
+import { withNetworkConnection } from "./network-connection.js";
 import { requireTaskOption } from "./task-options.js";
 
 type ResolveFhevmConfigTaskArgs = {
@@ -14,16 +15,10 @@ const resolveFhevmConfigTaskAction: NewTaskActionFunction<ResolveFhevmConfigTask
   const aclAddress = requireTaskOption(resolveFhevmConfigTaskArgs["acl"], "acl");
   const kmsAddress = requireTaskOption(resolveFhevmConfigTaskArgs["kms"], "kms");
 
-  const networkConnection = await hre["network"].connect();
-  let relayerMetadata: Awaited<
-    ReturnType<typeof networkConnection["fhevm"]["getRelayerMetadata"]>
-  >;
-
-  try {
-    relayerMetadata = await networkConnection["fhevm"].getRelayerMetadata();
-  } finally {
-    await networkConnection.close();
-  }
+  const relayerMetadata = await withNetworkConnection(
+    hre,
+    async (networkConnection) => networkConnection["fhevm"].getRelayerMetadata(),
+  );
 
   console.log(
     JSON.stringify(
