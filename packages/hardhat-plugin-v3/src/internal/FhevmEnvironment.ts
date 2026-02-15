@@ -463,8 +463,14 @@ function applyBufferedEncryptedInputOperation(
       encryptedInput.addAddress(operation["value"]);
       break;
     default:
-      break;
+      assertNeverBufferedEncryptedInputOperation(operation);
   }
+}
+
+function assertNeverBufferedEncryptedInputOperation(operation: never): never {
+  throw new HardhatFhevmError(
+    `Unsupported buffered encrypted input operation: ${String(operation)}`,
+  );
 }
 
 async function encryptBufferedInputValues(
@@ -642,7 +648,7 @@ export class FhevmEnvironment {
       },
     };
 
-    this.externalFhevmApi = {
+    const externalFhevmApi: HardhatFhevmRuntimeEnvironment = {
       isMock: true,
       debugger: debuggerApi,
       async initializeCLIApi() {},
@@ -886,7 +892,7 @@ export class FhevmEnvironment {
         return decryptedValue;
       },
       async publicDecryptEbool(handleBytes32: string) {
-        const [decryptedValue] = await this.publicDecrypt([handleBytes32]);
+        const decryptedValue = await decryptSinglePublicHandle(handleBytes32);
         if (typeof decryptedValue !== "boolean") {
           throw new HardhatFhevmError(
             `Unexpected decrypted value type for handle '${handleBytes32}', expected boolean`,
@@ -912,7 +918,7 @@ export class FhevmEnvironment {
         _fhevmType,
         handleBytes32: string,
       ) {
-        const [decryptedValue] = await this.publicDecrypt([handleBytes32]);
+        const decryptedValue = await decryptSinglePublicHandle(handleBytes32);
         if (typeof decryptedValue !== "bigint") {
           throw new HardhatFhevmError(
             `Unexpected decrypted value type for handle '${handleBytes32}', expected bigint`,
@@ -946,7 +952,7 @@ export class FhevmEnvironment {
         return decryptedValue;
       },
       async publicDecryptEaddress(handleBytes32: string) {
-        const [decryptedValue] = await this.publicDecrypt([handleBytes32]);
+        const decryptedValue = await decryptSinglePublicHandle(handleBytes32);
         if (typeof decryptedValue !== "string") {
           throw new HardhatFhevmError(
             `Unexpected decrypted value type for handle '${handleBytes32}', expected string`,
@@ -956,5 +962,23 @@ export class FhevmEnvironment {
         return decryptedValue;
       },
     };
+
+    async function decryptSinglePublicHandle(
+      handleBytes32: string,
+    ): Promise<FhevmScalar> {
+      const publicDecryptValues = await externalFhevmApi.publicDecrypt([
+        handleBytes32,
+      ]);
+      const decryptedValue = publicDecryptValues[0];
+      if (decryptedValue === undefined) {
+        throw new HardhatFhevmError(
+          "Encountered unexpected decrypted handle index mismatch",
+        );
+      }
+
+      return decryptedValue;
+    }
+
+    this.externalFhevmApi = externalFhevmApi;
   }
 }
