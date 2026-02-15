@@ -34,7 +34,10 @@ function createRequiredStringOption<NameT extends string>(
 
 export const fhevmTasks: TaskDefinition[] = [
   emptyTask(SCOPE_FHEVM, "Fhevm related commands").build(),
-  task([SCOPE_FHEVM, SCOPE_FHEVM_TASK_SETUP], "Initialize fhevm CLI helpers")
+  task(
+    [SCOPE_FHEVM, SCOPE_FHEVM_TASK_SETUP],
+    "Backward-compatible no-op retained for v2 CLI workflows",
+  )
     .setAction(() => import("./actions/setup.js"))
     .build(),
   task(

@@ -5,7 +5,7 @@
 [![Hardhat v3](https://img.shields.io/badge/hardhat-v3-fff100?logo=ethereum&logoColor=black)](https://hardhat.org/)
 
 Hardhat v3 plugin for developing and testing FHEVM contracts with the mock
-runtime (`hre.fhevm` / `connection.fhevm`).
+runtime (`connection.fhevm`).
 
 ## Peer dependencies
 
@@ -53,9 +53,9 @@ Create `contracts/APlusB.sol`:
 pragma solidity ^0.8.28;
 
 import { FHE, euint8, externalEuint8 } from "@fhevm/solidity/lib/FHE.sol";
-import { ZamaConfig } from "@fhevm/solidity/config/ZamaConfig.sol";
+import { ZamaEthereumConfig } from "@fhevm/solidity/config/ZamaConfig.sol";
 
-contract APlusB is ZamaConfig {
+contract APlusB is ZamaEthereumConfig {
   euint8 private _a;
   euint8 private _b;
   euint8 private _aplusb;

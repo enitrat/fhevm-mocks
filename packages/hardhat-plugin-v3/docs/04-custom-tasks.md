@@ -10,17 +10,10 @@ A task is a CLI command registered with Hardhat. You run it with `npx hardhat
 
 ## The One Thing to Remember
 
-Tasks are different from tests in one important way: you must call
-`fhevm.initializeCLIApi()` before using any FHEVM functionality. In tests, the
-plugin sets this up automatically through the test lifecycle hooks. In tasks,
-you're responsible for it.
-
-Forget this call and you'll get cryptic errors about uninitialized state. Add it
-early and move on:
+Use the helpers from an active connection:
 
 ```typescript
 const { ethers, fhevm } = await network.connect();
-await fhevm.initializeCLIApi();
 ```
 
 ## A Simple Task: Deploying a Contract
@@ -35,7 +28,6 @@ import { network } from "hardhat";
 
 task("deploy-counter", "Deploy the Counter contract").setAction(async () => {
   const { ethers, fhevm } = await network.connect();
-  await fhevm.initializeCLIApi();
 
   const [deployer] = await ethers.getSigners();
   const contract = await ethers.deployContract("Counter", deployer);
@@ -70,7 +62,6 @@ task("store-value", "Encrypt and store a value")
   .addParam("value", "The plaintext value to encrypt")
   .setAction(async (args) => {
     const { ethers, fhevm } = await network.connect();
-    await fhevm.initializeCLIApi();
 
     const [user] = await ethers.getSigners();
     const contract = await ethers.getContractAt("ValueStore", args.contract);
@@ -101,7 +92,6 @@ task("read-value", "Decrypt and display the stored value")
   .addParam("contract", "The contract address")
   .setAction(async (args) => {
     const { ethers, fhevm } = await network.connect();
-    await fhevm.initializeCLIApi();
 
     const [user] = await ethers.getSigners();
     const contract = await ethers.getContractAt("ValueStore", args.contract);
@@ -139,7 +129,6 @@ task("mint-tokens", "Mint encrypted tokens to an address")
   .addParam("amount", "Amount to mint")
   .setAction(async (args) => {
     const { ethers, fhevm } = await network.connect();
-    await fhevm.initializeCLIApi();
 
     const [minter] = await ethers.getSigners();
     const token = await ethers.getContractAt(
@@ -222,10 +211,10 @@ npx hardhat counter:read --contract 0x...
 The plugin ships with several tasks under the `fhevm` scope. You've already
 seen some of them:
 
-**`fhevm setup`** — Initialize FHEVM dependencies in your project.
+**`fhevm setup`** — Backward-compatible no-op retained for v2 workflows.
 
-**`fhevm install-solidity`** — Install the `@fhevm/solidity` configuration
-files. Pass `--ignoreCache` to force a fresh install.
+**`fhevm install-solidity`** — Backward-compatible no-op that accepts
+`--ignoreCache` for v2 script compatibility.
 
 **`fhevm user-decrypt`** — Decrypt a handle from the CLI:
 ```bash
@@ -258,9 +247,8 @@ anything you'll run more than once, write a custom task.
 
 ## Common Mistakes
 
-**Forgetting `initializeCLIApi()`** — The most common one. Your task will fail
-with confusing errors about uninitialized state. Always call it right after
-`network.connect()`.
+**Using `fhevm` outside an active connection** — Access fhevm through
+`const { fhevm } = await network.connect()` and keep operations inside that flow.
 
 **Not waiting for transactions** — If you read state immediately after sending a
 transaction without `await tx.wait()`, you might get stale data:

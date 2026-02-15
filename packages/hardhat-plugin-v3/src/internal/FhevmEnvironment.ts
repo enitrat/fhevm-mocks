@@ -48,11 +48,6 @@ const ZERO_COPROCESSOR_CONFIG: CoprocessorConfig = {
   KMSVerifierAddress: ZERO_ADDRESS,
 } as const;
 
-type ProviderConnection = {
-  readonly provider: MinimalProvider;
-  close(): Promise<void>;
-};
-
 type Eip1193RequestArguments = {
   readonly method: string;
   readonly params?: readonly unknown[] | Record<string, unknown>;
@@ -102,97 +97,28 @@ function isUserDecryptHandleContractPair(
   );
 }
 
-function isProviderConnection(value: unknown): value is ProviderConnection {
-  if (isRecord(value) === false) {
-    return false;
-  }
-
-  const provider = value["provider"];
-  const close = value["close"];
-
-  if (isRecord(provider) === false || typeof close !== "function") {
-    return false;
-  }
-
-  const request = provider["request"];
-  const send = provider["send"];
-  return typeof request === "function" || typeof send === "function";
-}
-
-type ProviderConnector = () => Promise<ProviderConnection>;
-
-function getProviderConnectorOrUndefined(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
-): ProviderConnector | undefined {
-  const networkManager: unknown = hardhatRuntimeEnvironment["network"];
-  if (isRecord(networkManager) === false) {
-    return undefined;
-  }
-
-  const connect = networkManager["connect"];
-  if (typeof connect !== "function") {
-    return undefined;
-  }
-
-  return async () => {
-    const connection = await connect.call(networkManager);
-
-    if (isProviderConnection(connection) === false) {
-      throw new HardhatFhevmError(
-        "Expected Hardhat network.connect() to return a provider connection",
-      );
-    }
-
-    return connection;
-  };
-}
-
 async function withProviderConnection<Result>(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   run: (provider: MinimalProvider) => Promise<Result>,
 ): Promise<Result> {
   const latestProvider = getLatestProvider();
-  if (latestProvider !== undefined) {
-    return run(latestProvider);
-  }
-
-  const providerConnector = getProviderConnectorOrUndefined(hardhatRuntimeEnvironment);
-  if (providerConnector === undefined) {
+  if (latestProvider === undefined) {
     throw new HardhatFhevmError(
-      "Unable to access a network provider for fhevm decrypt operations",
+      "Unable to access a network provider for fhevm operations. Use fhevm from an active network connection returned by network.connect().",
     );
   }
 
-  const connection = await providerConnector();
-  try {
-    return await run(connection["provider"]);
-  } finally {
-    await connection.close();
-  }
+  return run(latestProvider);
 }
 
 async function loadCoprocessorConfigOrUndefined(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   contractAddress: string,
 ): Promise<CoprocessorConfig | undefined> {
   const latestProvider = getLatestProvider();
-  if (latestProvider !== undefined) {
-    return readCoprocessorConfig(latestProvider, contractAddress);
-  }
-
-  const providerConnector = getProviderConnectorOrUndefined(hardhatRuntimeEnvironment);
-
-  if (providerConnector === undefined) {
+  if (latestProvider === undefined) {
     return undefined;
   }
 
-  const connection = await providerConnector();
-
-  try {
-    return await readCoprocessorConfig(connection["provider"], contractAddress);
-  } finally {
-    await connection.close();
-  }
+  return readCoprocessorConfig(latestProvider, contractAddress);
 }
 
 function isZeroAddress(address: string): boolean {
@@ -276,7 +202,6 @@ async function resolveInputVerifierAddress(
 }
 
 async function queryHandleClearTextHex(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   contractAddress: string,
   handleBytes32: string,
 ): Promise<string> {
@@ -296,7 +221,7 @@ async function queryHandleClearTextHex(
     return clearTextHex;
   }
 
-  return withProviderConnection(hardhatRuntimeEnvironment, async (provider) => {
+  return withProviderConnection(async (provider) => {
     const coprocessorConfig = await readCoprocessorConfig(provider, contractAddress);
     if (isCoprocessorUninitialized(coprocessorConfig)) {
       throw new HardhatFhevmError(
@@ -438,7 +363,6 @@ function assertNeverBufferedEncryptedInputOperation(operation: never): never {
 }
 
 async function encryptBufferedInputValues(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   contractAddress: string,
   userAddress: string,
   operations: readonly BufferedEncryptedInputOperation[],
@@ -446,7 +370,7 @@ async function encryptBufferedInputValues(
   readonly handles: readonly Uint8Array[];
   readonly inputProof: Uint8Array;
 }> {
-  return withProviderConnection(hardhatRuntimeEnvironment, async (provider) => {
+  return withProviderConnection(async (provider) => {
     const eip1193Provider = toEip1193Provider(provider);
     const readonlyProvider = new BrowserProvider(eip1193Provider);
     const signer = await readonlyProvider.getSigner(0);
@@ -501,7 +425,6 @@ async function encryptBufferedInputValues(
 }
 
 async function queryHandlesClearTextHex(
-  hardhatRuntimeEnvironment: HardhatRuntimeEnvironment,
   handlesBytes32: readonly string[],
 ): Promise<readonly string[]> {
   if (handlesBytes32.length === 0) {
@@ -513,7 +436,7 @@ async function queryHandlesClearTextHex(
     return activeMockCoprocessor.queryHandlesBytes32AsHex([...handlesBytes32]);
   }
 
-  return withProviderConnection(hardhatRuntimeEnvironment, async (provider) => {
+  return withProviderConnection(async (provider) => {
     const eip1193Provider = toEip1193Provider(provider);
     const result = await eip1193Provider.request({
       method: relayer.FHEVM_GET_CLEAR_TEXT,
@@ -590,7 +513,7 @@ export class FhevmEnvironment {
     await activeMockCoprocessor.handleEvmRevert(newBlockNumber);
   }
 
-  public constructor(hardhatRuntimeEnvironment: HardhatRuntimeEnvironment) {
+  public constructor(_hardhatRuntimeEnvironment: HardhatRuntimeEnvironment) {
     const debuggerApi: HardhatFhevmRuntimeDebugger = {
       createHandleCoder() {
         return new FhevmHandleCoder(ZERO_ADDRESS, 31337);
@@ -615,7 +538,6 @@ export class FhevmEnvironment {
     const externalFhevmApi: HardhatFhevmRuntimeEnvironment = {
       isMock: true,
       debugger: debuggerApi,
-      async initializeCLIApi() {},
       parseCoprocessorEvents() {
         return [];
       },
@@ -625,10 +547,7 @@ export class FhevmEnvironment {
         };
       },
       async assertCoprocessorInitialized(contractAddress: string, contractName?: string) {
-        const coprocessorConfig = await loadCoprocessorConfigOrUndefined(
-          hardhatRuntimeEnvironment,
-          contractAddress,
-        );
+        const coprocessorConfig = await loadCoprocessorConfigOrUndefined(contractAddress);
         if (coprocessorConfig === undefined) {
           return;
         }
@@ -640,10 +559,7 @@ export class FhevmEnvironment {
         }
       },
       async getCoprocessorConfig(contractAddress: string) {
-        const coprocessorConfig = await loadCoprocessorConfigOrUndefined(
-          hardhatRuntimeEnvironment,
-          contractAddress,
-        );
+        const coprocessorConfig = await loadCoprocessorConfigOrUndefined(contractAddress);
         if (coprocessorConfig !== undefined) {
           return coprocessorConfig;
         }
@@ -743,7 +659,6 @@ export class FhevmEnvironment {
           },
           async encrypt() {
             return encryptBufferedInputValues(
-              hardhatRuntimeEnvironment,
               normalizedContractAddress,
               normalizedUserAddress,
               operations,
@@ -789,7 +704,6 @@ export class FhevmEnvironment {
             handleContractPair["handle"],
           );
           const clearTextHex = await queryHandleClearTextHex(
-            hardhatRuntimeEnvironment,
             handleContractPair["contractAddress"],
             normalizedHandleBytes32,
           );
@@ -815,10 +729,7 @@ export class FhevmEnvironment {
         const handlesBytes32 = handles.map((handle) =>
           normalizeHandleBytes32Hex(handle),
         );
-        const clearTextHexValues = await queryHandlesClearTextHex(
-          hardhatRuntimeEnvironment,
-          handlesBytes32,
-        );
+        const clearTextHexValues = await queryHandlesClearTextHex(handlesBytes32);
 
         return clearTextHexValues.map((clearTextHex, index) => {
           const handleBytes32 = handlesBytes32[index];
@@ -839,7 +750,6 @@ export class FhevmEnvironment {
       ) {
         const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
         const clearTextHex = await queryHandleClearTextHex(
-          hardhatRuntimeEnvironment,
           contractAddress,
           normalizedHandleBytes32,
         );
@@ -872,7 +782,6 @@ export class FhevmEnvironment {
       ) {
         const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
         const clearTextHex = await queryHandleClearTextHex(
-          hardhatRuntimeEnvironment,
           contractAddress,
           normalizedHandleBytes32,
         );
@@ -899,7 +808,6 @@ export class FhevmEnvironment {
       ) {
         const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
         const clearTextHex = await queryHandleClearTextHex(
-          hardhatRuntimeEnvironment,
           contractAddress,
           normalizedHandleBytes32,
         );

@@ -3,7 +3,7 @@
  */
 export const SCOPE_FHEVM = "fhevm";
 /**
- * Initializes fhevm CLI helpers for the active project.
+ * Backward-compatible setup task retained for v2 CLI workflows.
  */
 export const SCOPE_FHEVM_TASK_SETUP = "setup";
 /**

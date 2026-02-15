@@ -2,19 +2,17 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import setupTaskAction from "../../../../src/internal/tasks/actions/setup.ts";
-import { createTaskRuntimeEnvironment } from "./fixtures.ts";
+import { createTaskRuntimeEnvironmentFixture } from "./fixtures.ts";
 
 describe("setup task action", () => {
-  it("initializes the fhevm CLI api", async () => {
-    let initializeCalls = 0;
-    const runtimeEnvironment = createTaskRuntimeEnvironment({
-      async initializeCLIApi() {
-        initializeCalls += 1;
-      },
-    });
+  it("is a no-op for v2 cli compatibility", async () => {
+    const taskRuntimeEnvironmentFixture = createTaskRuntimeEnvironmentFixture();
 
-    await setupTaskAction({}, runtimeEnvironment);
+    await assert.doesNotReject(
+      setupTaskAction({}, taskRuntimeEnvironmentFixture["runtimeEnvironment"]),
+    );
 
-    assert.equal(initializeCalls, 1);
+    assert.equal(taskRuntimeEnvironmentFixture.getConnectCalls(), 0);
+    assert.equal(taskRuntimeEnvironmentFixture.getCloseCalls(), 0);
   });
 });

@@ -233,7 +233,7 @@ coprocessor, KMS verifier, and other infrastructure contracts.
 ## Common Issues
 
 **"Coprocessor not initialized"** — Your contract's constructor didn't call
-`FHE.setFHEVM()`. If you're inheriting from `ZamaConfig`, this is handled
+`FHE.setFHEVM()`. If you're inheriting from `ZamaEthereumConfig`, this is handled
 automatically. If not, add it to your constructor.
 
 **Tests hang or timeout** — If you're running tests in parallel (the default for

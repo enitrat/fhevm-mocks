@@ -44,7 +44,6 @@ export function createMockFhevmApi(
         return ZERO_ADDRESS;
       },
     },
-    async initializeCLIApi() {},
     parseCoprocessorEvents() {
       return [];
     },

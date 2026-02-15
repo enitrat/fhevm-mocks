@@ -7,6 +7,7 @@ import { getAddress } from "ethers";
 import type { TransactionReceipt } from "ethers";
 import { FhevmEnvironment } from "../../src/internal/FhevmEnvironment.ts";
 import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
+import { clearLatestProvider } from "../../src/internal/provider-context.ts";
 import { isRecord } from "../../src/internal/type-guards.ts";
 import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
 
@@ -83,7 +84,6 @@ describe("FhevmEnvironment", () => {
       },
     );
 
-    await assert.doesNotReject(fhevmApi.initializeCLIApi());
     await assert.doesNotReject(
       fhevmApi.userDecrypt({
         handles: [],
@@ -129,6 +129,20 @@ describe("FhevmEnvironment", () => {
     await assert.rejects(
       fhevmApi.publicDecryptEaddress(ZERO_ADDRESS),
       /Invalid encrypted handle/,
+    );
+  });
+
+  it("fails decrypt operations without an active connection provider", async () => {
+    clearLatestProvider();
+    setActiveMockCoprocessor(undefined);
+
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+    const fhevmApi = fhevmEnvironment.externalFhevmApi;
+
+    await assert.rejects(
+      fhevmApi.publicDecrypt([SAMPLE_EUINT32_HANDLE]),
+      /Unable to access a network provider for fhevm operations/,
     );
   });
 

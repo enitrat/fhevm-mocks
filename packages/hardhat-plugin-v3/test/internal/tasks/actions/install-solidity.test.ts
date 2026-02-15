@@ -2,32 +2,34 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import installSolidityTaskAction from "../../../../src/internal/tasks/actions/install-solidity.ts";
-import { createTaskRuntimeEnvironment } from "./fixtures.ts";
+import { createTaskRuntimeEnvironmentFixture } from "./fixtures.ts";
 
 describe("install-solidity task action", () => {
-  it("initializes the fhevm CLI api", async () => {
-    let initializeCalls = 0;
-    const runtimeEnvironment = createTaskRuntimeEnvironment({
-      async initializeCLIApi() {
-        initializeCalls += 1;
-      },
-    });
+  it("is a no-op when ignoreCache is false", async () => {
+    const taskRuntimeEnvironmentFixture = createTaskRuntimeEnvironmentFixture();
 
-    await installSolidityTaskAction({ ignoreCache: false }, runtimeEnvironment);
+    await assert.doesNotReject(
+      installSolidityTaskAction(
+        { ignoreCache: false },
+        taskRuntimeEnvironmentFixture["runtimeEnvironment"],
+      ),
+    );
 
-    assert.equal(initializeCalls, 1);
+    assert.equal(taskRuntimeEnvironmentFixture.getConnectCalls(), 0);
+    assert.equal(taskRuntimeEnvironmentFixture.getCloseCalls(), 0);
   });
 
-  it("accepts ignoreCache for v2 cli compatibility", async () => {
-    let initializeCalls = 0;
-    const runtimeEnvironment = createTaskRuntimeEnvironment({
-      async initializeCLIApi() {
-        initializeCalls += 1;
-      },
-    });
+  it("is a no-op when ignoreCache is true", async () => {
+    const taskRuntimeEnvironmentFixture = createTaskRuntimeEnvironmentFixture();
 
-    await installSolidityTaskAction({ ignoreCache: true }, runtimeEnvironment);
+    await assert.doesNotReject(
+      installSolidityTaskAction(
+        { ignoreCache: true },
+        taskRuntimeEnvironmentFixture["runtimeEnvironment"],
+      ),
+    );
 
-    assert.equal(initializeCalls, 1);
+    assert.equal(taskRuntimeEnvironmentFixture.getConnectCalls(), 0);
+    assert.equal(taskRuntimeEnvironmentFixture.getCloseCalls(), 0);
   });
 });

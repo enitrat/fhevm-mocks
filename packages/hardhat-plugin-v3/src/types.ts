@@ -194,11 +194,6 @@ export interface HardhatFhevmRuntimeEnvironment {
    * Debug helpers for deterministic handle and signature generation.
    */
   readonly debugger: HardhatFhevmRuntimeDebugger;
-
-  /**
-   * Performs asynchronous runtime initialization.
-   */
-  initializeCLIApi(): Promise<void>;
   /**
    * Parses coprocessor logs into plugin-specific events.
    */

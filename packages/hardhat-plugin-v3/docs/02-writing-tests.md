@@ -223,7 +223,7 @@ The mock coprocessor tracks state correctly across transactions — each
 
 Before any FHE operation can work, the contract must have called
 `FHE.setFHEVM(FHEVMConfig.defaultConfig())` in its constructor (typically
-inherited from `ZamaConfig`). If it didn't, FHE operations will silently
+inherited from `ZamaEthereumConfig`). If it didn't, FHE operations will silently
 produce garbage.
 
 The plugin provides a check:
