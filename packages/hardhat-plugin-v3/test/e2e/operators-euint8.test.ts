@@ -1,19 +1,84 @@
 import {
   runBinaryEboolOperatorScenario,
-  runBinaryEuint8OperatorScenario,
-  runSelectEuint8OperatorScenario,
-  runScalarEuint8Uint8OperatorScenario,
-  runUnaryEuint8OperatorScenario,
+  runBinaryEuintOperatorScenario,
+  runSelectEuintOperatorScenario,
+  runScalarEuintUintOperatorScenario,
+  runUnaryEuintOperatorScenario,
 } from "./operator-scenarios.ts";
 import {
-  defineBinaryEboolOperatorE2ETest,
-  defineBinaryEuint8OperatorE2ETest,
-  defineSelectEuint8OperatorE2ETest,
-  defineUnaryEuint8OperatorE2ETest,
+  defineBinaryOperatorE2ETest,
+  defineSelectEuintOperatorE2ETest,
+  defineUnaryEuintOperatorE2ETest,
 } from "./operator-test-definition.ts";
 
 const OPERATORS_EUINT8_SUITE_NAME = "e2e operators euint8" as const;
 const OPERATORS_EUINT8_CONTRACT_NAME = "TestOperatorsEuint8" as const;
+const OPERATOR_TYPE = "euint8" as const;
+
+type BinaryScenarioParams = Omit<
+  Parameters<typeof runBinaryEuintOperatorScenario>[0],
+  "operatorType"
+>;
+
+type UnaryScenarioParams = Omit<
+  Parameters<typeof runUnaryEuintOperatorScenario>[0],
+  "operatorType"
+>;
+
+type SelectScenarioParams = Omit<
+  Parameters<typeof runSelectEuintOperatorScenario>[0],
+  "operatorType"
+>;
+
+type BinaryEboolScenarioParams = Omit<
+  Parameters<typeof runBinaryEboolOperatorScenario>[0],
+  "operatorType"
+>;
+
+async function runBinaryEuint8OperatorScenario(
+  params: BinaryScenarioParams,
+): Promise<void> {
+  await runBinaryEuintOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
+
+async function runScalarEuint8Uint8OperatorScenario(
+  params: BinaryScenarioParams,
+): Promise<void> {
+  await runScalarEuintUintOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
+
+async function runUnaryEuint8OperatorScenario(
+  params: UnaryScenarioParams,
+): Promise<void> {
+  await runUnaryEuintOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
+
+async function runSelectEuint8OperatorScenario(
+  params: SelectScenarioParams,
+): Promise<void> {
+  await runSelectEuintOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
+
+async function runBinaryEboolEuint8OperatorScenario(
+  params: BinaryEboolScenarioParams,
+): Promise<void> {
+  await runBinaryEboolOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
 
 type Euint8OperatorScenario = {
   readonly testName: string;
@@ -229,7 +294,7 @@ const SELECT_EUINT8_OPERATOR_SCENARIOS: readonly SelectEuint8OperatorScenario[] 
 ];
 
 for (const scenario of EUINT8_OPERATOR_SCENARIOS) {
-  defineBinaryEuint8OperatorE2ETest({
+  defineBinaryOperatorE2ETest({
     suiteName: OPERATORS_EUINT8_SUITE_NAME,
     testName: scenario["testName"],
     contractName: OPERATORS_EUINT8_CONTRACT_NAME,
@@ -242,7 +307,7 @@ for (const scenario of EUINT8_OPERATOR_SCENARIOS) {
 }
 
 for (const scenario of UNARY_EUINT8_OPERATOR_SCENARIOS) {
-  defineUnaryEuint8OperatorE2ETest({
+  defineUnaryEuintOperatorE2ETest({
     suiteName: OPERATORS_EUINT8_SUITE_NAME,
     testName: scenario["testName"],
     contractName: OPERATORS_EUINT8_CONTRACT_NAME,
@@ -254,7 +319,7 @@ for (const scenario of UNARY_EUINT8_OPERATOR_SCENARIOS) {
 }
 
 for (const scenario of SELECT_EUINT8_OPERATOR_SCENARIOS) {
-  defineSelectEuint8OperatorE2ETest({
+  defineSelectEuintOperatorE2ETest({
     suiteName: OPERATORS_EUINT8_SUITE_NAME,
     testName: scenario["testName"],
     contractName: OPERATORS_EUINT8_CONTRACT_NAME,
@@ -268,7 +333,7 @@ for (const scenario of SELECT_EUINT8_OPERATOR_SCENARIOS) {
 }
 
 for (const scenario of EBOOL_OPERATOR_SCENARIOS) {
-  defineBinaryEboolOperatorE2ETest({
+  defineBinaryOperatorE2ETest({
     suiteName: OPERATORS_EUINT8_SUITE_NAME,
     testName: scenario["testName"],
     contractName: OPERATORS_EUINT8_CONTRACT_NAME,
@@ -276,6 +341,6 @@ for (const scenario of EBOOL_OPERATOR_SCENARIOS) {
     leftOperand: scenario["leftOperand"],
     rightOperand: scenario["rightOperand"],
     expectedResult: scenario["expectedResult"],
-    runScenario: runBinaryEboolOperatorScenario,
+    runScenario: runBinaryEboolEuint8OperatorScenario,
   });
 }

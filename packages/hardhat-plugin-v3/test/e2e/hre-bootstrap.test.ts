@@ -7,6 +7,7 @@ import { getE2EFixtureConfigPath } from "./fixture-config-path.ts";
 import {
   compileE2EFixtureProject,
   createE2EFixtureHardhatRuntimeEnvironment,
+  withE2EFixtureNetworkConnection,
 } from "./hre-bootstrap.ts";
 import { isRecord } from "../../src/internal/type-guards.ts";
 
@@ -66,6 +67,24 @@ describe("e2e hre bootstrap", () => {
     await assert.rejects(
       stat(compileLockDirectoryPath),
       (error: unknown): boolean => getNodeErrorCode(error) === "ENOENT",
+    );
+  });
+
+  it("reuses the same fixture runtime across network connections", async () => {
+    let firstRuntimeEnvironment:
+      | Awaited<ReturnType<typeof createE2EFixtureHardhatRuntimeEnvironment>>
+      | undefined;
+
+    await withE2EFixtureNetworkConnection(
+      async ({ hardhatRuntimeEnvironment }) => {
+        firstRuntimeEnvironment = hardhatRuntimeEnvironment;
+      },
+    );
+
+    await withE2EFixtureNetworkConnection(
+      async ({ hardhatRuntimeEnvironment }) => {
+        assert.equal(hardhatRuntimeEnvironment, firstRuntimeEnvironment);
+      },
     );
   });
 });

@@ -18,6 +18,9 @@ const COMPILE_LOCK_RETRY_DELAY_MS = 25 as const;
 const COMPILE_LOCK_ACQUIRE_TIMEOUT_MS = 30_000 as const;
 const COMPILE_LOCK_STALE_DURATION_MS = 60_000 as const;
 let hasRegisteredCompileLockExitCleanup = false;
+let cachedFixtureRuntimeEnvironmentPromise:
+  | Promise<HardhatRuntimeEnvironment>
+  | undefined;
 
 afterEach(() => {
   clearActiveMockCoprocessor();
@@ -174,9 +177,25 @@ export type E2EFixtureNetworkConnection = Awaited<
   ReturnType<HardhatRuntimeEnvironment["network"]["connect"]>
 >;
 
+async function getCachedCompiledFixtureRuntimeEnvironment(): Promise<HardhatRuntimeEnvironment> {
+  if (cachedFixtureRuntimeEnvironmentPromise === undefined) {
+    cachedFixtureRuntimeEnvironmentPromise = (async () => {
+      const hardhatRuntimeEnvironment =
+        await createE2EFixtureHardhatRuntimeEnvironment();
+      await compileE2EFixtureProject(hardhatRuntimeEnvironment);
+      return hardhatRuntimeEnvironment;
+    })().catch((error: unknown) => {
+      cachedFixtureRuntimeEnvironmentPromise = undefined;
+      throw error;
+    });
+  }
+
+  return cachedFixtureRuntimeEnvironmentPromise;
+}
+
 /**
- * Creates a fixture runtime, compiles the fixture project, opens a network
- * connection, and guarantees the connection is closed after the callback.
+ * Reuses a cached fixture runtime + compilation, opens a network connection
+ * for the callback, and guarantees the connection is closed afterwards.
  */
 export async function withE2EFixtureNetworkConnection<Result>(
   run: (params: {
@@ -185,8 +204,7 @@ export async function withE2EFixtureNetworkConnection<Result>(
   }) => Promise<Result>,
 ): Promise<Result> {
   const hardhatRuntimeEnvironment =
-    await createE2EFixtureHardhatRuntimeEnvironment();
-  await compileE2EFixtureProject(hardhatRuntimeEnvironment);
+    await getCachedCompiledFixtureRuntimeEnvironment();
 
   const networkConnection = await hardhatRuntimeEnvironment["network"].connect();
 

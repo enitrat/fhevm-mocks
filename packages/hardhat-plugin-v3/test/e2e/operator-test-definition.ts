@@ -115,7 +115,7 @@ function defineOperatorE2ETest<ScenarioParams>(
   });
 }
 
-function defineBinaryOperatorE2ETest<ExpectedResult>(
+export function defineBinaryOperatorE2ETest<ExpectedResult>(
   definition: BinaryOperatorE2ETestDefinition<ExpectedResult>,
 ): void {
   const {
@@ -145,7 +145,7 @@ function defineBinaryOperatorE2ETest<ExpectedResult>(
   });
 }
 
-function defineUnaryEuintOperatorE2ETestInternal(
+export function defineUnaryEuintOperatorE2ETest(
   definition: UnaryEuintOperatorE2ETestDefinition,
 ): void {
   const {
@@ -173,7 +173,7 @@ function defineUnaryEuintOperatorE2ETestInternal(
   });
 }
 
-function defineSelectEuintOperatorE2ETestInternal(
+export function defineSelectEuintOperatorE2ETest(
   definition: SelectEuintOperatorE2ETestDefinition,
 ): void {
   const {
@@ -203,112 +203,4 @@ function defineSelectEuintOperatorE2ETestInternal(
       expectedResult,
     }),
   });
-}
-
-/**
- * Registers an E2E test case for a binary `euint8 -> euint8` operator.
- */
-export function defineBinaryEuint8OperatorE2ETest(
-  definition: BinaryOperatorE2ETestDefinition<bigint>,
-): void {
-  defineBinaryOperatorE2ETest(definition);
-}
-
-/**
- * Registers an E2E test case for a binary `euint32 -> euint32` operator.
- */
-export function defineBinaryEuint32OperatorE2ETest(
-  definition: BinaryOperatorE2ETestDefinition<bigint>,
-): void {
-  defineBinaryOperatorE2ETest(definition);
-}
-
-/**
- * Registers an E2E test case for a binary `euint64 -> euint64` operator.
- */
-export function defineBinaryEuint64OperatorE2ETest(
-  definition: BinaryOperatorE2ETestDefinition<bigint>,
-): void {
-  defineBinaryOperatorE2ETest(definition);
-}
-
-/**
- * Registers an E2E test case for a binary `euint8 -> ebool` operator.
- */
-export function defineBinaryEboolOperatorE2ETest(
-  definition: BinaryOperatorE2ETestDefinition<boolean>,
-): void {
-  defineBinaryOperatorE2ETest(definition);
-}
-
-/**
- * Registers an E2E test case for a binary `euint32 -> ebool` operator.
- */
-export function defineBinaryEboolFromEuint32OperatorE2ETest(
-  definition: BinaryOperatorE2ETestDefinition<boolean>,
-): void {
-  defineBinaryOperatorE2ETest(definition);
-}
-
-/**
- * Registers an E2E test case for a binary `euint64 -> ebool` operator.
- */
-export function defineBinaryEboolFromEuint64OperatorE2ETest(
-  definition: BinaryOperatorE2ETestDefinition<boolean>,
-): void {
-  defineBinaryOperatorE2ETest(definition);
-}
-
-/**
- * Registers an E2E test case for a unary `euint8 -> euint8` operator.
- */
-export function defineUnaryEuint8OperatorE2ETest(
-  definition: UnaryEuintOperatorE2ETestDefinition,
-): void {
-  defineUnaryEuintOperatorE2ETestInternal(definition);
-}
-
-/**
- * Registers an E2E test case for a unary `euint32 -> euint32` operator.
- */
-export function defineUnaryEuint32OperatorE2ETest(
-  definition: UnaryEuintOperatorE2ETestDefinition,
-): void {
-  defineUnaryEuintOperatorE2ETestInternal(definition);
-}
-
-/**
- * Registers an E2E test case for a unary `euint64 -> euint64` operator.
- */
-export function defineUnaryEuint64OperatorE2ETest(
-  definition: UnaryEuintOperatorE2ETestDefinition,
-): void {
-  defineUnaryEuintOperatorE2ETestInternal(definition);
-}
-
-/**
- * Registers an E2E test case for encrypted `select(ebool, euint8, euint8)`.
- */
-export function defineSelectEuint8OperatorE2ETest(
-  definition: SelectEuintOperatorE2ETestDefinition,
-): void {
-  defineSelectEuintOperatorE2ETestInternal(definition);
-}
-
-/**
- * Registers an E2E test case for encrypted `select(ebool, euint32, euint32)`.
- */
-export function defineSelectEuint32OperatorE2ETest(
-  definition: SelectEuintOperatorE2ETestDefinition,
-): void {
-  defineSelectEuintOperatorE2ETestInternal(definition);
-}
-
-/**
- * Registers an E2E test case for encrypted `select(ebool, euint64, euint64)`.
- */
-export function defineSelectEuint64OperatorE2ETest(
-  definition: SelectEuintOperatorE2ETestDefinition,
-): void {
-  defineSelectEuintOperatorE2ETestInternal(definition);
 }

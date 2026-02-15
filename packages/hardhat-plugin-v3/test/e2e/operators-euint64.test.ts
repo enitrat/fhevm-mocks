@@ -1,19 +1,84 @@
 import {
-  runBinaryEboolFromEuint64OperatorScenario,
-  runBinaryEuint64OperatorScenario,
-  runSelectEuint64OperatorScenario,
-  runScalarEuint64Uint64OperatorScenario,
-  runUnaryEuint64OperatorScenario,
+  runBinaryEboolOperatorScenario,
+  runBinaryEuintOperatorScenario,
+  runSelectEuintOperatorScenario,
+  runScalarEuintUintOperatorScenario,
+  runUnaryEuintOperatorScenario,
 } from "./operator-scenarios.ts";
 import {
-  defineBinaryEboolFromEuint64OperatorE2ETest,
-  defineBinaryEuint64OperatorE2ETest,
-  defineSelectEuint64OperatorE2ETest,
-  defineUnaryEuint64OperatorE2ETest,
+  defineBinaryOperatorE2ETest,
+  defineSelectEuintOperatorE2ETest,
+  defineUnaryEuintOperatorE2ETest,
 } from "./operator-test-definition.ts";
 
 const OPERATORS_EUINT64_SUITE_NAME = "e2e operators euint64" as const;
 const OPERATORS_EUINT64_CONTRACT_NAME = "TestOperatorsEuint64" as const;
+const OPERATOR_TYPE = "euint64" as const;
+
+type BinaryScenarioParams = Omit<
+  Parameters<typeof runBinaryEuintOperatorScenario>[0],
+  "operatorType"
+>;
+
+type UnaryScenarioParams = Omit<
+  Parameters<typeof runUnaryEuintOperatorScenario>[0],
+  "operatorType"
+>;
+
+type SelectScenarioParams = Omit<
+  Parameters<typeof runSelectEuintOperatorScenario>[0],
+  "operatorType"
+>;
+
+type BinaryEboolScenarioParams = Omit<
+  Parameters<typeof runBinaryEboolOperatorScenario>[0],
+  "operatorType"
+>;
+
+async function runBinaryEuint64OperatorScenario(
+  params: BinaryScenarioParams,
+): Promise<void> {
+  await runBinaryEuintOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
+
+async function runScalarEuint64Uint64OperatorScenario(
+  params: BinaryScenarioParams,
+): Promise<void> {
+  await runScalarEuintUintOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
+
+async function runUnaryEuint64OperatorScenario(
+  params: UnaryScenarioParams,
+): Promise<void> {
+  await runUnaryEuintOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
+
+async function runSelectEuint64OperatorScenario(
+  params: SelectScenarioParams,
+): Promise<void> {
+  await runSelectEuintOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
+
+async function runBinaryEboolFromEuint64OperatorScenario(
+  params: BinaryEboolScenarioParams,
+): Promise<void> {
+  await runBinaryEboolOperatorScenario({
+    ...params,
+    operatorType: OPERATOR_TYPE,
+  });
+}
 
 type Euint64OperatorScenario = {
   readonly testName: string;
@@ -229,7 +294,7 @@ const SELECT_EUINT64_OPERATOR_SCENARIOS: readonly SelectEuint64OperatorScenario[
 ];
 
 for (const scenario of EUINT64_OPERATOR_SCENARIOS) {
-  defineBinaryEuint64OperatorE2ETest({
+  defineBinaryOperatorE2ETest({
     suiteName: OPERATORS_EUINT64_SUITE_NAME,
     testName: scenario["testName"],
     contractName: OPERATORS_EUINT64_CONTRACT_NAME,
@@ -242,7 +307,7 @@ for (const scenario of EUINT64_OPERATOR_SCENARIOS) {
 }
 
 for (const scenario of UNARY_EUINT64_OPERATOR_SCENARIOS) {
-  defineUnaryEuint64OperatorE2ETest({
+  defineUnaryEuintOperatorE2ETest({
     suiteName: OPERATORS_EUINT64_SUITE_NAME,
     testName: scenario["testName"],
     contractName: OPERATORS_EUINT64_CONTRACT_NAME,
@@ -254,7 +319,7 @@ for (const scenario of UNARY_EUINT64_OPERATOR_SCENARIOS) {
 }
 
 for (const scenario of SELECT_EUINT64_OPERATOR_SCENARIOS) {
-  defineSelectEuint64OperatorE2ETest({
+  defineSelectEuintOperatorE2ETest({
     suiteName: OPERATORS_EUINT64_SUITE_NAME,
     testName: scenario["testName"],
     contractName: OPERATORS_EUINT64_CONTRACT_NAME,
@@ -268,7 +333,7 @@ for (const scenario of SELECT_EUINT64_OPERATOR_SCENARIOS) {
 }
 
 for (const scenario of EBOOL_OPERATOR_SCENARIOS) {
-  defineBinaryEboolFromEuint64OperatorE2ETest({
+  defineBinaryOperatorE2ETest({
     suiteName: OPERATORS_EUINT64_SUITE_NAME,
     testName: scenario["testName"],
     contractName: OPERATORS_EUINT64_CONTRACT_NAME,

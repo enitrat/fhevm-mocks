@@ -114,38 +114,64 @@ type EuintOperatorTypeConfig = {
   readonly fhevmType: FhevmTypeEuint;
 };
 
+type EuintOperatorType = "euint8" | "euint32" | "euint64";
+
 type EboolOperatorTypeConfig = {
   readonly addOperandMethodName: EuintInputMethodName;
 };
 
-const EUINT8_OPERATOR_TYPE_CONFIG: EuintOperatorTypeConfig = {
-  addOperandMethodName: "add8",
-  resultMethodName: "resEuint8",
-  fhevmType: FhevmType.euint8,
+type BinaryEuintOperatorScenarioParams =
+  BinaryOperatorScenarioParamsWithExpectedResult<bigint> & {
+    readonly operatorType: EuintOperatorType;
+  };
+
+type BinaryEboolOperatorScenarioParams =
+  BinaryOperatorScenarioParamsWithExpectedResult<boolean> & {
+    readonly operatorType: EuintOperatorType;
+  };
+
+type UnaryEuintOperatorScenarioParamsByType =
+  UnaryEuintOperatorScenarioParamsWithExpectedResult & {
+    readonly operatorType: EuintOperatorType;
+  };
+
+type SelectEuintOperatorScenarioParamsByType =
+  SelectEuintOperatorScenarioParamsWithExpectedResult & {
+    readonly operatorType: EuintOperatorType;
+  };
+
+const EUINT_OPERATOR_TYPE_CONFIGS: Readonly<
+  Record<EuintOperatorType, EuintOperatorTypeConfig>
+> = {
+  euint8: {
+    addOperandMethodName: "add8",
+    resultMethodName: "resEuint8",
+    fhevmType: FhevmType.euint8,
+  },
+  euint32: {
+    addOperandMethodName: "add32",
+    resultMethodName: "resEuint32",
+    fhevmType: FhevmType.euint32,
+  },
+  euint64: {
+    addOperandMethodName: "add64",
+    resultMethodName: "resEuint64",
+    fhevmType: FhevmType.euint64,
+  },
 };
 
-const EUINT32_OPERATOR_TYPE_CONFIG: EuintOperatorTypeConfig = {
-  addOperandMethodName: "add32",
-  resultMethodName: "resEuint32",
-  fhevmType: FhevmType.euint32,
-};
-
-const EUINT64_OPERATOR_TYPE_CONFIG: EuintOperatorTypeConfig = {
-  addOperandMethodName: "add64",
-  resultMethodName: "resEuint64",
-  fhevmType: FhevmType.euint64,
-};
-
-const EBOOL_FROM_EUINT8_OPERATOR_TYPE_CONFIG: EboolOperatorTypeConfig = {
-  addOperandMethodName: "add8",
-};
-
-const EBOOL_FROM_EUINT32_OPERATOR_TYPE_CONFIG: EboolOperatorTypeConfig = {
-  addOperandMethodName: "add32",
-};
-
-const EBOOL_FROM_EUINT64_OPERATOR_TYPE_CONFIG: EboolOperatorTypeConfig = {
-  addOperandMethodName: "add64",
+const EBOOL_OPERATOR_TYPE_CONFIGS: Readonly<
+  Record<EuintOperatorType, EboolOperatorTypeConfig>
+> = {
+  euint8: {
+    addOperandMethodName: "add8",
+  },
+  euint32: {
+    addOperandMethodName: "add32",
+  },
+  euint64: {
+    addOperandMethodName: "add64",
+  },
 };
 
 function assertIsBinaryOperatorContract(
@@ -390,7 +416,7 @@ async function executeBinaryEuintOperatorScenario(
   };
 }
 
-async function runScalarEuintUintOperatorScenario(
+async function runScalarEuintUintOperatorScenarioWithTypeConfig(
   params: BinaryOperatorScenarioParams & {
     readonly expectedResult: bigint;
     readonly addOperandMethodName: EuintInputMethodName;
@@ -502,7 +528,7 @@ async function runScalarEuintOperatorScenarioForType(
   params: BinaryOperatorScenarioParamsWithExpectedResult<bigint>,
   typeConfig: EuintOperatorTypeConfig,
 ): Promise<void> {
-  await runScalarEuintUintOperatorScenario({
+  await runScalarEuintUintOperatorScenarioWithTypeConfig({
     ...params,
     addOperandMethodName: typeConfig["addOperandMethodName"],
     resultMethodName: typeConfig["resultMethodName"],
@@ -510,33 +536,7 @@ async function runScalarEuintOperatorScenarioForType(
   });
 }
 
-/**
- * Runs a binary euint8 operator E2E scenario and verifies both coprocessor and
- * plugin user decrypt outputs match the expected clear result.
- */
-export async function runBinaryEuint8OperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<bigint>,
-): Promise<void> {
-  await runBinaryEuintOperatorScenarioForType(
-    params,
-    EUINT8_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a scalar `euint8 x uint8 -> euint8` operator E2E scenario and verifies
- * both coprocessor and plugin decrypt outputs match the expected clear result.
- */
-export async function runScalarEuint8Uint8OperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<bigint>,
-): Promise<void> {
-  await runScalarEuintOperatorScenarioForType(
-    params,
-    EUINT8_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-async function runUnaryEuintOperatorScenario(
+async function runUnaryEuintOperatorScenarioWithTypeConfig(
   params: UnaryEuintOperatorScenarioParams & {
     readonly expectedResult: bigint;
     readonly addOperandMethodName: EuintInputMethodName;
@@ -609,7 +609,7 @@ async function runUnaryEuintOperatorScenario(
   });
 }
 
-async function runSelectEuintOperatorScenario(
+async function runSelectEuintOperatorScenarioWithTypeConfig(
   params: SelectEuintOperatorScenarioParams & {
     readonly expectedResult: bigint;
     readonly addOperandMethodName: EuintInputMethodName;
@@ -702,7 +702,7 @@ async function runUnaryEuintOperatorScenarioForType(
   params: UnaryEuintOperatorScenarioParamsWithExpectedResult,
   typeConfig: EuintOperatorTypeConfig,
 ): Promise<void> {
-  await runUnaryEuintOperatorScenario({
+  await runUnaryEuintOperatorScenarioWithTypeConfig({
     ...params,
     addOperandMethodName: typeConfig["addOperandMethodName"],
     resultMethodName: typeConfig["resultMethodName"],
@@ -714,7 +714,7 @@ async function runSelectEuintOperatorScenarioForType(
   params: SelectEuintOperatorScenarioParamsWithExpectedResult,
   typeConfig: EuintOperatorTypeConfig,
 ): Promise<void> {
-  await runSelectEuintOperatorScenario({
+  await runSelectEuintOperatorScenarioWithTypeConfig({
     ...params,
     addOperandMethodName: typeConfig["addOperandMethodName"],
     resultMethodName: typeConfig["resultMethodName"],
@@ -722,174 +722,37 @@ async function runSelectEuintOperatorScenarioForType(
   });
 }
 
-/**
- * Runs a unary `euint8 -> euint8` operator E2E scenario and verifies both
- * coprocessor and plugin decrypt outputs match the expected clear result.
- */
-export async function runUnaryEuint8OperatorScenario(
-  params: UnaryEuintOperatorScenarioParamsWithExpectedResult,
+export async function runBinaryEuintOperatorScenario(
+  params: BinaryEuintOperatorScenarioParams,
 ): Promise<void> {
-  await runUnaryEuintOperatorScenarioForType(
-    params,
-    EUINT8_OPERATOR_TYPE_CONFIG,
-  );
+  const typeConfig = EUINT_OPERATOR_TYPE_CONFIGS[params["operatorType"]];
+  await runBinaryEuintOperatorScenarioForType(params, typeConfig);
 }
 
-/**
- * Runs an encrypted `select(ebool, euint8, euint8) -> euint8` E2E scenario and
- * verifies both coprocessor and plugin decrypt outputs match the expected clear
- * result.
- */
-export async function runSelectEuint8OperatorScenario(
-  params: SelectEuintOperatorScenarioParamsWithExpectedResult,
+export async function runScalarEuintUintOperatorScenario(
+  params: BinaryEuintOperatorScenarioParams,
 ): Promise<void> {
-  await runSelectEuintOperatorScenarioForType(
-    params,
-    EUINT8_OPERATOR_TYPE_CONFIG,
-  );
+  const typeConfig = EUINT_OPERATOR_TYPE_CONFIGS[params["operatorType"]];
+  await runScalarEuintOperatorScenarioForType(params, typeConfig);
 }
 
-/**
- * Runs a binary euint8 comparison E2E scenario and verifies both coprocessor
- * and plugin user decrypt outputs match the expected clear boolean result.
- */
+export async function runUnaryEuintOperatorScenario(
+  params: UnaryEuintOperatorScenarioParamsByType,
+): Promise<void> {
+  const typeConfig = EUINT_OPERATOR_TYPE_CONFIGS[params["operatorType"]];
+  await runUnaryEuintOperatorScenarioForType(params, typeConfig);
+}
+
+export async function runSelectEuintOperatorScenario(
+  params: SelectEuintOperatorScenarioParamsByType,
+): Promise<void> {
+  const typeConfig = EUINT_OPERATOR_TYPE_CONFIGS[params["operatorType"]];
+  await runSelectEuintOperatorScenarioForType(params, typeConfig);
+}
+
 export async function runBinaryEboolOperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<boolean>,
+  params: BinaryEboolOperatorScenarioParams,
 ): Promise<void> {
-  await runBinaryEboolOperatorScenarioForType(
-    params,
-    EBOOL_FROM_EUINT8_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a binary euint32 operator E2E scenario and verifies both coprocessor and
- * plugin user decrypt outputs match the expected clear result.
- */
-export async function runBinaryEuint32OperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<bigint>,
-): Promise<void> {
-  await runBinaryEuintOperatorScenarioForType(
-    params,
-    EUINT32_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a scalar `euint32 x uint32 -> euint32` operator E2E scenario and verifies
- * both coprocessor and plugin decrypt outputs match the expected clear result.
- */
-export async function runScalarEuint32Uint32OperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<bigint>,
-): Promise<void> {
-  await runScalarEuintOperatorScenarioForType(
-    params,
-    EUINT32_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a unary `euint32 -> euint32` operator E2E scenario and verifies both
- * coprocessor and plugin decrypt outputs match the expected clear result.
- */
-export async function runUnaryEuint32OperatorScenario(
-  params: UnaryEuintOperatorScenarioParamsWithExpectedResult,
-): Promise<void> {
-  await runUnaryEuintOperatorScenarioForType(
-    params,
-    EUINT32_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs an encrypted `select(ebool, euint32, euint32) -> euint32` E2E scenario
- * and verifies both coprocessor and plugin decrypt outputs match the expected
- * clear result.
- */
-export async function runSelectEuint32OperatorScenario(
-  params: SelectEuintOperatorScenarioParamsWithExpectedResult,
-): Promise<void> {
-  await runSelectEuintOperatorScenarioForType(
-    params,
-    EUINT32_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a binary euint32 comparison E2E scenario and verifies both coprocessor
- * and plugin user decrypt outputs match the expected clear boolean result.
- */
-export async function runBinaryEboolFromEuint32OperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<boolean>,
-): Promise<void> {
-  await runBinaryEboolOperatorScenarioForType(
-    params,
-    EBOOL_FROM_EUINT32_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a binary euint64 operator E2E scenario and verifies both coprocessor and
- * plugin user decrypt outputs match the expected clear result.
- */
-export async function runBinaryEuint64OperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<bigint>,
-): Promise<void> {
-  await runBinaryEuintOperatorScenarioForType(
-    params,
-    EUINT64_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a scalar `euint64 x uint64 -> euint64` operator E2E scenario and verifies
- * both coprocessor and plugin decrypt outputs match the expected clear result.
- */
-export async function runScalarEuint64Uint64OperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<bigint>,
-): Promise<void> {
-  await runScalarEuintOperatorScenarioForType(
-    params,
-    EUINT64_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a unary `euint64 -> euint64` operator E2E scenario and verifies both
- * coprocessor and plugin decrypt outputs match the expected clear result.
- */
-export async function runUnaryEuint64OperatorScenario(
-  params: UnaryEuintOperatorScenarioParamsWithExpectedResult,
-): Promise<void> {
-  await runUnaryEuintOperatorScenarioForType(
-    params,
-    EUINT64_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs an encrypted `select(ebool, euint64, euint64) -> euint64` E2E scenario
- * and verifies both coprocessor and plugin decrypt outputs match the expected
- * clear result.
- */
-export async function runSelectEuint64OperatorScenario(
-  params: SelectEuintOperatorScenarioParamsWithExpectedResult,
-): Promise<void> {
-  await runSelectEuintOperatorScenarioForType(
-    params,
-    EUINT64_OPERATOR_TYPE_CONFIG,
-  );
-}
-
-/**
- * Runs a binary euint64 comparison E2E scenario and verifies both coprocessor
- * and plugin user decrypt outputs match the expected clear boolean result.
- */
-export async function runBinaryEboolFromEuint64OperatorScenario(
-  params: BinaryOperatorScenarioParamsWithExpectedResult<boolean>,
-): Promise<void> {
-  await runBinaryEboolOperatorScenarioForType(
-    params,
-    EBOOL_FROM_EUINT64_OPERATOR_TYPE_CONFIG,
-  );
+  const typeConfig = EBOOL_OPERATOR_TYPE_CONFIGS[params["operatorType"]];
+  await runBinaryEboolOperatorScenarioForType(params, typeConfig);
 }
