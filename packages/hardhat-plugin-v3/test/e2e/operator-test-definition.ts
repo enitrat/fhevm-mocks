@@ -80,6 +80,41 @@ type SelectEuint8OperatorE2ETestDefinition = {
   readonly runScenario: SelectEuint8OperatorScenarioRunner;
 };
 
+type E2EOperatorFixtureContext = {
+  readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
+  readonly networkConnection: E2EFixtureNetworkConnection;
+};
+
+type E2EOperatorTestDefinition<ScenarioParams> = {
+  readonly suiteName: string;
+  readonly testName: string;
+  readonly runScenario: (params: ScenarioParams) => Promise<void>;
+  readonly createScenarioParams: (
+    fixtureContext: E2EOperatorFixtureContext,
+  ) => ScenarioParams;
+};
+
+function defineOperatorE2ETest<ScenarioParams>(
+  definition: E2EOperatorTestDefinition<ScenarioParams>,
+): void {
+  const {
+    suiteName,
+    testName,
+    runScenario,
+    createScenarioParams,
+  } = definition;
+
+  describe(suiteName, () => {
+    it(testName, async () => {
+      await withE2EFixtureNetworkConnection(
+        async (fixtureContext) => {
+          await runScenario(createScenarioParams(fixtureContext));
+        },
+      );
+    });
+  });
+}
+
 function defineBinaryOperatorE2ETest<ExpectedResult>(
   definition: BinaryOperatorE2ETestDefinition<ExpectedResult>,
 ): void {
@@ -94,26 +129,23 @@ function defineBinaryOperatorE2ETest<ExpectedResult>(
     runScenario,
   } = definition;
 
-  describe(suiteName, () => {
-    it(testName, async () => {
-      await withE2EFixtureNetworkConnection(
-        async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-          await runScenario({
-            hardhatRuntimeEnvironment,
-            networkConnection,
-            contractName,
-            operatorMethodName,
-            leftOperand,
-            rightOperand,
-            expectedResult,
-          });
-        },
-      );
-    });
+  defineOperatorE2ETest({
+    suiteName,
+    testName,
+    runScenario,
+    createScenarioParams: ({ hardhatRuntimeEnvironment, networkConnection }) => ({
+      hardhatRuntimeEnvironment,
+      networkConnection,
+      contractName,
+      operatorMethodName,
+      leftOperand,
+      rightOperand,
+      expectedResult,
+    }),
   });
 }
 
-function registerUnaryEuint8OperatorE2ETest(
+function defineUnaryEuint8OperatorE2ETestInternal(
   definition: UnaryEuint8OperatorE2ETestDefinition,
 ): void {
   const {
@@ -126,25 +158,22 @@ function registerUnaryEuint8OperatorE2ETest(
     runScenario,
   } = definition;
 
-  describe(suiteName, () => {
-    it(testName, async () => {
-      await withE2EFixtureNetworkConnection(
-        async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-          await runScenario({
-            hardhatRuntimeEnvironment,
-            networkConnection,
-            contractName,
-            operatorMethodName,
-            operand,
-            expectedResult,
-          });
-        },
-      );
-    });
+  defineOperatorE2ETest({
+    suiteName,
+    testName,
+    runScenario,
+    createScenarioParams: ({ hardhatRuntimeEnvironment, networkConnection }) => ({
+      hardhatRuntimeEnvironment,
+      networkConnection,
+      contractName,
+      operatorMethodName,
+      operand,
+      expectedResult,
+    }),
   });
 }
 
-function registerSelectEuint8OperatorE2ETest(
+function defineSelectEuint8OperatorE2ETestInternal(
   definition: SelectEuint8OperatorE2ETestDefinition,
 ): void {
   const {
@@ -159,23 +188,20 @@ function registerSelectEuint8OperatorE2ETest(
     runScenario,
   } = definition;
 
-  describe(suiteName, () => {
-    it(testName, async () => {
-      await withE2EFixtureNetworkConnection(
-        async ({ hardhatRuntimeEnvironment, networkConnection }) => {
-          await runScenario({
-            hardhatRuntimeEnvironment,
-            networkConnection,
-            contractName,
-            operatorMethodName,
-            controlOperand,
-            ifTrueOperand,
-            ifFalseOperand,
-            expectedResult,
-          });
-        },
-      );
-    });
+  defineOperatorE2ETest({
+    suiteName,
+    testName,
+    runScenario,
+    createScenarioParams: ({ hardhatRuntimeEnvironment, networkConnection }) => ({
+      hardhatRuntimeEnvironment,
+      networkConnection,
+      contractName,
+      operatorMethodName,
+      controlOperand,
+      ifTrueOperand,
+      ifFalseOperand,
+      expectedResult,
+    }),
   });
 }
 
@@ -221,7 +247,7 @@ export function defineBinaryEboolFromEuint32OperatorE2ETest(
 export function defineUnaryEuint8OperatorE2ETest(
   definition: UnaryEuint8OperatorE2ETestDefinition,
 ): void {
-  registerUnaryEuint8OperatorE2ETest(definition);
+  defineUnaryEuint8OperatorE2ETestInternal(definition);
 }
 
 /**
@@ -230,5 +256,5 @@ export function defineUnaryEuint8OperatorE2ETest(
 export function defineSelectEuint8OperatorE2ETest(
   definition: SelectEuint8OperatorE2ETestDefinition,
 ): void {
-  registerSelectEuint8OperatorE2ETest(definition);
+  defineSelectEuint8OperatorE2ETestInternal(definition);
 }
