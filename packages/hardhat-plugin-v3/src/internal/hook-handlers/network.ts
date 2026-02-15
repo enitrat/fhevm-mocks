@@ -240,7 +240,7 @@ async function handleRelayerMetadataRequest<
   jsonRpcRequest: JsonRpcRequest,
   next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
-  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined(context);
+  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
   if (relayerMetadataMethod === undefined) {
     return passthroughRequest(
       context,
@@ -274,7 +274,7 @@ async function handleRelayerV1UserDecryptRequest<
     );
   }
 
-  const fhevmApi = getFhevmApiOrUndefined(context);
+  const fhevmApi = getFhevmApiOrUndefined();
   if (fhevmApi === undefined) {
     return passthroughRequest(
       context,
@@ -335,7 +335,7 @@ async function handleRelayerV1PublicDecryptRequest<
     );
   }
 
-  const fhevmApi = getFhevmApiOrUndefined(context);
+  const fhevmApi = getFhevmApiOrUndefined();
   if (fhevmApi === undefined) {
     return passthroughRequest(
       context,
@@ -484,12 +484,10 @@ function createSuccessfulResponse(
   };
 }
 
-function getRelayerMetadataMethodOrUndefined(
-  context: HookContext,
-):
+function getRelayerMetadataMethodOrUndefined():
   | RelayerMetadataMethod
   | undefined {
-  const runtimeEnvironment: unknown = getFhevmApiOrUndefined(context);
+  const runtimeEnvironment: unknown = getFhevmApiOrUndefined();
   if (isRecord(runtimeEnvironment) === false) {
     return undefined;
   }
@@ -517,7 +515,7 @@ async function assertRelayerInputProofAclAddress(
   context: HookContext,
   payload: RelayerV1InputProofPayload,
 ): Promise<void> {
-  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined(context);
+  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
   if (relayerMetadataMethod === undefined) {
     return;
   }
@@ -593,7 +591,7 @@ async function mutateEthSendTransactionErrorMessage(
     return;
   }
 
-  const fhevmApi = getFhevmApiOrUndefined(context);
+  const fhevmApi = getFhevmApiOrUndefined();
   if (fhevmApi === undefined) {
     return;
   }
@@ -626,7 +624,7 @@ async function handleEvmRevertRequest<ChainTypeT extends ChainType | string>(
     next,
   );
 
-  const handleEvmRevertMethod = getHandleEvmRevertMethodOrUndefined(context);
+  const handleEvmRevertMethod = getHandleEvmRevertMethodOrUndefined();
   if (handleEvmRevertMethod === undefined) {
     return jsonRpcResponse;
   }
@@ -678,9 +676,7 @@ function extractParsedErrorMessage(parsedError: unknown): string | undefined {
   return undefined;
 }
 
-function getFhevmApiOrUndefined(
-  _context: HookContext,
-): HardhatFhevmRuntimeEnvironment | undefined {
+function getFhevmApiOrUndefined(): HardhatFhevmRuntimeEnvironment | undefined {
   const fhevmEnvironment = getFhevmEnvironmentOrUndefined();
   if (fhevmEnvironment === undefined) {
     return undefined;
@@ -693,9 +689,7 @@ function getFhevmEnvironmentOrUndefined(): FhevmEnvironmentLike | undefined {
   return fhevmContext["fhevmEnv"];
 }
 
-function getHandleEvmRevertMethodOrUndefined(
-  _context: HookContext,
-):
+function getHandleEvmRevertMethodOrUndefined():
   | HandleEvmRevertMethod
   | undefined {
   const fhevmEnvironment = getFhevmEnvironmentOrUndefined();
@@ -729,11 +723,7 @@ async function queryCurrentBlockNumber<ChainTypeT extends ChainType | string>(
     return undefined;
   }
 
-  return parseBlockNumber(response.result);
-}
-
-function parseBlockNumber(value: unknown): number | undefined {
-  return parseNonNegativeSafeIntegerOrUndefined(value);
+  return parseNonNegativeSafeIntegerOrUndefined(response.result);
 }
 
 function parseRelayerV1UserDecryptPayload(
