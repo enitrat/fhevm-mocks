@@ -1,4 +1,5 @@
-import { mkdir, rm } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -9,8 +10,12 @@ import { getE2EFixtureConfigPath } from "./fixture-config-path.ts";
 import { isRecord } from "./type-guards.ts";
 
 let compileQueue: Promise<void> = Promise.resolve();
+const activeCompileLockDirectories = new Set<string>();
 const COMPILE_LOCK_DIRECTORY_NAME = ".compile-e2e-lock" as const;
 const COMPILE_LOCK_RETRY_DELAY_MS = 25 as const;
+const COMPILE_LOCK_ACQUIRE_TIMEOUT_MS = 30_000 as const;
+const COMPILE_LOCK_STALE_DURATION_MS = 60_000 as const;
+let hasRegisteredCompileLockExitCleanup = false;
 
 function getNodeErrorCode(error: unknown): string | undefined {
   if (isRecord(error) === false) {
@@ -22,19 +27,81 @@ function getNodeErrorCode(error: unknown): string | undefined {
   return typeof errorCode === "string" ? errorCode : undefined;
 }
 
+function cleanupCompileLockDirectoriesOnExit(): void {
+  for (const compileLockDirectoryPath of activeCompileLockDirectories) {
+    rmSync(compileLockDirectoryPath, {
+      recursive: true,
+      force: true,
+    });
+  }
+
+  activeCompileLockDirectories.clear();
+}
+
+function registerCompileLockExitCleanup(): void {
+  if (hasRegisteredCompileLockExitCleanup === true) {
+    return;
+  }
+
+  hasRegisteredCompileLockExitCleanup = true;
+  process.once("exit", cleanupCompileLockDirectoriesOnExit);
+}
+
+async function removeCompileLockDirectoryIfStale(
+  compileLockDirectoryPath: string,
+): Promise<void> {
+  let staleDurationMs: number;
+
+  try {
+    const compileLockStats = await stat(compileLockDirectoryPath);
+    staleDurationMs = Date.now() - compileLockStats.mtimeMs;
+  } catch (error: unknown) {
+    if (getNodeErrorCode(error) === "ENOENT") {
+      return;
+    }
+
+    throw error;
+  }
+
+  if (staleDurationMs <= COMPILE_LOCK_STALE_DURATION_MS) {
+    return;
+  }
+
+  await rm(compileLockDirectoryPath, {
+    recursive: true,
+    force: true,
+  });
+}
+
+function getCompileLockDirectoryPath(fixtureProjectRoot: string): string {
+  return join(fixtureProjectRoot, "..", COMPILE_LOCK_DIRECTORY_NAME);
+}
+
 async function acquireCompileLock(fixtureProjectRoot: string): Promise<() => Promise<void>> {
-  const compileLockDirectoryPath = join(
-    fixtureProjectRoot,
-    COMPILE_LOCK_DIRECTORY_NAME,
-  );
+  registerCompileLockExitCleanup();
+
+  const compileLockDirectoryPath = getCompileLockDirectoryPath(fixtureProjectRoot);
+  const acquireLockStartTimeMs = Date.now();
 
   for (;;) {
     try {
       await mkdir(compileLockDirectoryPath);
+      activeCompileLockDirectories.add(compileLockDirectoryPath);
       break;
     } catch (error: unknown) {
       if (getNodeErrorCode(error) !== "EEXIST") {
         throw error;
+      }
+
+      await removeCompileLockDirectoryIfStale(compileLockDirectoryPath);
+
+      if (
+        Date.now() - acquireLockStartTimeMs >=
+        COMPILE_LOCK_ACQUIRE_TIMEOUT_MS
+      ) {
+        throw new Error(
+          `Timed out acquiring compile lock after ${COMPILE_LOCK_ACQUIRE_TIMEOUT_MS}ms: ${compileLockDirectoryPath}`,
+        );
       }
 
       await delay(COMPILE_LOCK_RETRY_DELAY_MS);
@@ -42,10 +109,14 @@ async function acquireCompileLock(fixtureProjectRoot: string): Promise<() => Pro
   }
 
   return async () => {
-    await rm(compileLockDirectoryPath, {
-      recursive: true,
-      force: true,
-    });
+    try {
+      await rm(compileLockDirectoryPath, {
+        recursive: true,
+        force: true,
+      });
+    } finally {
+      activeCompileLockDirectories.delete(compileLockDirectoryPath);
+    }
   };
 }
 

@@ -1,8 +1,23 @@
 import assert from "node:assert/strict";
+import { mkdir, stat, utimes } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 
 import { getE2EFixtureConfigPath } from "./fixture-config-path.ts";
-import { createE2EFixtureHardhatRuntimeEnvironment } from "./hre-bootstrap.ts";
+import {
+  compileE2EFixtureProject,
+  createE2EFixtureHardhatRuntimeEnvironment,
+} from "./hre-bootstrap.ts";
+import { isRecord } from "./type-guards.ts";
+
+function getNodeErrorCode(error: unknown): string | undefined {
+  if (isRecord(error) === false) {
+    return undefined;
+  }
+
+  const errorCode = error["code"];
+  return typeof errorCode === "string" ? errorCode : undefined;
+}
 
 describe("e2e hre bootstrap", () => {
   it("loads the fixture config into a runtime environment", async () => {
@@ -25,6 +40,32 @@ describe("e2e hre bootstrap", () => {
     assert.equal(
       typeof fhevmRuntimeEnvironment["initializeCLIApi"],
       "function",
+    );
+  });
+
+  it("recovers from a stale compile lock directory", async () => {
+    const fixtureProjectRoot = dirname(getE2EFixtureConfigPath());
+    const compileLockDirectoryPath = join(
+      fixtureProjectRoot,
+      "..",
+      ".compile-e2e-lock",
+    );
+    await mkdir(compileLockDirectoryPath, { recursive: true });
+
+    const staleCompileLockTime = new Date(Date.now() - 61_000);
+    await utimes(
+      compileLockDirectoryPath,
+      staleCompileLockTime,
+      staleCompileLockTime,
+    );
+
+    const hardhatRuntimeEnvironment =
+      await createE2EFixtureHardhatRuntimeEnvironment();
+    await compileE2EFixtureProject(hardhatRuntimeEnvironment);
+
+    await assert.rejects(
+      stat(compileLockDirectoryPath),
+      (error: unknown): boolean => getNodeErrorCode(error) === "ENOENT",
     );
   });
 });
