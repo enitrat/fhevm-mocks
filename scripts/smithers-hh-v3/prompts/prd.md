@@ -645,6 +645,155 @@ Reduce test runtime and code duplication in the E2E operator test infrastructure
 - [ ] `npm run typecheck` and `npm run test` pass after every step
 - [ ] **Quality gate:** Zero `unknown` in public API, zero dead constants, zero stale locks
 
+## Phase 6: Plugin API Fix — `connection.fhevm` & Mock Auto-Setup
+
+### Context
+
+Writing user-facing documentation revealed that the plugin's consumer API is
+broken. The README promises `const { ethers, fhevm } = await network.connect()`
+but this does not work: `fhevm` is only on `hre`, mock infrastructure is never
+auto-deployed, and `initializeCLIApi()` is a no-op.
+
+The v3 plugin has zero live consumers. Every decision should optimize for
+correctness and simplicity — no backward compat, no deprecation ceremonies.
+
+** Go read the detailed spec:** `scripts/smithers-hh-v3/prompts/PRD_PLUGIN_FIX.md`
+
+### CRITICAL: Research-First
+
+This PRD describes outcomes, not exact implementations. The research step MUST:
+
+- Read `@nomicfoundation/hardhat-ethers` v4 source as the reference pattern
+- Audit every use of `hre.fhevm` / `hre["fhevm"]` across src/ and test/
+- Identify all constants, addresses, and setup logic in test files that belong
+  in `src/`
+- Identify all dead code paths that can be deleted
+- Propose the cleanest solution — no legacy accommodations
+
+### Goals
+
+- `const { ethers, fhevm } = await network.connect()` works
+- Mock FHE infrastructure auto-deployed on first mock-network connection
+- Delete `hre.fhevm` entirely (not live, wrong pattern for HH v3)
+- Delete `initializeCLIApi()` entirely (no-op, never published)
+- Move all infrastructure code from test files into `src/`
+- Define all constants in `src/internal/constants.ts` (like v2 plugin does)
+- Delete `test/e2e/mock-fhevm-infrastructure.ts` (logic moves to `src/`)
+
+### 6.1 Research & Cleanup Audit
+
+Audit the codebase before writing any code:
+
+- Map every `hre.fhevm` / `hre["fhevm"]` usage → all change to `connection.fhevm`
+- List constants in test files that belong in `src/internal/constants.ts`
+- List functions in `test/e2e/mock-fhevm-infrastructure.ts` and
+  `test/e2e/scenario-helpers.ts` that move to `src/`
+- Identify dead code: `initializeCLIApi()`, `withProviderConnection()` fallback,
+  `getLatestProvider()` cache, `handleEvmRevert` on public interface
+- Identify type-safety gaps: `unknown`, casts, runtime checks replaceable by types
+
+Produce a migration checklist.
+
+### 6.2 Move Infrastructure to `src/`
+
+**Files:** `src/internal/constants.ts`, `src/internal/mock-infrastructure.ts`
+(NEW), `package.json`
+
+**A.** Consolidate all constants in `src/internal/constants.ts`:
+network addresses, chain IDs, thresholds, private keys — everything the v2
+plugin has in its constants that the v3 plugin needs. Reference:
+`packages/hardhat-plugin/src/internal/constants.ts`. Don't blindly copy — only
+port what's needed.
+
+**B.** Create `src/internal/mock-infrastructure.ts`:
+Extract deployment logic from `test/e2e/mock-fhevm-infrastructure.ts`. Uses
+constants from `src/internal/constants.ts`. Accepts typed provider, not
+`unknown`.
+
+**C.** Delete `test/e2e/mock-fhevm-infrastructure.ts` entirely. Tests use
+auto-setup.
+
+**D.** Add `@fhevm/host-contracts` as a dependency in `package.json`.
+
+**Verification:** All constants live in `src/`. No infrastructure code in test files.
+
+### 6.3 Implement `connection.fhevm`
+
+**Files:** `src/type-extensions.ts`, `src/internal/hook-handlers/hre.ts`,
+`src/internal/hook-handlers/network.ts`
+
+**A.** Replace `"hardhat/types/hre"` augmentation with `"hardhat/types/network"`
+augmentation — `fhevm` on `NetworkConnection`, not on `HardhatRuntimeEnvironment`.
+
+**B.** HRE hook: keep creating `FhevmEnvironment`, store in `fhevmContext`.
+Remove `hre["fhevm"] = ...`.
+
+**C.** Network `newConnection` hook: inject `fhevm` from `fhevmContext` onto
+connection, call `ensureMockInfrastructure()`. If `fhevmContext.fhevmEnv` is
+undefined, throw (programming error, not runtime condition).
+
+**D.** Update all E2E tests: `hardhatRuntimeEnvironment["fhevm"]` →
+`networkConnection["fhevm"]`.
+
+**Verification:** `const { fhevm } = await network.connect()` typechecks and works.
+
+### 6.4 Auto-Setup with Bytecode Verification
+
+**Files:** `src/internal/mock-infrastructure.ts`,
+`src/internal/hook-handlers/network.ts`
+
+**A.** Idempotency: verify **exact deployed bytecode** at each address, not
+just "some code exists." Wrong bytecode → re-deploy all.
+
+**B.** Mock network detection: use `hardhat_metadata` RPC (only exists in
+Hardhat runtime). Real networks skip auto-setup entirely.
+
+**C.** Wire into `newConnection` after `fhevm` injection.
+
+**Verification:** Fresh test with no manual setup → encrypt/compute/decrypt works.
+
+### 6.5 Delete Dead Code
+
+- `initializeCLIApi()` — delete from interface and implementation
+- `hre.fhevm` type extension — deleted (replaced by `connection.fhevm`)
+- `withProviderConnection()` fallback — evaluate if still needed now that
+  provider is always on the connection
+- `getLatestProvider()` / `setLatestProvider()` / `clearLatestProvider()` —
+  evaluate elimination: `onRequest` hook already receives `networkConnection`
+- `handleEvmRevert` on public interface — move to internal only
+- Task actions calling `initializeCLIApi()` — remove the call
+- `test/e2e/mock-fhevm-infrastructure.ts` — already deleted in 6.2
+
+### 6.6 Update All Tests
+
+- Remove all `setupMockInfrastructure()` calls from E2E tests
+- Change `hardhatRuntimeEnvironment["fhevm"]` → `networkConnection["fhevm"]`
+- Simplify `withE2EFixtureNetworkConnection` — pass only `networkConnection`
+- Get coprocessor via `getActiveMockCoprocessor()` for direct handle queries
+- Add unit tests for new `newConnection` behavior and auto-setup
+- Add integration test: zero-config encrypt → compute → decrypt
+
+### 6.7 Update README and Docs
+
+- README: fix `ZamaConfig` → `ZamaEthereumConfig`, validate example works
+- Docs: remove all `initializeCLIApi()` mentions, remove all `hre.fhevm` references
+- Add note: mock infrastructure auto-deployed in Hardhat mode
+
+### Deliverables
+
+- [ ] **CRITICAL:** `const { ethers, fhevm } = await network.connect()` works (6.3)
+- [ ] **CRITICAL:** Mock infrastructure auto-deployed on first mock-mode connection (6.4)
+- [ ] **CRITICAL:** `hre.fhevm` deleted — `connection.fhevm` is the only access (6.3)
+- [ ] `initializeCLIApi()` deleted from interface and implementation (6.5)
+- [ ] All constants in `src/internal/constants.ts`, not in test files (6.2A)
+- [ ] `test/e2e/mock-fhevm-infrastructure.ts` deleted (6.2C)
+- [ ] Auto-setup verifies exact bytecode, not just code existence (6.4A)
+- [ ] Zero `hre.fhevm` / `hre["fhevm"]` references in codebase (6.3D + 6.6)
+- [ ] E2E tests exercise auto-setup path (no manual setup) (6.6)
+- [ ] README example works end-to-end without modification (6.7)
+- [ ] `npm run typecheck` and `npm run test` pass
+- [ ] **Quality gate:** Zero test-only infrastructure code, zero `hre.fhevm` references, README test validates
+
 ## Quality Criteria
 
 - [ ] tsc builds without errors
@@ -652,7 +801,7 @@ Reduce test runtime and code duplication in the E2E operator test infrastructure
 - [ ] All tests pass (unit + E2E)
 - [ ] No v2 API imports remain in v3 plugin
 - [ ] ESM imports with .js extensions throughout
-- [ ] `hre.fhevm` API surface matches v2
+- [ ] `connection.fhevm` is the only consumer-facing API (no `hre.fhevm`)
 - [ ] MockCoprocessor and FhevmEnvironment internals minimally changed
 - [ ] @fhevm/mock-utils shared between v2 and v3 plugins
 - [ ] README documents installation, configuration, and a working tutorial

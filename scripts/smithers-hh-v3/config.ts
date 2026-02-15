@@ -11,6 +11,7 @@ export const phases = [
   { id: "phase-3-tests", name: "Tests & Validation" },
   { id: "phase-4-e2e", name: "E2E Testing" },
   { id: "phase-5-consolidation", name: "Consolidation & Hardening" },
+  { id: "phase-6-production", name: "Plugin API Fix & Production Readiness" },
 ] as const;
 
 export type PhaseId = (typeof phases)[number]["id"];

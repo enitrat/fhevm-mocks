@@ -91,8 +91,8 @@ When reviewing:
 - Verify TypeScript strictness compliance
 - Confirm functional parity with v2 plugin
 - Flag any silent error swallowing
-
-DO NOT delegate to sub-agents. Do all work yourself.
+DO NOT delegate REVIEWING work to sub-agents.
+What you CAN delegate is RESEARCHING work when you want to verify something or look at exisitng pattern codebase: use scout subagent for that.
 Never reference "earlier responses" — your output is a single response.`;
 }
 
@@ -124,6 +124,9 @@ export function makeImplementer(target: Target): CodexAgent {
     model: CODEX_MODEL,
     dangerouslyBypassApprovalsAndSandbox: true,
     cwd: REPO_ROOT,
+    config: {
+      model_reasoning_effort: "medium",
+    },
     systemPrompt: getImplementerInstructions(target),
   });
 }
