@@ -133,6 +133,8 @@ function bindScenarioRunnerToOperatorType<
     const paramsWithOperatorType = {
       ...params,
       operatorType,
+      // SAFETY: `WithoutOperatorType<ScenarioParams>` plus the bound
+      // `operatorType` reconstructs `ScenarioParams` exactly.
     } as ScenarioParams;
     await runner(paramsWithOperatorType);
   };

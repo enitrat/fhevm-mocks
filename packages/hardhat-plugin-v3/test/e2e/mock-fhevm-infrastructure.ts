@@ -82,6 +82,8 @@ function asContractArtifact(value: unknown, label: string): ContractArtifact {
   }
 
   return {
+    // SAFETY: The artifact ABI is validated as an array just above and
+    // `ContractArtifact` expects `InterfaceAbi` for this field.
     abi: abi as InterfaceAbi,
     deployedBytecode,
   };
@@ -112,6 +114,8 @@ function getRequiredContractMethod(
     throw new Error(`Expected contract method ${methodName}`);
   }
 
+  // SAFETY: The runtime guard ensures `method` is callable; this cast narrows
+  // the ethers index-signature result to the local callable contract method shape.
   return method as unknown as ContractMethod;
 }
 

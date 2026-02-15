@@ -60,6 +60,8 @@ export function getRequiredMethod<
     throw new Error(`Expected method ${String(methodName)}`);
   }
 
+  // SAFETY: The runtime guard above proves the indexed member is callable;
+  // this narrows it to a function while preserving the original member type.
   return method as ObjectType[MethodName] & UnknownFunction;
 }
 
