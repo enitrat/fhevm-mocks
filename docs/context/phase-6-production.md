@@ -1,29 +1,33 @@
 # Phase 6 Production Context ([pass 1/5] phase-6-production)
 
-## Scope
-This document captures implementation context for **Phase 6: Plugin API Fix & Production Readiness** in the Hardhat v2 -> v3 migration of `@fhevm/hardhat-plugin`.
+## Objective
+Gather implementation context for **Phase 6: Plugin API Fix & Production Readiness** of the Hardhat v2 -> v3 migration, with emphasis on the final unresolved PRD deliverables.
 
-Primary goals from `scripts/smithers-hh-v3/prompts/prd.md` and `scripts/smithers-hh-v3/prompts/PRD_PLUGIN_FIX.md`:
-- Make `const { ethers, fhevm } = await network.connect()` work.
-- Move from `hre.fhevm` to `connection.fhevm`.
-- Auto-deploy mock FHE infrastructure on local/mock connections.
-- Delete dead v3 paths (`initializeCLIApi`, `hre.fhevm` plumbing, provider fallback/cache paths where obsolete).
-- Move infrastructure logic/constants from `test/e2e/` into `src/internal/`.
-
-## Source Material Read
+## Primary Sources Read
 - `scripts/smithers-hh-v3/prompts/prd.md` (Phase 6 section)
-- `scripts/smithers-hh-v3/prompts/PRD_PLUGIN_FIX.md`
 - `scripts/smithers-hh-v3/prompts/codebase-context.md`
 - `scripts/smithers-hh-v3/prompts/v2-v3-mapping.md`
 - `packages/hardhat-plugin/src/index.ts`
-- `packages/hardhat-plugin/src/` (recursive listing)
-- `packages/mock-utils/src/` (recursive listing + key exports)
-- `/Users/msaug/zama/hardhat/v-next/hardhat/` (HH v3 source)
-- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/` (reference plugin)
+- `packages/mock-utils/src/index.ts`
+- `packages/mock-utils/src/fhevm/coprocessor/MockCoprocessor.ts`
+- `packages/mock-utils/src/fhevm/relayer/methods.ts`
+- `packages/mock-utils/src/fhevm/userDecrypt.ts`
+- `packages/mock-utils/src/constants.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/config.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/plugins.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/hooks.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/network.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/tasks.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/network.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/index.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/type-extensions.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/internal/hook-handlers/network.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/internal/initialization.ts`
 
-## Requested Directory Listings
+## Required Directory Listings
 
-### v2 plugin source (`ls packages/hardhat-plugin/src`)
+### v2 plugin (`ls packages/hardhat-plugin/src`)
 - `error.ts`
 - `index.ts`
 - `internal/`
@@ -32,12 +36,10 @@ Primary goals from `scripts/smithers-hh-v3/prompts/prd.md` and `scripts/smithers
 - `type-extensions.ts`
 - `types.ts`
 
-### Hardhat v3 source
-Requested in prompt:
-- `/Users/msaug/zama/hardhat/v-next/packages/hardhat` (not present locally)
+### Hardhat v3 reference
+Prompt path requested: `/Users/msaug/zama/hardhat/v-next/packages/hardhat`.
 
-Resolved local path:
-- `/Users/msaug/zama/hardhat/v-next/hardhat`
+Local path present in this workspace: `/Users/msaug/zama/hardhat/v-next/hardhat`.
 
 `ls /Users/msaug/zama/hardhat/v-next/hardhat`:
 - `CHANGELOG.md`
@@ -52,141 +54,98 @@ Resolved local path:
 - `test/`
 - `tsconfig.json`
 
-### mock-utils source (`fd . packages/mock-utils/src -d 4`)
-Key top-level entries:
+### mock-utils (`ls packages/mock-utils/src`)
 - `constants.ts`
-- `index.ts`
 - `ethers/`
 - `fhevm/`
+- `index.ts`
 - `relayer-sdk/`
 - `utils/`
+- plus package/build metadata files
 
-## v2 Entry Point Baseline
+## v2 Baseline Entry Point
 Source: `packages/hardhat-plugin/src/index.ts`
 
-The v2 plugin uses imperative registration:
+Current v2 plugin behavior is imperative and side-effect driven:
 - `extendConfig(configExtender)`
 - `extendEnvironment(envExtender)`
 - `extendProvider(providerExtender)`
-- side-effect task loading via `./tasks/builtin-tasks` and `./tasks/fhevm`
-- side-effect type augmentation via `./type-extensions`
+- side-effect task registration via `./tasks/builtin-tasks` and `./tasks/fhevm`
+- side-effect runtime/type augmentation via `./type-extensions`
 
-This is the behavioral baseline to preserve in v3 using declarative plugin APIs.
+This is the behavior to preserve in v3 using declarative plugin objects, hooks, and task definitions.
 
-## Hardhat v3 Plugin API References (Authoritative)
-Core references:
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/plugins.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/hooks.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/network.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/tasks.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/config.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/tasks/builders.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/network.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/plugins.ts`
+## v2 -> v3 API Mapping (Relevant to Phase 6)
 
-Reference implementation (`@nomicfoundation/hardhat-ethers` v4):
-- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/index.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/type-extensions.ts`
-- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/internal/hook-handlers/network.ts`
+### Plugin registration
+- v2: imperative calls in `index.ts`
+- v3: `HardhatPlugin` object with `id`, `npmPackage`, `hookHandlers`, `tasks`
+  - reference: `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/plugins.ts`
 
-Confirmed API patterns:
-- Export a declarative `HardhatPlugin` object.
-- Use lazy hook handler factories in `hookHandlers`.
-- Add connection-level capabilities via `network.newConnection` (same pattern as `connection.ethers`).
-- Intercept JSON-RPC via `network.onRequest`.
-- Define tasks with builders (`task`, `overrideTask`, `emptyTask`) and `.build()`.
-- Use `HardhatError`/`HardhatPluginError` from `@nomicfoundation/hardhat-errors`.
+### Hook categories and signatures
+- `config`, `hre` in core hooks
+- `network` is added by network-manager type extension
+  - reference: `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
 
-## Current v3 Plugin State (Phase 6 Audit)
+### Connection-level augmentation pattern
+- Hardhat-ethers v4 augments `NetworkConnection` (not `HardhatRuntimeEnvironment`) and injects `connection.ethers` in `network.newConnection`
+  - references:
+    - `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/type-extensions.ts`
+    - `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/internal/hook-handlers/network.ts`
 
-### Current plugin files
-- `packages/hardhat-plugin-v3/src/index.ts`
-- `packages/hardhat-plugin-v3/src/type-extensions.ts`
-- `packages/hardhat-plugin-v3/src/internal/hook-handlers/hre.ts`
-- `packages/hardhat-plugin-v3/src/internal/hook-handlers/network.ts`
-- `packages/hardhat-plugin-v3/src/internal/FhevmEnvironment.ts`
-- `packages/hardhat-plugin-v3/src/internal/provider-context.ts`
-- `packages/hardhat-plugin-v3/src/internal/constants.ts`
-- `packages/hardhat-plugin-v3/test/e2e/mock-fhevm-infrastructure.ts`
-- `packages/hardhat-plugin-v3/test/e2e/scenario-helpers.ts`
+### Request interception
+- v3 interception should be in `network.onRequest` (connection-scoped)
+  - reference: `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/network.ts`
 
-### Findings against target API
-- `src/type-extensions.ts` augments `hardhat/types/hre` (currently `hre.fhevm`), not `hardhat/types/network`.
-- `src/internal/hook-handlers/hre.ts` sets `hre["fhevm"]`.
-- `src/internal/hook-handlers/network.ts` syncs provider cache but does **not** inject `connection["fhevm"]`.
-- Auto setup of ACL/FHEVMExecutor/InputVerifier/HCULimit exists only in `test/e2e/mock-fhevm-infrastructure.ts`.
-- `HardhatFhevmRuntimeEnvironment` still exposes `initializeCLIApi()` and task actions still call it.
-- Provider-context fallback paths still exist (`getLatestProvider` / `withProviderConnection`) and need re-evaluation once connection-owned API is in place.
+### Tasks
+- v3 task definitions are declarative and must call `.build()`
+  - reference: `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/tasks.ts`
 
-### `hre.fhevm` usage surface (must migrate)
-`rg` audit shows `hardhatRuntimeEnvironment["fhevm"]` usage across E2E tests and task actions, including:
-- `test/e2e/aplusb.test.ts`
-- `test/e2e/confidential-erc20.fixture.ts`
-- `test/e2e/confidential-erc20.test.ts`
-- `test/e2e/fhe-counter-public-decrypt.test.ts`
-- `test/e2e/fhe-counter-user-decrypt.test.ts`
-- `test/e2e/operator-scenarios.ts`
-- `test/e2e/rand.test.ts`
-- `test/e2e/test-acl.test.ts`
-- `test/e2e/test-fhe-not-initialized.test.ts`
-- task actions under `src/internal/tasks/actions/*.ts`
+## mock-utils Capability Summary for Plugin Runtime
+From `packages/mock-utils/src/`:
+- Mock coprocessor and DB: `MockCoprocessor`, `FhevmDBMap`
+- RPC method constants for relayer methods: `fhevm_relayer_*`, `fhevm_getClearText`
+- Provider helpers for Hardhat/Anvil detection and minimal provider operations
+- Decryption helpers and typed decrypt options (`userDecryptHandleBytes32`, `FhevmUserDecryptOptions`)
+- FHEVM constants including chain IDs and host-contract package name
 
-## Constants & Infrastructure Mapping (v2 + tests -> v3 src)
+These modules are sufficient for in-plugin mock-network setup and decrypt/query flows without test-only infrastructure glue.
 
-### v2 constants reference
-Source: `packages/hardhat-plugin/src/internal/constants.ts`
+## Phase 6 PRD Targets (Extracted)
+- `const { ethers, fhevm } = await network.connect()` works
+- `hre.fhevm` deleted; connection-scoped API only
+- mock infrastructure auto-deployed on first mock-network connection
+- `initializeCLIApi()` deleted entirely
+- docs/readme aligned with actual API
 
-Useful values for Phase 6 porting:
-- `PRIVATE_KEY_KMS_SIGNER`
-- `PRIVATE_KEY_COPROCESSOR_SIGNER`
-- `DECRYPTION_ADDRESS`
-- `INPUT_VERIFICATION_ADDRESS`
-- `KMS_THRESHOLD`
-- `INPUT_VERIFIER_THRESHOLD`
-- `DEVELOPMENT_NETWORK_CHAINID`
-- local `ACL/Coprocessor/KMSVerifier` addresses under `FHEVM_SOLIDITY_PACKAGE.LocalConfig`
+## Current Status and Remaining Explicit Deliverables
+Given prior feedback, Phase 6 is largely complete but these **5 explicit PRD items remain**:
+1. Delete `initializeCLIApi` from runtime interface, implementation, and task call-sites.
+2. Evaluate and remove or simplify `withProviderConnection` / `getLatestProvider` fallback paths if now redundant with connection-owned provider.
+3. Clean `docs/04-custom-tasks.md` by removing `initializeCLIApi` references.
+4. Fix README type name `ZamaConfig` -> `ZamaEthereumConfig`.
+5. Remove any README references to `hre.fhevm` and align examples to `connection.fhevm`.
 
-### test-only constants currently outside src
-Source: `packages/hardhat-plugin-v3/test/e2e/mock-fhevm-infrastructure.ts`
-- `LOCAL_ACL_ADDRESS = 0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D`
-- `LOCAL_COPROCESSOR_ADDRESS = 0xe3a9105a3a932253A70F126eb1E3b589C643dD24`
-- `LOCAL_CHAIN_ID = 31337`
-- `GATEWAY_CHAIN_ID = 10901`
-- `INPUT_VERIFICATION_ADDRESS = 0x812b06e1CDCE800494b79fFE4f925A504a9A9810`
-- thresholds currently literal in setup call
+## File-Level Implementation Guide for Remaining Work
+- Runtime API and implementation:
+  - `packages/hardhat-plugin-v3/src/internal/FhevmEnvironment.ts`
+  - `packages/hardhat-plugin-v3/src/internal/FhevmExternalAPI.ts`
+  - `packages/hardhat-plugin-v3/src/types.ts`
+- Task call-sites:
+  - `packages/hardhat-plugin-v3/src/internal/tasks/actions/*.ts`
+- Provider fallback/cache evaluation:
+  - `packages/hardhat-plugin-v3/src/internal/provider-context.ts`
+  - `packages/hardhat-plugin-v3/src/internal/hook-handlers/network.ts`
+- Documentation cleanup:
+  - `packages/hardhat-plugin-v3/docs/04-custom-tasks.md`
+  - `packages/hardhat-plugin-v3/README.md`
 
-### Required move
-- Consolidate needed constants into `packages/hardhat-plugin-v3/src/internal/constants.ts`.
-- Move deployment/initialization logic to a new `src/internal/mock-infrastructure.ts`.
-- Delete `test/e2e/mock-fhevm-infrastructure.ts` after migration.
-
-## mock-utils Capabilities Relevant to Phase 6
-From `packages/mock-utils/src/index.ts` and related files:
-- `MockCoprocessor`, `FhevmDBMap`
-- provider helpers: `minimalProviderSend`, `MinimalProvider`, provider detection
-- storage helpers: `setInitializableStorage`, `setOwnableStorage`
-- relayer RPC method constants and payload helpers (`relayer.*`)
-- typed decrypt option types in `fhevm/userDecrypt.ts`
-
-These are sufficient for implementing in-plugin auto-setup and runtime decrypt behavior without test-only helpers.
-
-## Phase 6 Migration Checklist (Implementation Guide)
-1. Replace HRE type augmentation with `NetworkConnection` augmentation in `src/type-extensions.ts`.
-2. Keep HRE hook initialization, but remove `hre["fhevm"]` assignment.
-3. In `network.newConnection`, inject `networkConnection["fhevm"]` from `fhevmContext`.
-4. Add `ensureMockInfrastructure(provider)` call in `network.newConnection`.
-5. Create `src/internal/mock-infrastructure.ts` using `@fhevm/host-contracts` artifacts + `@fhevm/mock-utils` helpers.
-6. Perform exact bytecode verification at expected addresses before deciding setup is complete.
-7. Detect mock runtime via `hardhat_metadata`; skip setup on real networks.
-8. Remove `initializeCLIApi()` from runtime API/types and task actions.
-9. Re-evaluate/remove latest-provider fallback paths once all call-sites have a connection/provider.
-10. Update all tests/tasks from `hre["fhevm"]` to `connection["fhevm"]`/`network.connect()` destructuring.
+## Production Constraints to Preserve
+- ESM + `.js` import specifiers
+- `import type` for type-only imports
+- no unchecked indexed access
+- no `any` casts
+- use Hardhat v3 declarative plugin APIs and typed errors from `@nomicfoundation/hardhat-errors`
 
 ## Summary
-Phase 6 context is complete with:
-- explicit target behavior from PRD,
-- concrete v2 baseline references,
-- authoritative Hardhat v3 API references,
-- current v3 gap audit (`hre.fhevm`, no `connection.fhevm`, no auto-setup), and
-- a direct migration checklist for productionizing the plugin API.
+This pass confirms the exact v2 baseline, authoritative Hardhat v3 API patterns, and mock-utils runtime capabilities, and narrows Phase 6 completion to the five remaining deletion/cleanup tasks above.
