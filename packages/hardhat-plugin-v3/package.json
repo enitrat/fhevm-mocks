@@ -49,7 +49,9 @@
     "clean": "rm -rf dist artifacts cache typechain-types fhevmTemp",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "typecheck:build": "tsc --project tsconfig.build.json --noEmit",
-    "test": "node --test \"./test/**/*.test.ts\"",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test --test-concurrency=1 --test-timeout=10000 \"./test/*.test.ts\" \"./test/internal/**/*.test.ts\"",
+    "test:e2e": "node --test --test-concurrency=1 --test-timeout=60000 \"./test/e2e/**/*.test.ts\"",
     "check": "npm run typecheck && npm run test",
     "lint": "eslint ."
   },

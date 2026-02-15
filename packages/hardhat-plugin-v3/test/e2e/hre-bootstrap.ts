@@ -1,11 +1,13 @@
 import { rmSync } from "node:fs";
 import { mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { after, afterEach } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { createHardhatRuntimeEnvironment, importUserConfig } from "hardhat/hre";
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 
+import { clearActiveMockCoprocessor } from "../../src/testing.ts";
 import { getE2EFixtureConfigPath } from "./fixture-config-path.ts";
 import { isRecord } from "./type-guards.ts";
 
@@ -16,6 +18,14 @@ const COMPILE_LOCK_RETRY_DELAY_MS = 25 as const;
 const COMPILE_LOCK_ACQUIRE_TIMEOUT_MS = 30_000 as const;
 const COMPILE_LOCK_STALE_DURATION_MS = 60_000 as const;
 let hasRegisteredCompileLockExitCleanup = false;
+
+afterEach(() => {
+  clearActiveMockCoprocessor();
+});
+
+after(() => {
+  clearActiveMockCoprocessor();
+});
 
 function getNodeErrorCode(error: unknown): string | undefined {
   if (isRecord(error) === false) {

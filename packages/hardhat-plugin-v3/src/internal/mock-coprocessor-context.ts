@@ -12,6 +12,13 @@ export function setActiveMockCoprocessor(
 }
 
 /**
+ * Clears the active mock coprocessor instance.
+ */
+export function clearActiveMockCoprocessor(): void {
+  activeMockCoprocessor = undefined;
+}
+
+/**
  * Returns the active mock coprocessor instance when available.
  */
 export function getActiveMockCoprocessor():

@@ -15,7 +15,7 @@ import inputVerifierArtifactJson from "@fhevm/host-contracts/artifacts/contracts
 import { Contract, isAddress } from "ethers";
 import type { InterfaceAbi } from "ethers";
 
-import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
+import { setActiveMockCoprocessor } from "../../src/testing.ts";
 import type { E2EFixtureNetworkConnection } from "./hre-bootstrap.ts";
 import {
   getRequiredFirstSigner,
