@@ -1,11 +1,15 @@
 import {
   runBinaryEboolFromEuint32OperatorScenario,
   runBinaryEuint32OperatorScenario,
+  runSelectEuint32OperatorScenario,
   runScalarEuint32Uint32OperatorScenario,
+  runUnaryEuint32OperatorScenario,
 } from "./operator-scenarios.ts";
 import {
   defineBinaryEboolFromEuint32OperatorE2ETest,
   defineBinaryEuint32OperatorE2ETest,
+  defineSelectEuint32OperatorE2ETest,
+  defineUnaryEuint32OperatorE2ETest,
 } from "./operator-test-definition.ts";
 
 const OPERATORS_EUINT32_SUITE_NAME = "e2e operators euint32" as const;
@@ -28,6 +32,22 @@ type EboolOperatorScenario = {
   readonly leftOperand: bigint;
   readonly rightOperand: bigint;
   readonly expectedResult: boolean;
+};
+
+type UnaryEuint32OperatorScenario = {
+  readonly testName: string;
+  readonly operatorMethodName: string;
+  readonly operand: bigint;
+  readonly expectedResult: bigint;
+};
+
+type SelectEuint32OperatorScenario = {
+  readonly testName: string;
+  readonly operatorMethodName: string;
+  readonly controlOperand: boolean;
+  readonly ifTrueOperand: bigint;
+  readonly ifFalseOperand: bigint;
+  readonly expectedResult: bigint;
 };
 
 const EUINT32_OPERATOR_SCENARIOS: readonly Euint32OperatorScenario[] = [
@@ -174,6 +194,40 @@ const EBOOL_OPERATOR_SCENARIOS: readonly EboolOperatorScenario[] = [
   },
 ];
 
+const UNARY_EUINT32_OPERATOR_SCENARIOS: readonly UnaryEuint32OperatorScenario[] = [
+  {
+    testName: "decrypts concrete clear result for encrypted neg(euint32)",
+    operatorMethodName: "neg_euint32",
+    operand: 33n,
+    expectedResult: 4_294_967_263n,
+  },
+  {
+    testName: "decrypts concrete clear result for encrypted not(euint32)",
+    operatorMethodName: "not_euint32",
+    operand: 4_294_901_760n,
+    expectedResult: 65_535n,
+  },
+];
+
+const SELECT_EUINT32_OPERATOR_SCENARIOS: readonly SelectEuint32OperatorScenario[] = [
+  {
+    testName: "decrypts ifTrue branch for encrypted select(ebool, euint32, euint32)",
+    operatorMethodName: "select_ebool_euint32_euint32",
+    controlOperand: true,
+    ifTrueOperand: 4_200_000_000n,
+    ifFalseOperand: 123_456_789n,
+    expectedResult: 4_200_000_000n,
+  },
+  {
+    testName: "decrypts ifFalse branch for encrypted select(ebool, euint32, euint32)",
+    operatorMethodName: "select_ebool_euint32_euint32",
+    controlOperand: false,
+    ifTrueOperand: 4_200_000_000n,
+    ifFalseOperand: 123_456_789n,
+    expectedResult: 123_456_789n,
+  },
+];
+
 for (const scenario of EUINT32_OPERATOR_SCENARIOS) {
   defineBinaryEuint32OperatorE2ETest({
     suiteName: OPERATORS_EUINT32_SUITE_NAME,
@@ -197,5 +251,31 @@ for (const scenario of EBOOL_OPERATOR_SCENARIOS) {
     rightOperand: scenario["rightOperand"],
     expectedResult: scenario["expectedResult"],
     runScenario: runBinaryEboolFromEuint32OperatorScenario,
+  });
+}
+
+for (const scenario of UNARY_EUINT32_OPERATOR_SCENARIOS) {
+  defineUnaryEuint32OperatorE2ETest({
+    suiteName: OPERATORS_EUINT32_SUITE_NAME,
+    testName: scenario["testName"],
+    contractName: OPERATORS_EUINT32_CONTRACT_NAME,
+    operatorMethodName: scenario["operatorMethodName"],
+    operand: scenario["operand"],
+    expectedResult: scenario["expectedResult"],
+    runScenario: runUnaryEuint32OperatorScenario,
+  });
+}
+
+for (const scenario of SELECT_EUINT32_OPERATOR_SCENARIOS) {
+  defineSelectEuint32OperatorE2ETest({
+    suiteName: OPERATORS_EUINT32_SUITE_NAME,
+    testName: scenario["testName"],
+    contractName: OPERATORS_EUINT32_CONTRACT_NAME,
+    operatorMethodName: scenario["operatorMethodName"],
+    controlOperand: scenario["controlOperand"],
+    ifTrueOperand: scenario["ifTrueOperand"],
+    ifFalseOperand: scenario["ifFalseOperand"],
+    expectedResult: scenario["expectedResult"],
+    runScenario: runSelectEuint32OperatorScenario,
   });
 }

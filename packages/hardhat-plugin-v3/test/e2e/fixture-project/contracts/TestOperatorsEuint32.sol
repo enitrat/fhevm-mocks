@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
-import { FHE, ebool, euint32, externalEuint32 } from "@fhevm/solidity/lib/FHE.sol";
+import { FHE, ebool, euint32, externalEbool, externalEuint32 } from "@fhevm/solidity/lib/FHE.sol";
 import { ZamaEthereumConfig } from "@fhevm/solidity/config/ZamaConfig.sol";
 
 contract TestOperatorsEuint32 is ZamaEthereumConfig {
@@ -118,6 +118,40 @@ contract TestOperatorsEuint32 is ZamaEthereumConfig {
     function shr_euint32_uint8(externalEuint32 a, uint8 b, bytes calldata inputProof) external {
         euint32 aProc = FHE.fromExternal(a, inputProof);
         euint32 result = FHE.shr(aProc, b);
+
+        FHE.allowThis(result);
+        FHE.allow(result, msg.sender);
+        resEuint32 = result;
+    }
+
+    function neg_euint32(externalEuint32 a, bytes calldata inputProof) external {
+        euint32 aProc = FHE.fromExternal(a, inputProof);
+        euint32 result = FHE.neg(aProc);
+
+        FHE.allowThis(result);
+        FHE.allow(result, msg.sender);
+        resEuint32 = result;
+    }
+
+    function not_euint32(externalEuint32 a, bytes calldata inputProof) external {
+        euint32 aProc = FHE.fromExternal(a, inputProof);
+        euint32 result = FHE.not(aProc);
+
+        FHE.allowThis(result);
+        FHE.allow(result, msg.sender);
+        resEuint32 = result;
+    }
+
+    function select_ebool_euint32_euint32(
+        externalEbool control,
+        externalEuint32 ifTrue,
+        externalEuint32 ifFalse,
+        bytes calldata inputProof
+    ) external {
+        ebool controlProc = FHE.fromExternal(control, inputProof);
+        euint32 ifTrueProc = FHE.fromExternal(ifTrue, inputProof);
+        euint32 ifFalseProc = FHE.fromExternal(ifFalse, inputProof);
+        euint32 result = FHE.select(controlProc, ifTrueProc, ifFalseProc);
 
         FHE.allowThis(result);
         FHE.allow(result, msg.sender);

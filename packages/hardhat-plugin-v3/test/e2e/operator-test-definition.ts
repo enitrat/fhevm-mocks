@@ -30,7 +30,7 @@ type BinaryOperatorE2ETestDefinition<ExpectedResult> = {
   readonly runScenario: BinaryOperatorScenarioRunner<ExpectedResult>;
 };
 
-type UnaryEuint8OperatorScenarioParams = {
+type UnaryEuintOperatorScenarioParams = {
   readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
   readonly networkConnection: E2EFixtureNetworkConnection;
   readonly contractName: string;
@@ -39,21 +39,21 @@ type UnaryEuint8OperatorScenarioParams = {
   readonly expectedResult: bigint;
 };
 
-type UnaryEuint8OperatorScenarioRunner = (
-  params: UnaryEuint8OperatorScenarioParams,
+type UnaryEuintOperatorScenarioRunner = (
+  params: UnaryEuintOperatorScenarioParams,
 ) => Promise<void>;
 
-type UnaryEuint8OperatorE2ETestDefinition = {
+type UnaryEuintOperatorE2ETestDefinition = {
   readonly suiteName: string;
   readonly testName: string;
   readonly contractName: string;
   readonly operatorMethodName: string;
   readonly operand: bigint;
   readonly expectedResult: bigint;
-  readonly runScenario: UnaryEuint8OperatorScenarioRunner;
+  readonly runScenario: UnaryEuintOperatorScenarioRunner;
 };
 
-type SelectEuint8OperatorScenarioParams = {
+type SelectEuintOperatorScenarioParams = {
   readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
   readonly networkConnection: E2EFixtureNetworkConnection;
   readonly contractName: string;
@@ -64,11 +64,11 @@ type SelectEuint8OperatorScenarioParams = {
   readonly expectedResult: bigint;
 };
 
-type SelectEuint8OperatorScenarioRunner = (
-  params: SelectEuint8OperatorScenarioParams,
+type SelectEuintOperatorScenarioRunner = (
+  params: SelectEuintOperatorScenarioParams,
 ) => Promise<void>;
 
-type SelectEuint8OperatorE2ETestDefinition = {
+type SelectEuintOperatorE2ETestDefinition = {
   readonly suiteName: string;
   readonly testName: string;
   readonly contractName: string;
@@ -77,7 +77,7 @@ type SelectEuint8OperatorE2ETestDefinition = {
   readonly ifTrueOperand: bigint;
   readonly ifFalseOperand: bigint;
   readonly expectedResult: bigint;
-  readonly runScenario: SelectEuint8OperatorScenarioRunner;
+  readonly runScenario: SelectEuintOperatorScenarioRunner;
 };
 
 type E2EOperatorFixtureContext = {
@@ -145,8 +145,8 @@ function defineBinaryOperatorE2ETest<ExpectedResult>(
   });
 }
 
-function defineUnaryEuint8OperatorE2ETestInternal(
-  definition: UnaryEuint8OperatorE2ETestDefinition,
+function defineUnaryEuintOperatorE2ETestInternal(
+  definition: UnaryEuintOperatorE2ETestDefinition,
 ): void {
   const {
     suiteName,
@@ -173,8 +173,8 @@ function defineUnaryEuint8OperatorE2ETestInternal(
   });
 }
 
-function defineSelectEuint8OperatorE2ETestInternal(
-  definition: SelectEuint8OperatorE2ETestDefinition,
+function defineSelectEuintOperatorE2ETestInternal(
+  definition: SelectEuintOperatorE2ETestDefinition,
 ): void {
   const {
     suiteName,
@@ -224,6 +224,15 @@ export function defineBinaryEuint32OperatorE2ETest(
 }
 
 /**
+ * Registers an E2E test case for a binary `euint64 -> euint64` operator.
+ */
+export function defineBinaryEuint64OperatorE2ETest(
+  definition: BinaryOperatorE2ETestDefinition<bigint>,
+): void {
+  defineBinaryOperatorE2ETest(definition);
+}
+
+/**
  * Registers an E2E test case for a binary `euint8 -> ebool` operator.
  */
 export function defineBinaryEboolOperatorE2ETest(
@@ -242,19 +251,64 @@ export function defineBinaryEboolFromEuint32OperatorE2ETest(
 }
 
 /**
+ * Registers an E2E test case for a binary `euint64 -> ebool` operator.
+ */
+export function defineBinaryEboolFromEuint64OperatorE2ETest(
+  definition: BinaryOperatorE2ETestDefinition<boolean>,
+): void {
+  defineBinaryOperatorE2ETest(definition);
+}
+
+/**
  * Registers an E2E test case for a unary `euint8 -> euint8` operator.
  */
 export function defineUnaryEuint8OperatorE2ETest(
-  definition: UnaryEuint8OperatorE2ETestDefinition,
+  definition: UnaryEuintOperatorE2ETestDefinition,
 ): void {
-  defineUnaryEuint8OperatorE2ETestInternal(definition);
+  defineUnaryEuintOperatorE2ETestInternal(definition);
+}
+
+/**
+ * Registers an E2E test case for a unary `euint32 -> euint32` operator.
+ */
+export function defineUnaryEuint32OperatorE2ETest(
+  definition: UnaryEuintOperatorE2ETestDefinition,
+): void {
+  defineUnaryEuintOperatorE2ETestInternal(definition);
+}
+
+/**
+ * Registers an E2E test case for a unary `euint64 -> euint64` operator.
+ */
+export function defineUnaryEuint64OperatorE2ETest(
+  definition: UnaryEuintOperatorE2ETestDefinition,
+): void {
+  defineUnaryEuintOperatorE2ETestInternal(definition);
 }
 
 /**
  * Registers an E2E test case for encrypted `select(ebool, euint8, euint8)`.
  */
 export function defineSelectEuint8OperatorE2ETest(
-  definition: SelectEuint8OperatorE2ETestDefinition,
+  definition: SelectEuintOperatorE2ETestDefinition,
 ): void {
-  defineSelectEuint8OperatorE2ETestInternal(definition);
+  defineSelectEuintOperatorE2ETestInternal(definition);
+}
+
+/**
+ * Registers an E2E test case for encrypted `select(ebool, euint32, euint32)`.
+ */
+export function defineSelectEuint32OperatorE2ETest(
+  definition: SelectEuintOperatorE2ETestDefinition,
+): void {
+  defineSelectEuintOperatorE2ETestInternal(definition);
+}
+
+/**
+ * Registers an E2E test case for encrypted `select(ebool, euint64, euint64)`.
+ */
+export function defineSelectEuint64OperatorE2ETest(
+  definition: SelectEuintOperatorE2ETestDefinition,
+): void {
+  defineSelectEuintOperatorE2ETestInternal(definition);
 }

@@ -31,6 +31,11 @@ type BinaryEuint32OperatorContract = DeployableE2EContract &
     resEuint32(): Promise<string>;
   };
 
+type BinaryEuint64OperatorContract = DeployableE2EContract &
+  Record<string, unknown> & {
+    resEuint64(): Promise<string>;
+  };
+
 type BinaryEboolOperatorContract = DeployableE2EContract &
   Record<string, unknown> & {
     resEbool(): Promise<string>;
@@ -39,6 +44,7 @@ type BinaryEboolOperatorContract = DeployableE2EContract &
 type BinaryOperatorContract =
   | BinaryEuint8OperatorContract
   | BinaryEuint32OperatorContract
+  | BinaryEuint64OperatorContract
   | BinaryEboolOperatorContract;
 
 type BinaryOperatorScenarioParams = {
@@ -50,7 +56,7 @@ type BinaryOperatorScenarioParams = {
   readonly rightOperand: bigint;
 };
 
-type UnaryEuint8OperatorScenarioParams = {
+type UnaryEuintOperatorScenarioParams = {
   readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
   readonly networkConnection: E2EFixtureNetworkConnection;
   readonly contractName: string;
@@ -58,7 +64,7 @@ type UnaryEuint8OperatorScenarioParams = {
   readonly operand: bigint;
 };
 
-type SelectEuint8OperatorScenarioParams = {
+type SelectEuintOperatorScenarioParams = {
   readonly hardhatRuntimeEnvironment: HardhatRuntimeEnvironment;
   readonly networkConnection: E2EFixtureNetworkConnection;
   readonly contractName: string;
@@ -86,8 +92,8 @@ type BinaryOperatorScenarioContext = {
   readonly alice: BinaryOperatorScenarioExecution["alice"];
 };
 
-type EuintInputMethodName = "add8" | "add32";
-type EuintResultMethodName = "resEuint8" | "resEuint32";
+type EuintInputMethodName = "add8" | "add32" | "add64";
+type EuintResultMethodName = "resEuint8" | "resEuint32" | "resEuint64";
 type BinaryScenarioResultMethodName = EuintResultMethodName | "resEbool";
 
 function assertIsBinaryOperatorContract(
@@ -101,6 +107,7 @@ function assertIsBinaryOperatorContract(
   const getAddress = contractCandidate["getAddress"];
   const resEuint8 = contractCandidate["resEuint8"];
   const resEuint32 = contractCandidate["resEuint32"];
+  const resEuint64 = contractCandidate["resEuint64"];
   const resEbool = contractCandidate["resEbool"];
 
   if (typeof waitForDeployment !== "function") {
@@ -114,10 +121,11 @@ function assertIsBinaryOperatorContract(
   if (
     typeof resEuint8 !== "function" &&
     typeof resEuint32 !== "function" &&
+    typeof resEuint64 !== "function" &&
     typeof resEbool !== "function"
   ) {
     throw new Error(
-      "Expected operator contract resEuint8(), resEuint32(), or resEbool() method",
+      "Expected operator contract resEuint8(), resEuint32(), resEuint64(), or resEbool() method",
     );
   }
 }
@@ -185,7 +193,12 @@ function addEuintOperand(
     return;
   }
 
-  encryptedInputBuilder.add32(operand);
+  if (methodName === "add32") {
+    encryptedInputBuilder.add32(operand);
+    return;
+  }
+
+  encryptedInputBuilder.add64(operand);
 }
 
 async function assertEuintResultMatchesExpected(
@@ -439,13 +452,12 @@ export async function runScalarEuint8Uint8OperatorScenario(
   });
 }
 
-/**
- * Runs a unary `euint8 -> euint8` operator E2E scenario and verifies both
- * coprocessor and plugin decrypt outputs match the expected clear result.
- */
-export async function runUnaryEuint8OperatorScenario(
-  params: UnaryEuint8OperatorScenarioParams & {
+async function runUnaryEuintOperatorScenario(
+  params: UnaryEuintOperatorScenarioParams & {
     readonly expectedResult: bigint;
+    readonly addOperandMethodName: EuintInputMethodName;
+    readonly resultMethodName: EuintResultMethodName;
+    readonly fhevmType: FhevmTypeEuint;
   },
 ): Promise<void> {
   const {
@@ -454,6 +466,9 @@ export async function runUnaryEuint8OperatorScenario(
     operatorMethodName,
     operand,
     expectedResult,
+    addOperandMethodName,
+    resultMethodName,
+    fhevmType,
   } = params;
   const {
     hardhatRuntimeEnvironment,
@@ -473,7 +488,7 @@ export async function runUnaryEuint8OperatorScenario(
     contractAddress,
     alice.address,
   );
-  encryptedInputBuilder.add8(operand);
+  addEuintOperand(encryptedInputBuilder, addOperandMethodName, operand);
   const encryptedInputs = await encryptedInputBuilder.encrypt();
   const operandHandle = getRequiredArrayValue(
     encryptedInputs["handles"],
@@ -495,7 +510,7 @@ export async function runUnaryEuint8OperatorScenario(
 
   const encryptedResultCandidate = await readRequiredEncryptedResult(
     contract,
-    "resEuint8",
+    resultMethodName,
     `Expected ${String(operatorMethodName)} result encrypted handle as hex string`,
   );
 
@@ -506,18 +521,16 @@ export async function runUnaryEuint8OperatorScenario(
     coprocessor,
     alice,
     expectedResult,
-    fhevmType: FhevmType.euint8,
+    fhevmType,
   });
 }
 
-/**
- * Runs an encrypted `select(ebool, euint8, euint8) -> euint8` E2E scenario and
- * verifies both coprocessor and plugin decrypt outputs match the expected clear
- * result.
- */
-export async function runSelectEuint8OperatorScenario(
-  params: SelectEuint8OperatorScenarioParams & {
+async function runSelectEuintOperatorScenario(
+  params: SelectEuintOperatorScenarioParams & {
     readonly expectedResult: bigint;
+    readonly addOperandMethodName: EuintInputMethodName;
+    readonly resultMethodName: EuintResultMethodName;
+    readonly fhevmType: FhevmTypeEuint;
   },
 ): Promise<void> {
   const {
@@ -528,6 +541,9 @@ export async function runSelectEuint8OperatorScenario(
     ifTrueOperand,
     ifFalseOperand,
     expectedResult,
+    addOperandMethodName,
+    resultMethodName,
+    fhevmType,
   } = params;
   const {
     hardhatRuntimeEnvironment,
@@ -548,8 +564,8 @@ export async function runSelectEuint8OperatorScenario(
     alice.address,
   );
   encryptedInputBuilder.addBool(controlOperand);
-  encryptedInputBuilder.add8(ifTrueOperand);
-  encryptedInputBuilder.add8(ifFalseOperand);
+  addEuintOperand(encryptedInputBuilder, addOperandMethodName, ifTrueOperand);
+  addEuintOperand(encryptedInputBuilder, addOperandMethodName, ifFalseOperand);
   const encryptedInputs = await encryptedInputBuilder.encrypt();
   const controlHandle = getRequiredArrayValue(
     encryptedInputs["handles"],
@@ -583,7 +599,7 @@ export async function runSelectEuint8OperatorScenario(
 
   const encryptedResultCandidate = await readRequiredEncryptedResult(
     contract,
-    "resEuint8",
+    resultMethodName,
     `Expected ${String(operatorMethodName)} result encrypted handle as hex string`,
   );
 
@@ -594,6 +610,41 @@ export async function runSelectEuint8OperatorScenario(
     coprocessor,
     alice,
     expectedResult,
+    fhevmType,
+  });
+}
+
+/**
+ * Runs a unary `euint8 -> euint8` operator E2E scenario and verifies both
+ * coprocessor and plugin decrypt outputs match the expected clear result.
+ */
+export async function runUnaryEuint8OperatorScenario(
+  params: UnaryEuintOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  await runUnaryEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add8",
+    resultMethodName: "resEuint8",
+    fhevmType: FhevmType.euint8,
+  });
+}
+
+/**
+ * Runs an encrypted `select(ebool, euint8, euint8) -> euint8` E2E scenario and
+ * verifies both coprocessor and plugin decrypt outputs match the expected clear
+ * result.
+ */
+export async function runSelectEuint8OperatorScenario(
+  params: SelectEuintOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  await runSelectEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add8",
+    resultMethodName: "resEuint8",
     fhevmType: FhevmType.euint8,
   });
 }
@@ -659,6 +710,41 @@ export async function runScalarEuint32Uint32OperatorScenario(
 }
 
 /**
+ * Runs a unary `euint32 -> euint32` operator E2E scenario and verifies both
+ * coprocessor and plugin decrypt outputs match the expected clear result.
+ */
+export async function runUnaryEuint32OperatorScenario(
+  params: UnaryEuintOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  await runUnaryEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add32",
+    resultMethodName: "resEuint32",
+    fhevmType: FhevmType.euint32,
+  });
+}
+
+/**
+ * Runs an encrypted `select(ebool, euint32, euint32) -> euint32` E2E scenario
+ * and verifies both coprocessor and plugin decrypt outputs match the expected
+ * clear result.
+ */
+export async function runSelectEuint32OperatorScenario(
+  params: SelectEuintOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  await runSelectEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add32",
+    resultMethodName: "resEuint32",
+    fhevmType: FhevmType.euint32,
+  });
+}
+
+/**
  * Runs a binary euint32 comparison E2E scenario and verifies both coprocessor
  * and plugin user decrypt outputs match the expected clear boolean result.
  */
@@ -671,6 +757,101 @@ export async function runBinaryEboolFromEuint32OperatorScenario(
   const execution = await executeBinaryEuintOperatorScenario({
     ...params,
     addOperandMethodName: "add32",
+    resultMethodName: "resEbool",
+  });
+  await assertEboolResultMatchesExpected({
+    ...execution,
+    expectedResult,
+  });
+}
+
+/**
+ * Runs a binary euint64 operator E2E scenario and verifies both coprocessor and
+ * plugin user decrypt outputs match the expected clear result.
+ */
+export async function runBinaryEuint64OperatorScenario(
+  params: BinaryOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  const { expectedResult } = params;
+  const execution = await executeBinaryEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add64",
+    resultMethodName: "resEuint64",
+  });
+  await assertEuintResultMatchesExpected({
+    ...execution,
+    expectedResult,
+    fhevmType: FhevmType.euint64,
+  });
+}
+
+/**
+ * Runs a scalar `euint64 x uint64 -> euint64` operator E2E scenario and verifies
+ * both coprocessor and plugin decrypt outputs match the expected clear result.
+ */
+export async function runScalarEuint64Uint64OperatorScenario(
+  params: BinaryOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  await runScalarEuintUintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add64",
+    resultMethodName: "resEuint64",
+    fhevmType: FhevmType.euint64,
+  });
+}
+
+/**
+ * Runs a unary `euint64 -> euint64` operator E2E scenario and verifies both
+ * coprocessor and plugin decrypt outputs match the expected clear result.
+ */
+export async function runUnaryEuint64OperatorScenario(
+  params: UnaryEuintOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  await runUnaryEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add64",
+    resultMethodName: "resEuint64",
+    fhevmType: FhevmType.euint64,
+  });
+}
+
+/**
+ * Runs an encrypted `select(ebool, euint64, euint64) -> euint64` E2E scenario
+ * and verifies both coprocessor and plugin decrypt outputs match the expected
+ * clear result.
+ */
+export async function runSelectEuint64OperatorScenario(
+  params: SelectEuintOperatorScenarioParams & {
+    readonly expectedResult: bigint;
+  },
+): Promise<void> {
+  await runSelectEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add64",
+    resultMethodName: "resEuint64",
+    fhevmType: FhevmType.euint64,
+  });
+}
+
+/**
+ * Runs a binary euint64 comparison E2E scenario and verifies both coprocessor
+ * and plugin user decrypt outputs match the expected clear boolean result.
+ */
+export async function runBinaryEboolFromEuint64OperatorScenario(
+  params: BinaryOperatorScenarioParams & {
+    readonly expectedResult: boolean;
+  },
+): Promise<void> {
+  const { expectedResult } = params;
+  const execution = await executeBinaryEuintOperatorScenario({
+    ...params,
+    addOperandMethodName: "add64",
     resultMethodName: "resEbool",
   });
   await assertEboolResultMatchesExpected({
