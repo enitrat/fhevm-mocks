@@ -217,6 +217,28 @@ describe("FhevmEnvironment", () => {
     }
   });
 
+  it("delegates evm_revert synchronization to the active mock coprocessor", async () => {
+    setActiveMockCoprocessor(undefined);
+
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+    const revertedBlockNumbers: number[] = [];
+    const mockCoprocessor = {
+      async handleEvmRevert(newBlockNumber: number) {
+        revertedBlockNumbers.push(newBlockNumber);
+      },
+    };
+
+    setActiveMockCoprocessor(mockCoprocessor as unknown as MockCoprocessor);
+
+    try {
+      await fhevmEnvironment.handleEvmRevert(27);
+      assert.deepEqual(revertedBlockNumbers, [27]);
+    } finally {
+      setActiveMockCoprocessor(undefined);
+    }
+  });
+
   it("returns stub debugger values", async () => {
     const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
     const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);

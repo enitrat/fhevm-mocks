@@ -611,7 +611,14 @@ function toPublicDecryptScalar(
 export class FhevmEnvironment {
   public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 
-  public async handleEvmRevert(_newBlockNumber: number): Promise<void> {}
+  public async handleEvmRevert(newBlockNumber: number): Promise<void> {
+    const activeMockCoprocessor = getActiveMockCoprocessor();
+    if (activeMockCoprocessor === undefined) {
+      return;
+    }
+
+    await activeMockCoprocessor.handleEvmRevert(newBlockNumber);
+  }
 
   public constructor(hardhatRuntimeEnvironment: HardhatRuntimeEnvironment) {
     const debuggerApi: HardhatFhevmRuntimeDebugger = {
