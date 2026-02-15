@@ -18,7 +18,6 @@ import {
   Interface,
   ZeroAddress,
   getAddress,
-  getBytes,
   hexlify,
   isAddress,
 } from "ethers";
@@ -34,6 +33,7 @@ import type {
 import constants from "./constants.js";
 import { getActiveMockCoprocessor } from "./mock-coprocessor-context.js";
 import { getLatestProvider } from "./provider-context.js";
+import { computeAndPersistInputProof } from "./relayer-input-proof.js";
 import {
   isRecord,
   parseNonNegativeSafeInteger,
@@ -384,49 +384,13 @@ function createRelayerInputProofProvider(
 
       relayer.assertIsMockRelayerV1InputProofPayload(payloadCandidate);
       const payload = payloadCandidate;
-      const requestChainId = parseNonNegativeSafeInteger(
-        payload["contractChainId"],
-        "relayer input-proof contract chainId",
+      const response = await computeAndPersistInputProof(
+        activeMockCoprocessor,
+        payload,
+        {
+          chainIdLabel: "relayer input-proof contract chainId",
+        },
       );
-
-      const handlesBytes32List = FhevmHandle.computeHandles(
-        getBytes(payload["ciphertextWithInputVerification"]),
-        payload["mockData"]["fhevmTypes"],
-        payload["mockData"]["aclContractAddress"],
-        requestChainId,
-        constants.FHEVM_HANDLE_VERSION,
-      );
-
-      const response = await activeMockCoprocessor.computeCoprocessorSignatures(
-        handlesBytes32List,
-        requestChainId,
-        payload["contractAddress"],
-        payload["userAddress"],
-        payload["extraData"],
-      );
-
-      for (let index = 0; index < response["handles"].length; index += 1) {
-        const handle = response["handles"][index];
-        const clearTextValue =
-          payload["mockData"]["clearTextValuesBigIntHex"][index];
-        const metadata = payload["mockData"]["metadatas"][index];
-
-        if (
-          handle === undefined ||
-          clearTextValue === undefined ||
-          metadata === undefined
-        ) {
-          throw new HardhatFhevmError(
-            `Expected relayer input-proof response data at index ${index}`,
-          );
-        }
-
-        await activeMockCoprocessor.insertHandleBytes32(
-          `0x${handle}`,
-          clearTextValue,
-          metadata,
-        );
-      }
 
       return response;
     },
