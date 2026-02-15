@@ -21,6 +21,7 @@ import {
 
 import { HardhatFhevmError } from "../error.js";
 import constants from "./constants.js";
+import { toEip1193Provider } from "./eip1193-provider.js";
 import { setActiveMockCoprocessor } from "./mock-coprocessor-context.js";
 import {
   isRecord,
@@ -138,7 +139,11 @@ const defaultDependencies: EnsureMockInfrastructureDependencies = {
     ]);
   },
   createReadonlyProvider(provider) {
-    return new BrowserProvider(toEip1193Provider(provider));
+    return new BrowserProvider(
+      toEip1193Provider(provider, {
+        operationName: "mock infrastructure setup",
+      }),
+    );
   },
   createContract(address, abi, runner) {
     return new Contract(
@@ -167,38 +172,6 @@ const defaultDependencies: EnsureMockInfrastructureDependencies = {
   },
   setActiveMockCoprocessor,
 };
-
-function toEip1193Provider(provider: MinimalProvider): {
-  request(requestArguments: {
-    readonly method: string;
-    readonly params?: readonly unknown[] | object;
-  }): Promise<unknown>;
-} {
-  if ("request" in provider && typeof provider["request"] === "function") {
-    return {
-      request: async (requestArguments) =>
-        provider["request"](requestArguments),
-    };
-  }
-
-  if ("send" in provider && typeof provider["send"] === "function") {
-    return {
-      request: async (requestArguments) => {
-        const params = requestArguments["params"];
-        const normalizedParams = Array.isArray(params)
-          ? [...params]
-          : params === undefined
-            ? []
-            : [params];
-        return provider["send"](requestArguments["method"], normalizedParams);
-      },
-    };
-  }
-
-  throw new HardhatFhevmError(
-    "Expected provider.request(...) or provider.send(...) for mock infrastructure setup",
-  );
-}
 
 function asContractArtifact(value: unknown, label: string): ContractArtifact {
   if (isRecord(value) === false) {

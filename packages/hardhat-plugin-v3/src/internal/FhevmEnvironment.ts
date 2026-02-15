@@ -31,6 +31,7 @@ import type {
   HardhatFhevmUserDecryptRequest,
 } from "../types.js";
 import constants from "./constants.js";
+import { toEip1193Provider } from "./eip1193-provider.js";
 import { getActiveMockCoprocessor } from "./mock-coprocessor-context.js";
 import { getLatestProvider } from "./provider-context.js";
 import { computeAndPersistInputProof } from "./relayer-input-proof.js";
@@ -47,15 +48,6 @@ const ZERO_COPROCESSOR_CONFIG: CoprocessorConfig = {
   CoprocessorAddress: ZERO_ADDRESS,
   KMSVerifierAddress: ZERO_ADDRESS,
 } as const;
-
-type Eip1193RequestArguments = {
-  readonly method: string;
-  readonly params?: readonly unknown[] | Record<string, unknown>;
-};
-
-type Eip1193Provider = {
-  request(args: Eip1193RequestArguments): Promise<unknown>;
-};
 
 type BufferedEncryptedInputOperation =
   | { readonly kind: "add8"; readonly value: number | bigint }
@@ -148,30 +140,10 @@ function createCoprocessorInitializationErrorMessage(
   return `${contractLabel} is not initialized for FHE operations. Make sure it either inherits from ${configFile}:${constants.FHEVM_SOLIDITY_PACKAGE.configContractName} or explicitly calls FHE.setCoprocessor() in its constructor.`;
 }
 
-function toEip1193Provider(provider: MinimalProvider): Eip1193Provider {
-  if ("request" in provider && typeof provider["request"] === "function") {
-    return {
-      request: (args) => provider["request"](args),
-    };
-  }
-
-  if ("send" in provider && typeof provider["send"] === "function") {
-    return {
-      request: async (args) => {
-        const params = args["params"];
-        const normalizedParams = Array.isArray(params)
-          ? [...params]
-          : params === undefined
-            ? []
-            : [params];
-        return provider["send"](args["method"], normalizedParams);
-      },
-    };
-  }
-
-  throw new HardhatFhevmError(
-    "Expected provider.request(...) or provider.send(...) for fhevm decrypt operations",
-  );
+function toFhevmEip1193Provider(provider: MinimalProvider) {
+  return toEip1193Provider(provider, {
+    operationName: "fhevm decrypt operations",
+  });
 }
 
 async function resolveInputVerifierAddress(
@@ -229,7 +201,7 @@ async function queryHandleClearTextHex(
       );
     }
 
-    const eip1193Provider = toEip1193Provider(provider);
+    const eip1193Provider = toFhevmEip1193Provider(provider);
     const readonlyProvider = new BrowserProvider(eip1193Provider);
     const signer = await readonlyProvider.getSigner(0);
     const coprocessorAddress = getAddress(
@@ -280,7 +252,7 @@ function createRelayerInputProofProvider(
   provider: MinimalProvider,
   activeMockCoprocessor: MockCoprocessor | undefined,
 ): MinimalProvider {
-  const eip1193Provider = toEip1193Provider(provider);
+  const eip1193Provider = toFhevmEip1193Provider(provider);
   if (activeMockCoprocessor === undefined) {
     return {
       request: async (args) => eip1193Provider.request(args),
@@ -371,7 +343,7 @@ async function encryptBufferedInputValues(
   readonly inputProof: Uint8Array;
 }> {
   return withProviderConnection(async (provider) => {
-    const eip1193Provider = toEip1193Provider(provider);
+    const eip1193Provider = toFhevmEip1193Provider(provider);
     const readonlyProvider = new BrowserProvider(eip1193Provider);
     const signer = await readonlyProvider.getSigner(0);
 
@@ -437,7 +409,7 @@ async function queryHandlesClearTextHex(
   }
 
   return withProviderConnection(async (provider) => {
-    const eip1193Provider = toEip1193Provider(provider);
+    const eip1193Provider = toFhevmEip1193Provider(provider);
     const result = await eip1193Provider.request({
       method: relayer.FHEVM_GET_CLEAR_TEXT,
       params: [handlesBytes32],
