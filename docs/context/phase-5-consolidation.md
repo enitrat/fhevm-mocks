@@ -1,52 +1,49 @@
 # Phase 5 Consolidation Context ([pass 1/5] phase-5-consolidation)
 
+## Scope
+This context file prepares implementation for **Phase 5: Consolidation & Hardening** in the Hardhat v2 -> v3 migration of `@fhevm/hardhat-plugin`.
+
+Per the latest workflow feedback:
+- Phase **5.1** (test infra hardening) is already delivered.
+- Phases **5.2, 5.3, 5.4** remain the open scope.
+
 ## Sources Read
 - `scripts/smithers-hh-v3/prompts/prd.md`
 - `scripts/smithers-hh-v3/prompts/codebase-context.md`
 - `scripts/smithers-hh-v3/prompts/v2-v3-mapping.md`
 - `packages/hardhat-plugin/src/index.ts`
-- `packages/hardhat-plugin/src/` (requested listing + recursive inventory)
-- `/Users/msaug/zama/hardhat/v-next/packages/hardhat` (requested path; not present locally)
-- `/Users/msaug/zama/hardhat/v-next/hardhat/` (resolved Hardhat v3 source root used)
-- `packages/mock-utils/src/` (requested listing + key API files)
+- `packages/hardhat-plugin/src/` (listing + recursive inventory)
+- `packages/mock-utils/src/` (listing + key API files)
+- `/Users/msaug/zama/hardhat/v-next/hardhat/` (Hardhat v3 source root)
 - `packages/hardhat-plugin-v3/INTERNAL_AUDIT.md`
 
-## PRD Extraction: Phase 5 Scope and Gates
-From `scripts/smithers-hh-v3/prompts/prd.md` section **"Phase 5: Consolidation & Hardening"**:
+## PRD Extraction: Phase 5 Goals
+From `scripts/smithers-hh-v3/prompts/prd.md` (Phase 5 section):
 
-### 5.1 Test Infrastructure Hardening
-- Compile lock: add timeout + stale-lock detection + exit cleanup.
-- Add `.compile-e2e-lock` ignore and remove stale lock artifacts.
-- Add coprocessor cleanup APIs/hooks for safe test isolation.
-- Add explicit test timeouts (E2E and unit suites).
-- Add tests for `src/testing.ts` and verify `"./testing"` export map.
+- **5.2 Public API Type Safety & Surface**
+  - Remove `unknown` from public `HardhatFhevmRuntimeEnvironment` API.
+  - Refactor `userDecrypt(...)` positional args to a typed options object.
+  - Export missing public symbols (`HardhatFhevmError`, task constants).
+  - Remove `handleEvmRevert` from public API surface.
 
-### 5.2 Public API Type Safety & Surface
-- Remove `unknown` usage from `HardhatFhevmRuntimeEnvironment` public API.
-- Convert `userDecrypt` from positional args to a typed options object.
-- Export missing public symbols (`HardhatFhevmError`, task name constants).
-- Remove internal-only APIs (`handleEvmRevert`) from public interface.
+- **5.3 Internal Code Cleanup**
+  - Remove dead constants.
+  - Replace exception-driven flow in hot paths.
+  - Deduplicate `isRecord` and consolidate integer parsing.
 
-### 5.3 Internal Code Cleanup
-- Remove dead constants.
-- Replace exception-based control flow with explicit state checks.
-- Deduplicate `isRecord` into a single shared implementation.
-- Consolidate integer parsing.
+- **5.4 Test Performance & Helper Consolidation**
+  - Reuse HRE/compile setup at suite scope.
+  - Collapse repetitive operator helper wrappers to generic helpers.
 
-### 5.4 Test Performance & Helper Consolidation
-- Share HRE/compile setup per operator test suite.
-- Collapse helper wrapper proliferation into generic helpers.
-- Keep operator test helper exports compact and generic.
+Quality gates emphasized by PRD:
+- zero `unknown` in public API
+- zero dead constants
+- no stale lock/deadlock regressions
+- `npm run typecheck` and `npm run test` passing after each step
 
-### Phase 5 Quality Expectations
-- Production readiness, no deadlocks, cleaner API surface.
-- Strong typing over runtime checks where practical.
-- `npm run typecheck` and `npm run test` clean.
-- Zero stale-lock regressions and no uncontrolled global-state leaks.
+## Requested Directory Listings
 
-## Requested Listings
-
-### v2 Plugin Source (`ls -1 packages/hardhat-plugin/src`)
+### v2 plugin root (`ls -1 packages/hardhat-plugin/src`)
 - `error.ts`
 - `index.ts`
 - `internal`
@@ -55,149 +52,121 @@ From `scripts/smithers-hh-v3/prompts/prd.md` section **"Phase 5: Consolidation &
 - `type-extensions.ts`
 - `types.ts`
 
-### Hardhat v3 Source
-Requested path:
-- `/Users/msaug/zama/hardhat/v-next/packages/hardhat` (not present)
+### Hardhat v3 root
+Requested path in task:
+- `/Users/msaug/zama/hardhat/v-next/packages/hardhat` (**not present locally**)
 
-Resolved local path used:
+Resolved existing path used for references:
 - `/Users/msaug/zama/hardhat/v-next/hardhat`
 
-### v2 Plugin Recursive Inventory (for migration lookup)
-- `packages/hardhat-plugin/src/internal/ConfigExtender.ts`
-- `packages/hardhat-plugin/src/internal/EnvironmentExtender.ts`
-- `packages/hardhat-plugin/src/internal/FhevmEnvironment.ts`
-- `packages/hardhat-plugin/src/internal/FhevmExternalAPI.ts`
-- `packages/hardhat-plugin/src/internal/ProviderExtender.ts`
-- `packages/hardhat-plugin/src/internal/provider/FhevmProviderExtender.ts`
-- `packages/hardhat-plugin/src/tasks/builtin-tasks.ts`
-- `packages/hardhat-plugin/src/tasks/fhevm.ts`
-- `packages/hardhat-plugin/src/type-extensions.ts`
-- `packages/hardhat-plugin/src/types.ts`
-- `packages/hardhat-plugin/src/task-names.ts`
-- `packages/hardhat-plugin/src/error.ts`
+### mock-utils root (`ls -1 packages/mock-utils/src`)
+- `LICENSE`
+- `README.md`
+- `_cjs`
+- `_esm`
+- `_types`
+- `_version.ts`
+- `constants.test.ts`
+- `constants.ts`
+- `ethers`
+- `fhevm`
+- `index.ts`
+- `package.json`
+- `relayer-sdk`
+- `utils`
 
 ## v2 Entry Point Baseline
 Source: `packages/hardhat-plugin/src/index.ts`
 
-Imperative v2 side effects:
+v2 plugin registration is imperative and side-effect based:
 - `extendConfig(configExtender)`
 - `extendEnvironment(envExtender)`
 - `extendProvider(providerExtender)`
-- task loading via side-effect imports (`./tasks/builtin-tasks`, `./tasks/fhevm`)
-- runtime/type augmentation via `./type-extensions`
+- task side-effect imports (`./tasks/builtin-tasks`, `./tasks/fhevm`)
+- HRE type augmentation import (`./type-extensions`)
 
-Migration baseline for v3:
-- one declarative `HardhatPlugin` object with lazy `hookHandlers` and declarative `tasks` array.
+This is the baseline behavior the v3 declarative plugin must preserve.
 
-## Hardhat v3 Declarative Plugin API References
+## v2 Plugin Files Relevant to Phase 5
+Primary migration/reference files under `packages/hardhat-plugin/src/`:
+- `packages/hardhat-plugin/src/index.ts`
+- `packages/hardhat-plugin/src/types.ts`
+- `packages/hardhat-plugin/src/error.ts`
+- `packages/hardhat-plugin/src/task-names.ts`
+- `packages/hardhat-plugin/src/tasks/builtin-tasks.ts`
+- `packages/hardhat-plugin/src/tasks/fhevm.ts`
+- `packages/hardhat-plugin/src/type-extensions.ts`
+- `packages/hardhat-plugin/src/internal/FhevmEnvironment.ts`
+- `packages/hardhat-plugin/src/internal/FhevmExternalAPI.ts`
+- `packages/hardhat-plugin/src/internal/ProviderExtender.ts`
+- `packages/hardhat-plugin/src/internal/provider/FhevmProviderExtender.ts`
+- `packages/hardhat-plugin/src/internal/constants.ts`
 
-### Core plugin contract
+## Hardhat v3 Declarative API References
+
+Core API contracts:
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/plugins.ts`
-  - `HardhatPlugin` shape: `id`, `npmPackage`, `dependencies`, `hookHandlers`, `tasks`, `globalOptions`.
-  - `hookHandlers` are lazy factories returning default exports.
-
-### Hook contracts and execution model
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/hooks.ts`
-  - Base categories: `config`, `hre`, etc.
-  - Config hooks: `extendUserConfig`, `validateUserConfig`, `resolveUserConfig`.
-  - HRE hook: `created`.
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/hook-manager.ts`
-  - Chained handler semantics and plugin handler ordering.
-
-### Network hook extension (replacement for v2 provider wrapper)
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
-  - Adds `network.newConnection`, `network.closeConnection`, `network.onRequest`.
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/hook-handlers/network.ts`
-  - Request interception and per-connection handler lifecycle.
-
-### Declarative task builders
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/config.ts`
-  - `task`, `overrideTask`, `emptyTask`, `globalOption` builders.
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/types/tasks.ts`
-  - task definition types and `.build()` contract.
-
-### Plugin composition example
-- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/index.ts`
-  - concrete `HardhatPlugin` example with `hookHandlers` and dependencies.
-
-### Error API for plugins
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/config.ts`
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/core/tasks/builders.ts`
 - `/Users/msaug/zama/hardhat/v-next/hardhat/src/plugins.ts`
-  - re-exports `HardhatPluginError` from `@nomicfoundation/hardhat-errors`.
 
-## v2 -> v3 API Mapping (Phase-5 Relevant)
+Network hook extension (replacement for v2 provider wrapper interception):
+- `/Users/msaug/zama/hardhat/v-next/hardhat/src/internal/builtin-plugins/network-manager/type-extensions/hooks.ts`
 
-| v2 pattern | v3 equivalent | Reference |
+Concrete plugin examples:
+- `/Users/msaug/zama/hardhat/v-next/hardhat-ethers/src/index.ts`
+
+### Mapping: v2 pattern -> v3 pattern
+| v2 | v3 | Source |
 | --- | --- | --- |
-| `extendConfig(...)` | `hookHandlers.config` chain (`extendUserConfig` / `validateUserConfig` / `resolveUserConfig`) | `src/types/hooks.ts` |
+| `extendConfig(...)` | `hookHandlers.config` (`extendUserConfig`, `validateUserConfig`, `resolveUserConfig`) | `src/types/hooks.ts` |
 | `extendEnvironment(...)` | `hookHandlers.hre.created` | `src/types/hooks.ts` |
-| `extendProvider(...)` + `ProviderWrapper` | `hookHandlers.network.onRequest` + connection hooks | `network-manager/type-extensions/hooks.ts` |
-| side-effect task registration | declarative `tasks: [task(...).build(), overrideTask(...).build()]` | `src/internal/core/config.ts` |
-| `HardhatPluginError` from `hardhat/plugins` | `HardhatPluginError` from `@nomicfoundation/hardhat-errors` | `src/plugins.ts` |
+| `extendProvider(...)` + `ProviderWrapper` | `hookHandlers.network.newConnection` + `onRequest` (+ `closeConnection`) | `network-manager/type-extensions/hooks.ts` |
+| side-effect task registration | declarative task definitions with `task()/overrideTask()/emptyTask()` + `.build()` | `src/internal/core/config.ts`, `src/types/tasks.ts` |
+| `HardhatPluginError` from `hardhat/plugins` (v2 style) | `HardhatPluginError` from `@nomicfoundation/hardhat-errors` | `src/plugins.ts` |
 
-## Phase-5 Workstream File Targets
+## mock-utils Files Relevant to Phase 5
+Key files under `packages/mock-utils/src/` used by plugin/test flows:
+- `packages/mock-utils/src/index.ts`
+- `packages/mock-utils/src/fhevm/coprocessor/MockCoprocessor.ts`
+- `packages/mock-utils/src/fhevm/db/FhevmDBMap.ts`
+- `packages/mock-utils/src/fhevm/userDecrypt.ts`
+- `packages/mock-utils/src/fhevm/MockFhevmInstance.ts`
+- `packages/mock-utils/src/ethers/FhevmMockProvider.ts`
+- `packages/mock-utils/src/fhevm/coprocessor/utils.ts`
+- `packages/mock-utils/src/fhevm/contracts/index.ts`
 
-### 5.1 Test hardening
-- `packages/hardhat-plugin-v3/test/e2e/hre-bootstrap.ts`
-- `packages/hardhat-plugin-v3/src/testing.ts`
-- `packages/hardhat-plugin-v3/src/internal/mock-coprocessor-context.ts`
-- `packages/hardhat-plugin-v3/test/e2e/mock-fhevm-infrastructure.ts`
-- `packages/hardhat-plugin-v3/test/e2e/*.test.ts`
-- `packages/hardhat-plugin-v3/test/internal/*.test.ts`
-- `packages/hardhat-plugin-v3/package.json`
+Practical availability from `index.ts` exports:
+- decrypt option types (`FhevmUserDecryptOptions`, `FhevmPublicDecryptOptions`)
+- coprocessor/event types (`MockCoprocessor`, `CoprocessorEvent`)
+- DB utilities (`FhevmDBMap`)
+- provider helpers (`FhevmMockProvider`, network detection helpers)
 
-### 5.2 API safety and exports
+## Current v3 Plugin Targets for Remaining Phase 5 Work
+
+### 5.2 Public API type-safety/surface
 - `packages/hardhat-plugin-v3/src/types.ts`
 - `packages/hardhat-plugin-v3/src/internal/FhevmEnvironment.ts`
 - `packages/hardhat-plugin-v3/src/index.ts`
+- `packages/hardhat-plugin-v3/src/task-names.ts`
 
 ### 5.3 Internal cleanup
 - `packages/hardhat-plugin-v3/src/internal/constants.ts`
 - `packages/hardhat-plugin-v3/src/internal/hook-handlers/network.ts`
 - `packages/hardhat-plugin-v3/src/internal/hook-handlers/hre.ts`
 - `packages/hardhat-plugin-v3/src/internal/FhevmEnvironment.ts`
-- `packages/hardhat-plugin-v3/src/internal/type-guards.ts` (new)
-- `packages/hardhat-plugin-v3/test/internal/constants.test.ts`
-- `packages/hardhat-plugin-v3/test/e2e/type-guards.ts`
+- `packages/hardhat-plugin-v3/src/internal/type-guards.ts` (planned shared guard location)
 
-### 5.4 Operator test performance and helper consolidation
+### 5.4 Test performance/helper consolidation
+- `packages/hardhat-plugin-v3/test/e2e/hre-bootstrap.ts`
 - `packages/hardhat-plugin-v3/test/e2e/operator-scenarios.ts`
 - `packages/hardhat-plugin-v3/test/e2e/operator-test-definition.ts`
-- `packages/hardhat-plugin-v3/test/e2e/hre-bootstrap.ts`
 - `packages/hardhat-plugin-v3/test/e2e/operators-*.test.ts`
 
-## Audit Snapshot for Consolidation Priorities
-Source: `packages/hardhat-plugin-v3/INTERNAL_AUDIT.md`
-
-Highest-impact issues directly aligned with Phase 5:
-- stale compile lock deadlock risk
-- `unknown`-typed public API regressions
-- missing coprocessor cleanup hooks for parallel tests
-- dead constant surface and test-only leftovers
-- exception-driven fast-path flow in network hook
-- duplicated type guards and integer parsing helpers
-- operator helper/function explosion + repeated heavy suite bootstrap
-
-## Mock Utils Available for v3 Plugin/Test Hardening
-
-### Inventory root
-- `packages/mock-utils/src/`
-
-### Key exports and files relevant to consolidation
-- `packages/mock-utils/src/index.ts`
-  - Re-exports `MockCoprocessor`, `MockFhevmInstance`, `FhevmType`, `FhevmDBMap`, provider helpers, decrypt option types.
-- `packages/mock-utils/src/fhevm/MockFhevmInstance.ts`
-  - instance creation, encrypted input flow, EIP-712 helpers, decrypt request plumbing.
-- `packages/mock-utils/src/fhevm/coprocessor/MockCoprocessor.ts`
-  - event processing loop, DB-backed cleartext queries, input-proof signature generation.
-- `packages/mock-utils/src/fhevm/userDecrypt.ts`
-  - `FhevmUserDecryptOptions`, `FhevmPublicDecryptOptions`, and `userDecryptHandleBytes32` helper.
-- `packages/mock-utils/src/ethers/FhevmMockProvider.ts`
-  - provider type detection and transport-facing abstraction.
-
-## Implementation Guardrails (Phase 5)
-- Keep ESM import style with `.js` suffixes in TypeScript source.
-- Use `import type` for type-only imports.
-- Avoid public-API `unknown`; prefer concrete types and shared interfaces.
-- Preserve Hardhat v3 declarative plugin shape and lazy hook/task loading patterns.
-- For this repo workflow: run `cd packages/hardhat-plugin-v3 && npm run check` after changes.
-
+## Consolidation Summary
+- The imperative v2 integration points and the v3 declarative equivalents are mapped to concrete source files.
+- Hardhat v3 references for plugin shape, hook categories, network interception, task builders, and plugin errors are collected.
+- mock-utils capabilities needed for typing and test infrastructure are enumerated.
+- Remaining phase scope is clearly bounded to 5.2/5.3/5.4 target files.
