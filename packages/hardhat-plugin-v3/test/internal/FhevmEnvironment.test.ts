@@ -7,6 +7,7 @@ import { getAddress } from "ethers";
 import type { TransactionReceipt } from "ethers";
 import { FhevmEnvironment } from "../../src/internal/FhevmEnvironment.ts";
 import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
+import { isRecord } from "../../src/internal/type-guards.ts";
 import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -27,10 +28,6 @@ type EncryptedInputBuilder = {
     readonly inputProof: Uint8Array;
   }>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function assertEncryptedInputBuilder(value: unknown): asserts value is EncryptedInputBuilder {
   if (isRecord(value) === false) {

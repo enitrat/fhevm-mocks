@@ -7,15 +7,12 @@ import {
   getActiveMockCoprocessor,
   setActiveMockCoprocessor,
 } from "../src/testing.ts";
+import { isRecord } from "../src/internal/type-guards.ts";
 
 const UNIT_TEST_TIMEOUT_MS = 10_000 as const;
 const PACKAGE_JSON_PATH = new URL("../package.json", import.meta.url);
 
 type JsonObject = Record<string, unknown>;
-
-function isRecord(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null;
-}
 
 function assertIsRecord(
   value: unknown,

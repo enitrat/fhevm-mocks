@@ -9,7 +9,6 @@ import type {
   SuccessfulJsonRpcResponse,
 } from "hardhat/types/providers";
 import { AbiCoder, getBytes } from "ethers";
-import { HardhatError } from "@nomicfoundation/hardhat-errors";
 import { FhevmHandle } from "@fhevm/mock-utils";
 
 import { relayer } from "@fhevm/mock-utils";
@@ -21,6 +20,11 @@ import {
   clearLatestProvider,
   setLatestProvider,
 } from "../provider-context.js";
+import {
+  isRecord,
+  parseNonNegativeSafeInteger,
+  parseNonNegativeSafeIntegerOrUndefined,
+} from "../type-guards.js";
 import { fhevmContext } from "./hre.js";
 import type { FhevmEnvironmentLike } from "./hre.js";
 
@@ -560,42 +564,6 @@ function ensureHexPrefix(value: string): string {
   return value.startsWith("0x") ? value : `0x${value}`;
 }
 
-function parseNonNegativeSafeInteger(
-  value: unknown,
-  label: string,
-): number {
-  if (
-    typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value >= 0
-  ) {
-    return value;
-  }
-
-  if (
-    typeof value === "bigint" &&
-    value >= 0n &&
-    value <= BigInt(Number.MAX_SAFE_INTEGER)
-  ) {
-    return Number(value);
-  }
-
-  if (typeof value === "string") {
-    try {
-      const bigintValue = BigInt(value);
-      if (bigintValue >= 0n && bigintValue <= BigInt(Number.MAX_SAFE_INTEGER)) {
-        return Number(bigintValue);
-      }
-    } catch {
-      // Normalized below.
-    }
-  }
-
-  throw new HardhatFhevmError(
-    `Expected ${label} to be a non-negative safe integer, received '${String(value)}'`,
-  );
-}
-
 async function handleEthSendTransactionRequest<
   ChainTypeT extends ChainType | string,
 >(
@@ -722,20 +690,7 @@ function getFhevmApiOrUndefined(
 }
 
 function getFhevmEnvironmentOrUndefined(): FhevmEnvironmentLike | undefined {
-  try {
-    return fhevmContext["get"]();
-  } catch (error) {
-    if (
-      HardhatError.isHardhatError(
-        error,
-        HardhatError.ERRORS.CORE.INTERNAL.ASSERTION_ERROR,
-      )
-    ) {
-      return undefined;
-    }
-
-    throw error;
-  }
+  return fhevmContext["fhevmEnv"];
 }
 
 function getHandleEvmRevertMethodOrUndefined(
@@ -778,33 +733,7 @@ async function queryCurrentBlockNumber<ChainTypeT extends ChainType | string>(
 }
 
 function parseBlockNumber(value: unknown): number | undefined {
-  if (
-    typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value >= 0
-  ) {
-    return value;
-  }
-
-  if (
-    typeof value === "bigint" &&
-    value >= 0n &&
-    value <= BigInt(Number.MAX_SAFE_INTEGER)
-  ) {
-    return Number(value);
-  }
-
-  if (typeof value === "string") {
-    const parsedValue = value.startsWith("0x")
-      ? Number.parseInt(value, 16)
-      : Number.parseInt(value, 10);
-
-    if (Number.isSafeInteger(parsedValue) && parsedValue >= 0) {
-      return parsedValue;
-    }
-  }
-
-  return undefined;
+  return parseNonNegativeSafeIntegerOrUndefined(value);
 }
 
 function parseRelayerV1UserDecryptPayload(
@@ -899,14 +828,6 @@ function isStringArray(value: unknown): value is readonly string[] {
   return (
     Array.isArray(value) &&
     value.every((entry) => typeof entry === "string")
-  );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    Array.isArray(value) === false
   );
 }
 

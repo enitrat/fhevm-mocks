@@ -34,6 +34,10 @@ import type {
 import constants from "./constants.js";
 import { getActiveMockCoprocessor } from "./mock-coprocessor-context.js";
 import { getLatestProvider } from "./provider-context.js";
+import {
+  isRecord,
+  parseNonNegativeSafeInteger,
+} from "./type-guards.js";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
 const ZERO_HASH =
@@ -82,14 +86,6 @@ type BufferedEncryptedInputBuilder = {
     readonly inputProof: Uint8Array;
   }>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    Array.isArray(value) === false
-  );
-}
 
 function isUserDecryptHandleContractPair(
   value: unknown,
@@ -388,15 +384,10 @@ function createRelayerInputProofProvider(
 
       relayer.assertIsMockRelayerV1InputProofPayload(payloadCandidate);
       const payload = payloadCandidate;
-      const requestChainId = Number(BigInt(payload["contractChainId"]));
-      if (
-        Number.isSafeInteger(requestChainId) === false ||
-        requestChainId < 0
-      ) {
-        throw new HardhatFhevmError(
-          `Expected relayer input-proof contract chainId to be a non-negative safe integer, received '${payload["contractChainId"]}'`,
-        );
-      }
+      const requestChainId = parseNonNegativeSafeInteger(
+        payload["contractChainId"],
+        "relayer input-proof contract chainId",
+      );
 
       const handlesBytes32List = FhevmHandle.computeHandles(
         getBytes(payload["ciphertextWithInputVerification"]),
@@ -440,38 +431,6 @@ function createRelayerInputProofProvider(
       return response;
     },
   };
-}
-
-function parseChainId(value: unknown): number {
-  if (
-    typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value >= 0
-  ) {
-    return value;
-  }
-
-  if (
-    typeof value === "bigint" &&
-    value >= 0n &&
-    value <= BigInt(Number.MAX_SAFE_INTEGER)
-  ) {
-    return Number(value);
-  }
-
-  if (typeof value === "string") {
-    const parsedValue = Number(BigInt(value));
-    if (
-      Number.isSafeInteger(parsedValue) &&
-      parsedValue >= 0
-    ) {
-      return parsedValue;
-    }
-  }
-
-  throw new HardhatFhevmError(
-    `Expected chainId to be a non-negative safe integer, received '${String(value)}'`,
-  );
 }
 
 function applyBufferedEncryptedInputOperation(
@@ -529,8 +488,9 @@ async function encryptBufferedInputValues(
       );
     }
 
-    const chainId = parseChainId(
+    const chainId = parseNonNegativeSafeInteger(
       await minimalProviderSend(provider, "eth_chainId", []),
+      "chainId",
     );
     const coprocessorAddress = getAddress(
       coprocessorConfig["CoprocessorAddress"],

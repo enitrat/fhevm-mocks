@@ -691,30 +691,37 @@ describe("network hook handlers", () => {
     assert.equal(actualResponse, expectedResponse);
   });
 
-  it("rethrows unexpected relayer metadata lookup errors", async () => {
+  it("does not rely on throwing context lookup for relayer metadata fallback", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_METADATA);
-    const expectedError = new Error("unexpected context failure");
+    const expectedResponse: JsonRpcResponse = {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: "from-next-handler",
+    };
     const originalGet = fhevmContext["get"];
+    let nextInvocationCount = 0;
 
     try {
+      fhevmContext["fhevmEnv"] = undefined;
       fhevmContext["get"] = () => {
-        throw expectedError;
+        throw new Error("unexpected context failure");
       };
 
-      await assert.rejects(
-        onRequest(
-          hookContext,
-          networkConnection,
-          jsonRpcRequest,
-          async (): Promise<JsonRpcResponse> => {
-            throw new Error("Expected relayer metadata lookup to fail before next");
-          },
-        ),
-        expectedError,
+      const actualResponse = await onRequest(
+        hookContext,
+        networkConnection,
+        jsonRpcRequest,
+        async (): Promise<JsonRpcResponse> => {
+          nextInvocationCount += 1;
+          return expectedResponse;
+        },
       );
+
+      assert.equal(nextInvocationCount, 1);
+      assert.equal(actualResponse, expectedResponse);
     } finally {
       fhevmContext["get"] = originalGet;
     }
