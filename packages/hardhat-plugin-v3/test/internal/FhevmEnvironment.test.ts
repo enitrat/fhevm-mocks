@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { MinimalProvider, MockCoprocessor } from "@fhevm/mock-utils";
-import { FhevmType } from "@fhevm/mock-utils";
+import type { MinimalProvider } from "@fhevm/mock-utils";
+import { FhevmType, MockCoprocessor } from "@fhevm/mock-utils";
 import { AbiCoder, getAddress, zeroPadValue } from "ethers";
 import type { TransactionReceipt } from "ethers";
 import { FhevmEnvironment } from "../../src/internal/FhevmEnvironment.ts";
@@ -42,6 +42,11 @@ type EncryptedInputBuilder = {
   }>;
 };
 
+type MockCoprocessorMethods = Pick<
+  MockCoprocessor,
+  "queryHandlesBytes32AsHex" | "handleEvmRevert"
+>;
+
 function assertEncryptedInputBuilder(value: unknown): asserts value is EncryptedInputBuilder {
   if (isRecord(value) === false) {
     throw new Error("Expected encrypted input builder object");
@@ -75,6 +80,23 @@ function assertEncryptedInputBuilder(value: unknown): asserts value is Encrypted
 function withFhevmType(handleBytes32: string, fhevmType: FhevmType): string {
   const fhevmTypeHex = fhevmType.toString(16).padStart(2, "0");
   return `${handleBytes32.slice(0, 62)}${fhevmTypeHex}${handleBytes32.slice(64)}`;
+}
+
+function createMockCoprocessor(
+  overrides: Partial<MockCoprocessorMethods>,
+): MockCoprocessor {
+  const mockCoprocessor = new MockCoprocessor();
+
+  mockCoprocessor.queryHandlesBytes32AsHex =
+    overrides["queryHandlesBytes32AsHex"] ??
+    (async () => {
+      return [];
+    });
+  mockCoprocessor.handleEvmRevert =
+    overrides["handleEvmRevert"] ??
+    (async () => {});
+
+  return mockCoprocessor;
 }
 
 function createAclAllowingProvider(): MinimalProvider {
@@ -224,13 +246,13 @@ describe("FhevmEnvironment", () => {
       [eboolHandle]: "0x01",
       [eaddressHandle]: "0x1234",
     };
-    const mockCoprocessor = {
+    const mockCoprocessor = createMockCoprocessor({
       async queryHandlesBytes32AsHex(handles: readonly string[]) {
         return handles.map((handle) => clearTextByHandle[handle] ?? "0x");
       },
-    };
+    });
 
-    setActiveMockCoprocessor(mockCoprocessor as unknown as MockCoprocessor);
+    setActiveMockCoprocessor(mockCoprocessor);
     setLatestProvider(createAclAllowingProvider());
 
     try {
@@ -299,13 +321,13 @@ describe("FhevmEnvironment", () => {
     const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
     const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
     const fhevmApi = fhevmEnvironment.externalFhevmApi;
-    const mockCoprocessor = {
+    const mockCoprocessor = createMockCoprocessor({
       async queryHandlesBytes32AsHex(_handles: readonly string[]) {
         return ["0x01"];
       },
-    };
+    });
 
-    setActiveMockCoprocessor(mockCoprocessor as unknown as MockCoprocessor);
+    setActiveMockCoprocessor(mockCoprocessor);
 
     try {
       await assert.rejects(
@@ -328,13 +350,13 @@ describe("FhevmEnvironment", () => {
     const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
     const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
     const revertedBlockNumbers: number[] = [];
-    const mockCoprocessor = {
+    const mockCoprocessor = createMockCoprocessor({
       async handleEvmRevert(newBlockNumber: number) {
         revertedBlockNumbers.push(newBlockNumber);
       },
-    };
+    });
 
-    setActiveMockCoprocessor(mockCoprocessor as unknown as MockCoprocessor);
+    setActiveMockCoprocessor(mockCoprocessor);
 
     try {
       await fhevmEnvironment.handleEvmRevert(27);
