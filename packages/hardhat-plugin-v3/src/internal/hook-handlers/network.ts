@@ -314,32 +314,28 @@ async function handleRelayerMetadataRequest<
 async function handleRelayerV1UserDecryptRequest<
   ChainTypeT extends ChainType | string,
 >(
-  context: HookContext,
-  networkConnection: NetworkConnection<ChainTypeT>,
+  _context: HookContext,
+  _networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: OnRequestNext<ChainTypeT>,
+  _next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   const payload = parseRelayerV1UserDecryptPayload(
     getSingleRequestParam(jsonRpcRequest),
   );
   if (payload === undefined) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
+    throw new HardhatFhevmError(
+      `Invalid payload for RPC method '${jsonRpcRequest.method}'`,
     );
   }
 
   const fhevmApi = getFhevmApiOrUndefined();
   if (fhevmApi === undefined) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${jsonRpcRequest.method}': fhevm API is not initialized`,
     );
   }
+
+  await assertRelayerAclMetadataOrThrow(jsonRpcRequest.method);
 
   const decryptedResults = await fhevmApi.userDecrypt(
     {
@@ -375,32 +371,28 @@ async function handleRelayerV1UserDecryptRequest<
 async function handleRelayerV1PublicDecryptRequest<
   ChainTypeT extends ChainType | string,
 >(
-  context: HookContext,
-  networkConnection: NetworkConnection<ChainTypeT>,
+  _context: HookContext,
+  _networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: OnRequestNext<ChainTypeT>,
+  _next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
   const payload = parseRelayerV1PublicDecryptPayload(
     getSingleRequestParam(jsonRpcRequest),
   );
   if (payload === undefined) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
+    throw new HardhatFhevmError(
+      `Invalid payload for RPC method '${jsonRpcRequest.method}'`,
     );
   }
 
   const fhevmApi = getFhevmApiOrUndefined();
   if (fhevmApi === undefined) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${jsonRpcRequest.method}': fhevm API is not initialized`,
     );
   }
+
+  await assertRelayerAclMetadataOrThrow(jsonRpcRequest.method);
 
   const decryptedValues = await fhevmApi.publicDecrypt(payload.ciphertextHandles);
   const normalizedDecryptedValues = decryptedValues.map((decryptedValue) =>
@@ -520,6 +512,31 @@ function getRelayerMetadataMethodOrUndefined():
   }
 
   return async () => method.call(runtimeEnvironment);
+}
+
+async function assertRelayerAclMetadataOrThrow(
+  rpcMethod: string,
+): Promise<void> {
+  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
+  if (relayerMetadataMethod === undefined) {
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': relayer metadata method is unavailable`,
+    );
+  }
+
+  const relayerMetadata = await relayerMetadataMethod();
+  if (isRecord(relayerMetadata) === false) {
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': relayer metadata payload is invalid`,
+    );
+  }
+
+  const aclAddress = relayerMetadata["ACLAddress"];
+  if (typeof aclAddress !== "string") {
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': relayer metadata ACLAddress is missing`,
+    );
+  }
 }
 
 function parseRelayerV1InputProofPayload(

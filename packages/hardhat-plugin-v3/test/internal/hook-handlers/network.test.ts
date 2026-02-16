@@ -861,6 +861,121 @@ describe("network hook handlers", () => {
     });
   });
 
+  it("throws for fhevm_relayer_v1_user_decrypt requests with invalid payloads", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi(),
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              unexpected: true,
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected invalid user decrypt payload to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Invalid payload for RPC method '${relayer.RELAYER_V1_USER_DECRYPT}'`,
+        );
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_user_decrypt requests when fhevm API is uninitialized", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = undefined;
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [createUserDecryptPayload()],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected uninitialized fhevm API to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.RELAYER_V1_USER_DECRYPT}': fhevm API is not initialized`,
+        );
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_user_decrypt requests when relayer metadata method is unavailable", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+    const fhevmApi = createMockFhevmApi();
+
+    Object.defineProperty(fhevmApi, "getRelayerMetadata", {
+      value: undefined,
+    });
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: fhevmApi,
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [createUserDecryptPayload()],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected missing relayer metadata method to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.RELAYER_V1_USER_DECRYPT}': relayer metadata method is unavailable`,
+        );
+        return true;
+      },
+    );
+  });
+
   it("intercepts fhevm_relayer_v1_public_decrypt requests", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
@@ -910,6 +1025,133 @@ describe("network hook handlers", () => {
         signatures: [],
       },
     });
+  });
+
+  it("throws for fhevm_relayer_v1_public_decrypt requests with invalid payloads", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi(),
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              ciphertextHandles: "not-an-array",
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected invalid public decrypt payload to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Invalid payload for RPC method '${relayer.RELAYER_V1_PUBLIC_DECRYPT}'`,
+        );
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_public_decrypt requests when fhevm API is uninitialized", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = undefined;
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [createPublicDecryptPayload()],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected uninitialized fhevm API to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.RELAYER_V1_PUBLIC_DECRYPT}': fhevm API is not initialized`,
+        );
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_public_decrypt requests when relayer metadata ACLAddress is missing", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
+    const fhevmApi = createMockFhevmApi({
+      async publicDecrypt() {
+        return [];
+      },
+    });
+
+    Object.defineProperty(fhevmApi, "getRelayerMetadata", {
+      value: async () => ({
+        version: "0.0.0",
+        chainId: 31337,
+        gatewayChainId: 31337,
+        CoprocessorAddress: "0x0000000000000000000000000000000000000000",
+        KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
+        InputVerifierAddress: "0x0000000000000000000000000000000000000000",
+        relayerSignerAddress: "0x0000000000000000000000000000000000000000",
+      }),
+    });
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: fhevmApi,
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [createPublicDecryptPayload()],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected missing ACLAddress metadata to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.RELAYER_V1_PUBLIC_DECRYPT}': relayer metadata ACLAddress is missing`,
+        );
+        return true;
+      },
+    );
   });
 
   it("serializes numeric decrypt outputs as even-length hex", async () => {
@@ -1483,6 +1725,49 @@ function createJsonRpcRequest(method: string = "eth_blockNumber"): JsonRpcReques
     id: 1,
     method,
     params: [],
+  };
+}
+
+function createUserDecryptPayload(): {
+  readonly handleContractPairs: readonly {
+    readonly handle: string;
+    readonly contractAddress: string;
+  }[];
+  readonly requestValidity: {
+    readonly startTimestamp: string;
+    readonly durationDays: string;
+  };
+  readonly contractsChainId: string;
+  readonly contractAddresses: readonly string[];
+  readonly userAddress: string;
+  readonly signature: string;
+  readonly publicKey: string;
+  readonly extraData: string;
+} {
+  return {
+    handleContractPairs: [
+      { handle: "0x1111", contractAddress: "0x2222" },
+    ],
+    requestValidity: {
+      startTimestamp: "10",
+      durationDays: "1",
+    },
+    contractsChainId: "31337",
+    contractAddresses: ["0x2222"],
+    userAddress: "0x3333",
+    signature: "0x4444",
+    publicKey: "0x5555",
+    extraData: "0x",
+  };
+}
+
+function createPublicDecryptPayload(): {
+  readonly ciphertextHandles: readonly string[];
+  readonly extraData: string;
+} {
+  return {
+    ciphertextHandles: ["0x1111"],
+    extraData: "0x",
   };
 }
 
