@@ -438,7 +438,7 @@ async function handleRelayerV1InputProofRequest<
     );
   }
 
-  await assertRelayerInputProofAclAddress(context, payload);
+  await assertRelayerInputProofAclAddress(payload);
 
   const response = await computeAndPersistInputProof(
     activeMockCoprocessor,
@@ -551,7 +551,6 @@ function parseRelayerV1InputProofPayload(
 }
 
 async function assertRelayerInputProofAclAddress(
-  context: HookContext,
   payload: RelayerV1InputProofPayload,
 ): Promise<void> {
   const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
