@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 
-import { FhevmType, relayer, type MockCoprocessor } from "@fhevm/mock-utils";
+import { FhevmType, MockCoprocessor, relayer } from "@fhevm/mock-utils";
 import { AbiCoder } from "ethers";
 import type { HookContext, NetworkHooks } from "hardhat/types/hooks";
 import type {
@@ -1659,20 +1659,23 @@ type MockCoprocessorMethods = Pick<
 function createMockCoprocessor(
   overrides: Partial<MockCoprocessorMethods>,
 ): MockCoprocessor {
-  const defaults: MockCoprocessorMethods = {
-    async computeCoprocessorSignatures() {
-      throw new Error("Mock coprocessor signature computation was not configured");
-    },
-    async insertHandleBytes32() {},
-    async queryHandlesBytes32AsHex() {
-      return [];
-    },
-  };
+  const mockCoprocessor = new MockCoprocessor();
 
-  return {
-    ...defaults,
-    ...overrides,
-  } as unknown as MockCoprocessor;
+  mockCoprocessor.computeCoprocessorSignatures =
+    overrides["computeCoprocessorSignatures"] ??
+    (async () => {
+      throw new Error("Mock coprocessor signature computation was not configured");
+    });
+  mockCoprocessor.insertHandleBytes32 =
+    overrides["insertHandleBytes32"] ??
+    (async () => {});
+  mockCoprocessor.queryHandlesBytes32AsHex =
+    overrides["queryHandlesBytes32AsHex"] ??
+    (async () => {
+      return [];
+    });
+
+  return mockCoprocessor;
 }
 
 async function getNetworkHookHandlers(): Promise<{
