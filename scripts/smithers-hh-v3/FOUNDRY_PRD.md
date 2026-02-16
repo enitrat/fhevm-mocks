@@ -204,15 +204,19 @@ The FHEVM library calls external contracts through well-defined Solidity interfa
 - Store plaintext values behind `bytes32` handles
 - Execute FHE operations as cleartext arithmetic
 - Track ACL permissions in mappings
-- Accept any input proofs (skip cryptographic verification)
+- Use real `InputVerifier.sol` with mock signer keys for input proof verification (matches Hardhat behavior)
 
-**VERIFIED:** The Hardhat mock's `verifyInput` (`CoprocessorEventsHandler.ts:558-594`) does NOT verify
-cryptographic proofs on-chain. It only checks that the handle was previously registered in the mock DB
-(via the `encrypt()` → relayer flow). Real EIP-712 signature verification happens client-side in
-TypeScript (`MockRelayerEncryptedInput.ts:302-309`), not in the on-chain event handler.
-For Foundry: the mock `verifyInput` should check that the handle was previously registered via
-a test helper (e.g. `encryptUint64()`), and skip all proof parsing. The `inputProof` bytes parameter
-is effectively ignored — same as Hardhat.
+> **CORRECTION (from deeper investigation):** The Hardhat test environment deploys the REAL
+> `InputVerifier.sol` contract, initialized with mock coprocessor signer addresses. The on-chain
+> `InputVerifier.verifyInput()` does FULL EIP-712 signature verification (ECDSA recovery + threshold check).
+> Fake proofs with invalid signatures are rejected with `SignaturesVerificationFailed`.
+>
+> The TypeScript `CoprocessorEventsHandler.verifyInput()` (line 558-594) is a SECONDARY post-transaction
+> check, not the primary verification. The primary check is the real Solidity InputVerifier contract.
+>
+> For Foundry: deploy the real `InputVerifier.sol` with known mock signer private keys. Use Foundry's
+> `vm.sign(privateKey, digest)` in test helpers to produce valid EIP-712 signatures. No FFI needed —
+> `vm.sign()` produces real ECDSA signatures natively.
 
 **Contracts under test require zero modifications.** They call `FHE.add(a, b)` which calls the coprocessor, which is our mock — transparently.
 
@@ -227,20 +231,20 @@ is effectively ignored — same as Hardhat.
                        │ inherits
 ┌──────────────────────▼──────────────────────┐
 │           FhevmTest (Base Contract)         │
-│  - setUp(): deploys 3 mock contracts        │
+│  - setUp(): deploys mock + real contracts   │
 │  - encrypt(value, type): create handle      │
 │  - decrypt(handle): retrieve plaintext      │
 │  - assertDecryptedEq(handle, expected)      │
 └──────────────────────┬──────────────────────┘
                        │ deploys + configures
-         ┌─────────────┼─────────────┐
-         ▼             ▼             ▼
-┌──────────────┐ ┌──────────┐ ┌──────────────┐
-│ MockExecutor │ │ MockACL  │ │ MockKMS      │
-│ 28 FHE ops   │ │ perms    │ │ accepts all  │
-│ as cleartext │ │ tracking │ │ signatures   │
-│ arithmetic   │ │          │ │              │
-└──────────────┘ └──────────┘ └──────────────┘
+     ┌─────────┬───────┼───────┬──────────┐
+     ▼         ▼       ▼       ▼          ▼
+┌─────────┐ ┌─────┐ ┌──────────────┐ ┌─────────┐
+│ Mock    │ │Mock │ │ REAL         │ │ Mock    │
+│Executor │ │ACL  │ │InputVerifier │ │ KMS     │
+│ 28 ops  │ │perms│ │ EIP-712 sig  │ │ accepts │
+│cleartext│ │track│ │ verification │ │ all     │
+└─────────┘ └─────┘ └──────────────┘ └─────────┘
 ```
 
 ### 3.3 MockFHEVMExecutor
@@ -316,9 +320,40 @@ contract MockACL is IACL {
 }
 ```
 
-### 3.5 MockKMSVerifier
+### 3.5 Real InputVerifier with Mock Signers
 
-For testing purposes, accepts all signature verifications:
+Instead of mocking the InputVerifier, we deploy the **real `InputVerifier.sol`** from `host-contracts/`
+and initialize it with known mock signer keys. This gives us real EIP-712 signature verification
+in tests — fake proofs are rejected, matching production behavior.
+
+The test helper uses Foundry's `vm.sign()` to produce valid ECDSA signatures with the mock private key.
+No FFI needed.
+
+```solidity
+// In FhevmTest setUp:
+InputVerifier inputVerifier = new InputVerifier();
+inputVerifier.initializeFromEmptyProxy(
+    address(inputVerifier),    // verifyingContractSource
+    uint64(block.chainid),     // chainIDSource
+    _toArray(MOCK_SIGNER),     // initialSigners (known address from MOCK_SIGNER_PK)
+    1                          // threshold = 1
+);
+// vm.etch at expected address
+```
+
+```solidity
+// In encryptUint64() helper:
+// 1. Build CiphertextVerification struct
+// 2. Compute EIP-712 digest (same as InputVerifier._hashEIP712InputVerification)
+// 3. (v, r, s) = vm.sign(MOCK_SIGNER_PK, digest)  ← real ECDSA, no FFI
+// 4. Assemble inputProof = numHandles + numSigners + handles + signature + extraData
+// 5. On-chain InputVerifier.verifyInput() will verify and accept ✅
+```
+
+### 3.6 MockKMSVerifier
+
+For **decryption** verification, we use a simplified mock (KMS decryption is a separate flow
+from input verification, and testing real KMS multi-sig adds complexity without proportional value):
 
 ```solidity
 contract MockKMSVerifier is IKMSVerifier {
@@ -342,39 +377,72 @@ contract MockKMSVerifier is IKMSVerifier {
 }
 ```
 
-### 3.6 FhevmTest Base Contract
+### 3.7 FhevmTest Base Contract
 
 The developer-facing API:
 
 ```solidity
 import {Test} from "forge-std/Test.sol";
+import {InputVerifier} from "@fhevm/host-contracts/InputVerifier.sol";
 
 abstract contract FhevmTest is Test {
     MockFHEVMExecutor internal _mockExecutor;
     MockACL internal _mockACL;
+    InputVerifier internal _inputVerifier;  // REAL contract
     MockKMSVerifier internal _mockKMS;
 
+    // Mock signer — known private key for generating valid EIP-712 signatures
+    uint256 constant MOCK_SIGNER_PK = 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80;
+    address internal MOCK_SIGNER = vm.addr(MOCK_SIGNER_PK);
+
     // Known addresses for chainId 31337
-    // TODO: do we need this to be configurable? How does it work in Foundry system?
     address constant EXECUTOR_ADDR = 0xe3a9105a3a932253A70F126eb1E3b589C643dD24;
     address constant ACL_ADDR = 0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D;
     address constant KMS_ADDR = 0x901F8942346f7AB3a01F6D7613119Bca447Bb030;
+    address constant INPUT_VERIFIER_ADDR = /* from ZamaConfig */;
 
     function setUp() public virtual {
+        // Deploy mock contracts
         _mockExecutor = new MockFHEVMExecutor();
         _mockACL = new MockACL();
         _mockKMS = new MockKMSVerifier();
 
+        // Deploy REAL InputVerifier with mock signer
+        _inputVerifier = new InputVerifier();
+        _inputVerifier.initializeFromEmptyProxy(
+            address(_inputVerifier),
+            uint64(block.chainid),
+            _toArray(MOCK_SIGNER),
+            1 // threshold
+        );
+
+        // Place contracts at expected addresses
         vm.etch(EXECUTOR_ADDR, address(_mockExecutor).code);
         vm.etch(ACL_ADDR, address(_mockACL).code);
         vm.etch(KMS_ADDR, address(_mockKMS).code);
-
-        // Copy storage state to etched addresses if needed
+        vm.etch(INPUT_VERIFIER_ADDR, address(_inputVerifier).code);
+        // Note: vm.etch copies bytecode only — storage must be handled separately
     }
 
-    /// @dev Create an encrypted handle from a plaintext value
-    function encryptUint64(uint64 value) internal returns (euint64) {
-        // Call trivialEncrypt on the mock executor
+    /// @dev Create an encrypted handle + valid input proof from a plaintext value
+    function encryptUint64(uint64 value) internal returns (euint64 handle, bytes memory inputProof) {
+        // 1. Generate handle (matches production handle format)
+        bytes32 h = _computeHandle(value, FheType.Uint64);
+
+        // 2. Store plaintext in mock executor
+        _mockExecutor.registerPlaintext(h, uint256(value));
+
+        // 3. Build EIP-712 digest matching InputVerifier's expected format
+        bytes32 digest = _computeInputVerificationDigest(h);
+
+        // 4. Sign with mock signer key — produces real ECDSA signature
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(MOCK_SIGNER_PK, digest);
+        bytes memory signature = abi.encodePacked(r, s, v);
+
+        // 5. Assemble inputProof in the format InputVerifier.verifyInput() expects
+        inputProof = _assembleInputProof(h, signature);
+
+        return (euint64.wrap(h), inputProof);
     }
 
     /// @dev Retrieve the plaintext behind an encrypted handle
