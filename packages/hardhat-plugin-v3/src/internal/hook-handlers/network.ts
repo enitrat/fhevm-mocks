@@ -646,6 +646,8 @@ async function mutateEthSendTransactionErrorMessage(
     return;
   }
 
+  // Keep mutating the thrown error object for v2 parity so upstream Hardhat
+  // surfaces the parsed FHEVM message without wrapping a new error.
   error["message"] = parsedErrorMessage;
 }
 
