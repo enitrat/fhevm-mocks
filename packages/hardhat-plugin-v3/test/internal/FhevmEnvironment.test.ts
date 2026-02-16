@@ -1,19 +1,31 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { MockCoprocessor } from "@fhevm/mock-utils";
+import type { MinimalProvider, MockCoprocessor } from "@fhevm/mock-utils";
 import { FhevmType } from "@fhevm/mock-utils";
-import { getAddress } from "ethers";
+import { AbiCoder, getAddress, zeroPadValue } from "ethers";
 import type { TransactionReceipt } from "ethers";
 import { FhevmEnvironment } from "../../src/internal/FhevmEnvironment.ts";
 import { setActiveMockCoprocessor } from "../../src/internal/mock-coprocessor-context.ts";
-import { clearLatestProvider } from "../../src/internal/provider-context.ts";
+import {
+  clearLatestProvider,
+  setLatestProvider,
+} from "../../src/internal/provider-context.ts";
 import { isRecord } from "../../src/internal/type-guards.ts";
 import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 const SAMPLE_EUINT32_HANDLE =
   "0x1e1833da4594d39716eafa184c12b768f44035ac1aff0000000000007a690400";
+const COPROCESSOR_CONFIG_STORAGE_LOCATION =
+  0x9e7b61f58c47dc699ac88507c4f5bb9f121c03808c5676a8078fe583e4649700n;
+const MOCK_ACL_ADDRESS = getAddress("0x00000000000000000000000000000000000000a1");
+const MOCK_COPROCESSOR_ADDRESS = getAddress(
+  "0x00000000000000000000000000000000000000a2",
+);
+const MOCK_KMS_VERIFIER_ADDRESS = getAddress(
+  "0x00000000000000000000000000000000000000a3",
+);
 
 type EncryptedInputBuilder = {
   readonly add8: (value: unknown) => EncryptedInputBuilder;
@@ -63,6 +75,51 @@ function assertEncryptedInputBuilder(value: unknown): asserts value is Encrypted
 function withFhevmType(handleBytes32: string, fhevmType: FhevmType): string {
   const fhevmTypeHex = fhevmType.toString(16).padStart(2, "0");
   return `${handleBytes32.slice(0, 62)}${fhevmTypeHex}${handleBytes32.slice(64)}`;
+}
+
+function createAclAllowingProvider(): MinimalProvider {
+  const abiCoder = AbiCoder.defaultAbiCoder();
+
+  return {
+    async request(requestArguments) {
+      const method = requestArguments["method"];
+
+      if (method === "eth_chainId") {
+        return "0x7a69";
+      }
+
+      if (method === "eth_getStorageAt") {
+        const params = requestArguments["params"];
+        if (Array.isArray(params) === false) {
+          throw new Error("Expected eth_getStorageAt params");
+        }
+
+        const storageLocation = params[1];
+        if (typeof storageLocation !== "string") {
+          throw new Error("Expected storage location parameter");
+        }
+
+        const slotIndex = BigInt(storageLocation);
+        if (slotIndex === COPROCESSOR_CONFIG_STORAGE_LOCATION) {
+          return zeroPadValue(MOCK_ACL_ADDRESS, 32);
+        }
+        if (slotIndex === COPROCESSOR_CONFIG_STORAGE_LOCATION + 1n) {
+          return zeroPadValue(MOCK_COPROCESSOR_ADDRESS, 32);
+        }
+        if (slotIndex === COPROCESSOR_CONFIG_STORAGE_LOCATION + 2n) {
+          return zeroPadValue(MOCK_KMS_VERIFIER_ADDRESS, 32);
+        }
+
+        return zeroPadValue(ZERO_ADDRESS, 32);
+      }
+
+      if (method === "eth_call") {
+        return abiCoder.encode(["bool"], [true]);
+      }
+
+      throw new Error(`Unexpected RPC method '${method}'`);
+    },
+  };
 }
 
 describe("FhevmEnvironment", () => {
@@ -148,6 +205,7 @@ describe("FhevmEnvironment", () => {
 
   it("decrypts euint, ebool, and eaddress values with an active mock coprocessor", async () => {
     setActiveMockCoprocessor(undefined);
+    clearLatestProvider();
 
     const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
     const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
@@ -159,6 +217,8 @@ describe("FhevmEnvironment", () => {
       FhevmType.eaddress,
     );
     const expectedAddress = getAddress("0x0000000000000000000000000000000000001234");
+    const contractAddress = getAddress("0x0000000000000000000000000000000000004321");
+    const userAddress = getAddress("0x0000000000000000000000000000000000005678");
     const clearTextByHandle: Record<string, string> = {
       [SAMPLE_EUINT32_HANDLE]: "0x7b",
       [eboolHandle]: "0x01",
@@ -171,6 +231,7 @@ describe("FhevmEnvironment", () => {
     };
 
     setActiveMockCoprocessor(mockCoprocessor as unknown as MockCoprocessor);
+    setLatestProvider(createAclAllowingProvider());
 
     try {
       assert.equal(
@@ -183,8 +244,8 @@ describe("FhevmEnvironment", () => {
         await fhevmApi.userDecryptEuint(
           FhevmType.euint32,
           SAMPLE_EUINT32_HANDLE,
-          ZERO_ADDRESS,
-          ZERO_ADDRESS,
+          contractAddress,
+          userAddress,
         ),
         123n,
       );
@@ -225,6 +286,36 @@ describe("FhevmEnvironment", () => {
           [eboolHandle]: true,
           [eaddressHandle]: expectedAddress,
         },
+      );
+    } finally {
+      setActiveMockCoprocessor(undefined);
+      clearLatestProvider();
+    }
+  });
+
+  it("rejects userDecryptEuint when user address is invalid", async () => {
+    setActiveMockCoprocessor(undefined);
+
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+    const fhevmApi = fhevmEnvironment.externalFhevmApi;
+    const mockCoprocessor = {
+      async queryHandlesBytes32AsHex(_handles: readonly string[]) {
+        return ["0x01"];
+      },
+    };
+
+    setActiveMockCoprocessor(mockCoprocessor as unknown as MockCoprocessor);
+
+    try {
+      await assert.rejects(
+        fhevmApi.userDecryptEuint(
+          FhevmType.euint32,
+          SAMPLE_EUINT32_HANDLE,
+          getAddress("0x0000000000000000000000000000000000001234"),
+          "not-an-address",
+        ),
+        /Invalid user address/,
       );
     } finally {
       setActiveMockCoprocessor(undefined);

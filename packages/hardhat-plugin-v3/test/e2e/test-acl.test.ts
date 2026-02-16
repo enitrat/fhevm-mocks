@@ -36,6 +36,7 @@ describe("e2e TestACL", () => {
         const alice = await getRequiredFirstSigner(networkConnection);
         const coprocessor = getRequiredActiveMockCoprocessor();
         const bob = await getRequiredSignerAtIndex(networkConnection, 1);
+        const charlie = await getRequiredSignerAtIndex(networkConnection, 2);
 
         const contractFactory = await networkConnection["ethers"].getContractFactory<
           [],
@@ -130,6 +131,15 @@ describe("e2e TestACL", () => {
           encryptedCountAfterBobIncrement,
           contractAddress,
           bob,
+        );
+        await assert.rejects(
+          networkConnection["fhevm"].userDecryptEuint(
+            FhevmType.euint32,
+            encryptedCountAfterBobIncrement,
+            contractAddress,
+            charlie,
+          ),
+          /User decrypt ACL check failed|not authorized to user decrypt/,
         );
 
         assert.equal(clearCountAfterAliceIncrementFromCoprocessor, 1n);

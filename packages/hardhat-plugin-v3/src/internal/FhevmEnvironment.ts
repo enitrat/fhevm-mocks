@@ -5,13 +5,19 @@ import {
   FhevmHandle,
   FhevmType,
   FhevmDBMap,
+  getFhevmTypeInfo,
   getCoprocessorConfig as readCoprocessorConfig,
   MockCoprocessor,
+  MockFhevmInstance,
   MockRelayerEncryptedInput,
   minimalProviderSend,
   relayer,
 } from "@fhevm/mock-utils";
-import type { CoprocessorConfig, MinimalProvider } from "@fhevm/mock-utils";
+import type {
+  CoprocessorConfig,
+  FhevmTypeEuint,
+  MinimalProvider,
+} from "@fhevm/mock-utils";
 import {
   BrowserProvider,
   Contract,
@@ -27,6 +33,7 @@ import type {
   FhevmScalar,
   HardhatFhevmRuntimeDebugger,
   HardhatFhevmRuntimeEnvironment,
+  HardhatFhevmUserContext,
   HardhatFhevmUserDecryptHandleContractPair,
   HardhatFhevmUserDecryptRequest,
 } from "../types.js";
@@ -246,6 +253,92 @@ function normalizeHandleBytes32Hex(handle: string | Uint8Array): string {
   }
 
   return handleBytes32Hex;
+}
+
+function normalizeContractAddress(contractAddress: string): string {
+  if (isAddress(contractAddress) === false) {
+    throw new HardhatFhevmError(
+      `Invalid contract address '${contractAddress}'`,
+    );
+  }
+
+  return getAddress(contractAddress);
+}
+
+async function normalizeUserAddress(
+  user: HardhatFhevmUserContext,
+): Promise<string> {
+  if (typeof user === "string") {
+    if (isAddress(user) === false) {
+      throw new HardhatFhevmError(`Invalid user address '${user}'`);
+    }
+
+    return getAddress(user);
+  }
+
+  return getAddress(await user.getAddress());
+}
+
+function assertEuintHandleType(
+  fhevmType: FhevmTypeEuint,
+  handleBytes32Hex: string,
+): void {
+  const actualType = FhevmHandle.fromBytes32Hex(handleBytes32Hex)["fhevmType"];
+  if (actualType === fhevmType) {
+    return;
+  }
+
+  const expectedTypeName = getFhevmTypeInfo(fhevmType)["name"];
+  const actualTypeName = getFhevmTypeInfo(actualType)["name"];
+  throw new HardhatFhevmError(
+    `Unexpected encrypted handle type for '${handleBytes32Hex}', expected ${expectedTypeName} but got ${actualTypeName}`,
+  );
+}
+
+async function assertMockUserDecryptAclPermissions(
+  contractAddress: string,
+  handleBytes32Hex: string,
+  userAddress: string,
+): Promise<void> {
+  if (getActiveMockCoprocessor() === undefined) {
+    return;
+  }
+
+  await withProviderConnection(async (provider) => {
+    const coprocessorConfig = await readCoprocessorConfig(
+      provider,
+      contractAddress,
+    );
+    if (isCoprocessorUninitialized(coprocessorConfig)) {
+      throw new HardhatFhevmError(
+        createCoprocessorInitializationErrorMessage(contractAddress),
+      );
+    }
+
+    const readonlyProvider = new BrowserProvider(
+      toFhevmEip1193Provider(provider),
+    );
+
+    try {
+      await MockFhevmInstance.verifyUserACLPermissions(
+        readonlyProvider,
+        getAddress(coprocessorConfig["ACLAddress"]),
+        [
+          {
+            handle: handleBytes32Hex,
+            contractAddress,
+          },
+        ],
+        userAddress,
+      );
+    } catch (error) {
+      const parentError = error instanceof Error ? error : undefined;
+      throw new HardhatFhevmError(
+        `User decrypt ACL check failed for handle '${handleBytes32Hex}'`,
+        parentError,
+      );
+    }
+  });
 }
 
 function createRelayerInputProofProvider(
@@ -748,16 +841,40 @@ export class FhevmEnvironment {
         return decryptedValue;
       },
       async userDecryptEuint(
-        _fhevmType,
+        fhevmType,
         handleBytes32: string,
         contractAddress: string,
+        user,
+        _options,
       ) {
         const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
-        const clearTextHex = await queryHandleClearTextHex(
+        assertEuintHandleType(fhevmType, normalizedHandleBytes32);
+
+        const normalizedContractAddress = normalizeContractAddress(
           contractAddress,
+        );
+        const normalizedUserAddress = await normalizeUserAddress(user);
+        await assertMockUserDecryptAclPermissions(
+          normalizedContractAddress,
+          normalizedHandleBytes32,
+          normalizedUserAddress,
+        );
+
+        const clearTextHex = await queryHandleClearTextHex(
+          normalizedContractAddress,
           normalizedHandleBytes32,
         );
-        return BigInt(clearTextHex);
+        const decryptedValue = toPublicDecryptScalar(
+          normalizedHandleBytes32,
+          clearTextHex,
+        );
+        if (typeof decryptedValue !== "bigint") {
+          throw new HardhatFhevmError(
+            `Unexpected decrypted value type for handle '${handleBytes32}', expected bigint`,
+          );
+        }
+
+        return decryptedValue;
       },
       async publicDecryptEuint(
         _fhevmType,
