@@ -19,7 +19,6 @@ import {
 } from "@fhevm/mock-utils";
 import type {
   CoprocessorConfig,
-  FhevmTypeEuint,
   MinimalProvider,
 } from "@fhevm/mock-utils";
 import {
@@ -291,13 +290,6 @@ async function normalizeUserAddress(
   return getAddress(await user.getAddress());
 }
 
-function assertEuintHandleType(
-  fhevmType: FhevmTypeEuint,
-  handleBytes32Hex: string,
-): void {
-  assertHandleType(fhevmType, handleBytes32Hex);
-}
-
 function assertUserDecryptContractAddressListed(
   contractAddress: string,
   contractAddresses: ReadonlySet<string>,
@@ -356,6 +348,69 @@ async function assertMockUserDecryptAclPermissions(
       );
     }
   });
+}
+
+async function decryptSingleUserHandle(
+  fhevmType: FhevmType,
+  handleBytes32: string,
+  contractAddress: string,
+  user: HardhatFhevmUserContext,
+): Promise<FhevmScalar> {
+  const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
+  assertHandleType(fhevmType, normalizedHandleBytes32);
+
+  const normalizedContractAddress = normalizeContractAddress(contractAddress);
+  const normalizedUserAddress = await normalizeUserAddress(user);
+  await assertMockUserDecryptAclPermissions(
+    normalizedContractAddress,
+    normalizedHandleBytes32,
+    normalizedUserAddress,
+  );
+
+  const clearTextHex = await queryHandleClearTextHex(
+    normalizedContractAddress,
+    normalizedHandleBytes32,
+  );
+  return toPublicDecryptScalar(normalizedHandleBytes32, clearTextHex);
+}
+
+function requireBooleanScalar(
+  decryptedValue: FhevmScalar,
+  handleBytes32: string,
+): boolean {
+  if (typeof decryptedValue === "boolean") {
+    return decryptedValue;
+  }
+
+  throw new HardhatFhevmError(
+    `Unexpected decrypted value type for handle '${handleBytes32}', expected boolean`,
+  );
+}
+
+function requireBigintScalar(
+  decryptedValue: FhevmScalar,
+  handleBytes32: string,
+): bigint {
+  if (typeof decryptedValue === "bigint") {
+    return decryptedValue;
+  }
+
+  throw new HardhatFhevmError(
+    `Unexpected decrypted value type for handle '${handleBytes32}', expected bigint`,
+  );
+}
+
+function requireStringScalar(
+  decryptedValue: FhevmScalar,
+  handleBytes32: string,
+): string {
+  if (typeof decryptedValue === "string") {
+    return decryptedValue;
+  }
+
+  throw new HardhatFhevmError(
+    `Unexpected decrypted value type for handle '${handleBytes32}', expected string`,
+  );
 }
 
 function createRelayerInputProofProvider(
@@ -964,42 +1019,17 @@ export class FhevmEnvironment {
         user,
         _options,
       ) {
-        const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
-        assertHandleType(FhevmType.ebool, normalizedHandleBytes32);
-        const normalizedContractAddress = normalizeContractAddress(
+        const decryptedValue = await decryptSingleUserHandle(
+          FhevmType.ebool,
+          handleBytes32,
           contractAddress,
+          user,
         );
-        const normalizedUserAddress = await normalizeUserAddress(user);
-        await assertMockUserDecryptAclPermissions(
-          normalizedContractAddress,
-          normalizedHandleBytes32,
-          normalizedUserAddress,
-        );
-        const clearTextHex = await queryHandleClearTextHex(
-          normalizedContractAddress,
-          normalizedHandleBytes32,
-        );
-        const decryptedValue = toPublicDecryptScalar(
-          normalizedHandleBytes32,
-          clearTextHex,
-        );
-        if (typeof decryptedValue !== "boolean") {
-          throw new HardhatFhevmError(
-            `Unexpected decrypted value type for handle '${handleBytes32}', expected boolean`,
-          );
-        }
-
-        return decryptedValue;
+        return requireBooleanScalar(decryptedValue, handleBytes32);
       },
       async publicDecryptEbool(handleBytes32: string) {
         const decryptedValue = await decryptSinglePublicHandle(handleBytes32);
-        if (typeof decryptedValue !== "boolean") {
-          throw new HardhatFhevmError(
-            `Unexpected decrypted value type for handle '${handleBytes32}', expected boolean`,
-          );
-        }
-
-        return decryptedValue;
+        return requireBooleanScalar(decryptedValue, handleBytes32);
       },
       async userDecryptEuint(
         fhevmType,
@@ -1008,47 +1038,20 @@ export class FhevmEnvironment {
         user,
         _options,
       ) {
-        const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
-        assertEuintHandleType(fhevmType, normalizedHandleBytes32);
-
-        const normalizedContractAddress = normalizeContractAddress(
+        const decryptedValue = await decryptSingleUserHandle(
+          fhevmType,
+          handleBytes32,
           contractAddress,
+          user,
         );
-        const normalizedUserAddress = await normalizeUserAddress(user);
-        await assertMockUserDecryptAclPermissions(
-          normalizedContractAddress,
-          normalizedHandleBytes32,
-          normalizedUserAddress,
-        );
-
-        const clearTextHex = await queryHandleClearTextHex(
-          normalizedContractAddress,
-          normalizedHandleBytes32,
-        );
-        const decryptedValue = toPublicDecryptScalar(
-          normalizedHandleBytes32,
-          clearTextHex,
-        );
-        if (typeof decryptedValue !== "bigint") {
-          throw new HardhatFhevmError(
-            `Unexpected decrypted value type for handle '${handleBytes32}', expected bigint`,
-          );
-        }
-
-        return decryptedValue;
+        return requireBigintScalar(decryptedValue, handleBytes32);
       },
       async publicDecryptEuint(
         _fhevmType,
         handleBytes32: string,
       ) {
         const decryptedValue = await decryptSinglePublicHandle(handleBytes32);
-        if (typeof decryptedValue !== "bigint") {
-          throw new HardhatFhevmError(
-            `Unexpected decrypted value type for handle '${handleBytes32}', expected bigint`,
-          );
-        }
-
-        return decryptedValue;
+        return requireBigintScalar(decryptedValue, handleBytes32);
       },
       async userDecryptEaddress(
         handleBytes32: string,
@@ -1056,42 +1059,17 @@ export class FhevmEnvironment {
         user,
         _options,
       ) {
-        const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
-        assertHandleType(FhevmType.eaddress, normalizedHandleBytes32);
-        const normalizedContractAddress = normalizeContractAddress(
+        const decryptedValue = await decryptSingleUserHandle(
+          FhevmType.eaddress,
+          handleBytes32,
           contractAddress,
+          user,
         );
-        const normalizedUserAddress = await normalizeUserAddress(user);
-        await assertMockUserDecryptAclPermissions(
-          normalizedContractAddress,
-          normalizedHandleBytes32,
-          normalizedUserAddress,
-        );
-        const clearTextHex = await queryHandleClearTextHex(
-          normalizedContractAddress,
-          normalizedHandleBytes32,
-        );
-        const decryptedValue = toPublicDecryptScalar(
-          normalizedHandleBytes32,
-          clearTextHex,
-        );
-        if (typeof decryptedValue !== "string") {
-          throw new HardhatFhevmError(
-            `Unexpected decrypted value type for handle '${handleBytes32}', expected string`,
-          );
-        }
-
-        return decryptedValue;
+        return requireStringScalar(decryptedValue, handleBytes32);
       },
       async publicDecryptEaddress(handleBytes32: string) {
         const decryptedValue = await decryptSinglePublicHandle(handleBytes32);
-        if (typeof decryptedValue !== "string") {
-          throw new HardhatFhevmError(
-            `Unexpected decrypted value type for handle '${handleBytes32}', expected string`,
-          );
-        }
-
-        return decryptedValue;
+        return requireStringScalar(decryptedValue, handleBytes32);
       },
     };
 
