@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { describe, it } from "node:test";
 
 import type { MinimalProvider } from "@fhevm/mock-utils";
@@ -15,6 +18,8 @@ import { isRecord } from "../../src/internal/type-guards.ts";
 import { createHardhatRuntimeEnvironment } from "./hook-handlers/fixtures.ts";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const ZERO_HASH =
+  "0x0000000000000000000000000000000000000000000000000000000000000000";
 const SAMPLE_EUINT32_HANDLE =
   "0x1e1833da4594d39716eafa184c12b768f44035ac1aff0000000000007a690400";
 const COPROCESSOR_CONFIG_STORAGE_LOCATION =
@@ -46,6 +51,8 @@ type MockCoprocessorMethods = Pick<
   MockCoprocessor,
   "queryHandlesBytes32AsHex" | "handleEvmRevert"
 >;
+type MockQueryHandlesBytes32AsHex = MockCoprocessorMethods["queryHandlesBytes32AsHex"];
+type MockHandleEvmRevert = MockCoprocessorMethods["handleEvmRevert"];
 
 function assertEncryptedInputBuilder(value: unknown): asserts value is EncryptedInputBuilder {
   if (isRecord(value) === false) {
@@ -85,18 +92,40 @@ function withFhevmType(handleBytes32: string, fhevmType: FhevmType): string {
 function createMockCoprocessor(
   overrides: Partial<MockCoprocessorMethods>,
 ): MockCoprocessor {
-  const mockCoprocessor = new MockCoprocessor();
+  class TestMockCoprocessor extends MockCoprocessor {
+    readonly #queryHandlesBytes32AsHexImpl: MockQueryHandlesBytes32AsHex;
+    readonly #handleEvmRevertImpl: MockHandleEvmRevert;
 
-  mockCoprocessor.queryHandlesBytes32AsHex =
-    overrides["queryHandlesBytes32AsHex"] ??
-    (async () => {
-      return [];
-    });
-  mockCoprocessor.handleEvmRevert =
-    overrides["handleEvmRevert"] ??
-    (async () => {});
+    public constructor(overriddenMethods: Partial<MockCoprocessorMethods>) {
+      super();
 
-  return mockCoprocessor;
+      const queryHandlesBytes32AsHex =
+        overriddenMethods["queryHandlesBytes32AsHex"];
+      const handleEvmRevert = overriddenMethods["handleEvmRevert"];
+      this.#queryHandlesBytes32AsHexImpl =
+        queryHandlesBytes32AsHex ??
+        (async () => {
+          return [];
+        });
+      this.#handleEvmRevertImpl =
+        handleEvmRevert ??
+        (async () => {});
+    }
+
+    public override queryHandlesBytes32AsHex(
+      handles: string[],
+    ): ReturnType<MockQueryHandlesBytes32AsHex> {
+      return this.#queryHandlesBytes32AsHexImpl(handles);
+    }
+
+    public override handleEvmRevert(
+      newBlockNumber: number,
+    ): ReturnType<MockHandleEvmRevert> {
+      return this.#handleEvmRevertImpl(newBlockNumber);
+    }
+  }
+
+  return new TestMockCoprocessor(overrides);
 }
 
 function createAclAllowingProvider(): MinimalProvider {
@@ -154,14 +183,27 @@ describe("FhevmEnvironment", () => {
     const fhevmApi = fhevmEnvironment.externalFhevmApi;
     assert.equal(fhevmApi.isMock, true);
     assert.deepEqual(fhevmApi.parseCoprocessorEvents(undefined), []);
+    const transactionReceiptStub = {} as TransactionReceipt;
     assert.deepEqual(
-      fhevmApi.computeTransactionHCU(
-        undefined as unknown as TransactionReceipt,
-      ),
+      // Mock mode currently ignores transaction receipt contents.
+      fhevmApi.computeTransactionHCU(transactionReceiptStub),
       {
-      totalCost: 0n,
+        totalCost: 0n,
       },
     );
+    assert.deepEqual(
+      fhevmApi.createEIP712("0x1234", [ZERO_ADDRESS], "1", 7),
+      {
+        publicKey: "0x1234",
+        contractAddresses: [ZERO_ADDRESS],
+        startTimestamp: "1",
+        durationDays: 7,
+      },
+    );
+    assert.deepEqual(fhevmApi.generateKeypair(), {
+      publicKey: ZERO_HASH,
+      privateKey: ZERO_HASH,
+    });
 
     await assert.doesNotReject(
       fhevmApi.userDecrypt({
@@ -185,7 +227,10 @@ describe("FhevmEnvironment", () => {
       /Unable to access a network provider for fhevm operations/,
     );
     await assert.doesNotReject(fhevmApi.getRelayerMetadata());
-    await assert.doesNotReject(fhevmApi.tryParseFhevmError(new Error("test")));
+    assert.equal(
+      await fhevmApi.tryParseFhevmError(new Error("test")),
+      undefined,
+    );
     await assert.rejects(
       fhevmApi.userDecryptEbool(ZERO_ADDRESS, ZERO_ADDRESS, ZERO_ADDRESS),
       /Invalid encrypted handle/,
@@ -215,6 +260,70 @@ describe("FhevmEnvironment", () => {
       fhevmApi.publicDecryptEaddress(ZERO_ADDRESS),
       /Invalid encrypted handle/,
     );
+  });
+
+  it("resolves revertedWithCustomErrorArgs interface from artifacts", async () => {
+    const temporaryProjectDirectory = await mkdtemp(
+      join(tmpdir(), "fhevm-v3-artifacts-"),
+    );
+    const artifactsDirectory = join(temporaryProjectDirectory, "artifacts");
+    const artifactOutputDirectory = join(
+      artifactsDirectory,
+      "contracts",
+      "TestErrors.sol",
+    );
+
+    try {
+      await mkdir(artifactOutputDirectory, {
+        recursive: true,
+      });
+      await writeFile(
+        join(artifactOutputDirectory, "TestErrors.json"),
+        JSON.stringify({
+          contractName: "TestErrors",
+          abi: [
+            {
+              type: "error",
+              name: "InvalidHandle",
+              inputs: [],
+            },
+          ],
+        }),
+        "utf8",
+      );
+
+      const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+      const hardhatConfig = hardhatRuntimeEnvironment["config"] as {
+        paths?: {
+          artifacts?: string;
+        };
+      };
+      hardhatConfig["paths"] = {
+        artifacts: artifactsDirectory,
+      };
+
+      const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+      const [customErrorContractArg, customErrorName] =
+        fhevmEnvironment.externalFhevmApi.revertedWithCustomErrorArgs(
+          "TestErrors",
+          "InvalidHandle",
+        );
+
+      assert.equal(customErrorName, "InvalidHandle");
+      const customErrorFragment =
+        customErrorContractArg["interface"].getError("InvalidHandle");
+      assert.notEqual(customErrorFragment, null);
+      if (customErrorFragment === null) {
+        return;
+      }
+
+      assert.equal(customErrorFragment["name"], "InvalidHandle");
+    } finally {
+      await rm(temporaryProjectDirectory, {
+        recursive: true,
+        force: true,
+      });
+    }
   });
 
   it("fails decrypt operations without an active connection provider", async () => {
@@ -290,6 +399,14 @@ describe("FhevmEnvironment", () => {
       );
       assert.equal(await fhevmApi.publicDecryptEbool(eboolHandle), true);
       assert.equal(await fhevmApi.publicDecryptEaddress(eaddressHandle), expectedAddress);
+      assert.deepEqual(
+        await fhevmApi.publicDecrypt([
+          SAMPLE_EUINT32_HANDLE,
+          eboolHandle,
+          eaddressHandle,
+        ]),
+        [123n, true, expectedAddress],
+      );
       assert.equal(
         await fhevmApi.userDecryptEuint(
           FhevmType.euint32,
