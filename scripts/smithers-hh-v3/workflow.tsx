@@ -84,7 +84,7 @@ export default smithers((ctx) => {
     <Workflow name="hardhat-v3-migration">
       {/* ── One-time research (runs once, before the loop) ──────────── */}
       <Sequence>
-        <Task
+        {/* <Task
           id="research"
           output={tables.research}
           outputSchema={researchSchema}
@@ -98,7 +98,7 @@ export default smithers((ctx) => {
             prdContent={prdContent}
             previousFeedback={null}
           />
-        </Task>
+        </Task> */}
 
         {/* ── Implementation loop ──────────────────────────────────── */}
         <Ralph
