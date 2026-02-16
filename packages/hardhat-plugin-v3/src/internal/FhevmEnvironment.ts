@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { HardhatRuntimeEnvironment } from "hardhat/types/hre";
 import {
   contracts,
@@ -11,6 +14,7 @@ import {
   MockFhevmInstance,
   MockRelayerEncryptedInput,
   minimalProviderSend,
+  parseCoprocessorEventsFromLogs,
   relayer,
 } from "@fhevm/mock-utils";
 import type {
@@ -27,6 +31,7 @@ import {
   hexlify,
   isAddress,
 } from "ethers";
+import type { InterfaceAbi } from "ethers";
 
 import { HardhatFhevmError } from "../error.js";
 import type {
@@ -47,7 +52,6 @@ import {
   parseNonNegativeSafeInteger,
 } from "./type-guards.js";
 
-const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
 const ZERO_HASH =
   "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
 
@@ -579,6 +583,88 @@ function toPublicDecryptScalar(
   return clearTextValue;
 }
 
+function tryReadContractArtifactFromPath(
+  artifactPath: string,
+): { readonly contractName: string; readonly contractInterface: Interface } | undefined {
+  let artifactData: unknown;
+  try {
+    artifactData = JSON.parse(readFileSync(artifactPath, "utf8"));
+  } catch {
+    return undefined;
+  }
+
+  if (isRecord(artifactData) === false) {
+    return undefined;
+  }
+
+  const contractAbi = artifactData["abi"];
+  const artifactContractName = artifactData["contractName"];
+  if (
+    Array.isArray(contractAbi) === false ||
+    typeof artifactContractName !== "string"
+  ) {
+    return undefined;
+  }
+
+  return {
+    contractName: artifactContractName,
+    contractInterface: new Interface(contractAbi as InterfaceAbi),
+  };
+}
+
+function findContractInterfaceInArtifacts(
+  artifactsDirectory: string,
+  contractName: string,
+): Interface | undefined {
+  const directoriesToScan = [artifactsDirectory];
+
+  while (directoriesToScan.length > 0) {
+    const currentDirectory = directoriesToScan.pop();
+    if (currentDirectory === undefined) {
+      continue;
+    }
+
+    let directoryEntries: ReturnType<typeof readdirSync>;
+    try {
+      directoryEntries = readdirSync(currentDirectory, {
+        withFileTypes: true,
+      });
+    } catch {
+      continue;
+    }
+
+    for (const entry of directoryEntries) {
+      if (entry.name === "build-info") {
+        continue;
+      }
+
+      const entryPath = join(currentDirectory, entry.name);
+      if (entry.isDirectory()) {
+        directoriesToScan.push(entryPath);
+        continue;
+      }
+
+      if (entry.isFile() === false || entry.name.endsWith(".json") === false) {
+        continue;
+      }
+
+      const contractArtifact = tryReadContractArtifactFromPath(entryPath);
+      if (contractArtifact === undefined) {
+        continue;
+      }
+
+      const artifactContractName = contractArtifact["contractName"];
+      if (artifactContractName !== contractName) {
+        continue;
+      }
+
+      return contractArtifact["contractInterface"];
+    }
+  }
+
+  return undefined;
+}
+
 export class FhevmEnvironment {
   public readonly externalFhevmApi: HardhatFhevmRuntimeEnvironment;
 
@@ -593,10 +679,35 @@ export class FhevmEnvironment {
     await activeMockCoprocessor.handleEvmRevert(newBlockNumber);
   }
 
-  public constructor(_hardhatRuntimeEnvironment: HardhatRuntimeEnvironment) {
+  public constructor(hardhatRuntimeEnvironment: HardhatRuntimeEnvironment) {
+    const contractInterfacesByName = new Map<string, Interface>();
+    const resolveContractInterface = (contractName: string): Interface | undefined => {
+      const cachedInterface = contractInterfacesByName.get(contractName);
+      if (cachedInterface !== undefined) {
+        return cachedInterface;
+      }
+
+      const artifactsDirectory =
+        hardhatRuntimeEnvironment.config["paths"]?.["artifacts"];
+      if (typeof artifactsDirectory !== "string" || artifactsDirectory.length === 0) {
+        return undefined;
+      }
+
+      const contractInterface = findContractInterfaceInArtifacts(
+        artifactsDirectory,
+        contractName,
+      );
+      if (contractInterface === undefined) {
+        return undefined;
+      }
+
+      contractInterfacesByName.set(contractName, contractInterface);
+      return contractInterface;
+    };
+
     const debuggerApi: HardhatFhevmRuntimeDebugger = {
       createHandleCoder() {
-        return new FhevmHandleCoder(ZERO_ADDRESS, 31337);
+        return new FhevmHandleCoder(ZeroAddress, 31337);
       },
       async createDecryptionSignatures(
         handlesBytes32Hex: string[],
@@ -611,17 +722,23 @@ export class FhevmEnvironment {
         return 0n;
       },
       async decryptEaddress() {
-        return ZERO_ADDRESS;
+        return ZeroAddress as `0x${string}`;
       },
     };
 
     const externalFhevmApi: HardhatFhevmRuntimeEnvironment = {
       isMock: true,
       debugger: debuggerApi,
-      parseCoprocessorEvents() {
-        return [];
+      parseCoprocessorEvents(logs) {
+        if (logs === undefined || logs === null) {
+          return parseCoprocessorEventsFromLogs(logs);
+        }
+
+        return parseCoprocessorEventsFromLogs([...logs]);
       },
-      computeTransactionHCU() {
+      computeTransactionHCU(_transactionReceipt) {
+        // Mock mode doesn't model HCU metering yet. Keep API compatibility by
+        // returning a zero-cost placeholder.
         return {
           totalCost: 0n,
         };
@@ -642,15 +759,22 @@ export class FhevmEnvironment {
           version: "0.0.0",
           chainId: 31337,
           gatewayChainId: 31337,
-          ACLAddress: ZERO_ADDRESS,
-          CoprocessorAddress: ZERO_ADDRESS,
-          KMSVerifierAddress: ZERO_ADDRESS,
-          InputVerifierAddress: ZERO_ADDRESS,
-          relayerSignerAddress: ZERO_ADDRESS,
+          ACLAddress: ZeroAddress,
+          CoprocessorAddress: ZeroAddress,
+          KMSVerifierAddress: ZeroAddress,
+          InputVerifierAddress: ZeroAddress,
+          relayerSignerAddress: ZeroAddress,
         };
       },
-      revertedWithCustomErrorArgs(_contractName: string, customErrorName: string) {
-        return [{ interface: new Interface([]) }, customErrorName] as const;
+      revertedWithCustomErrorArgs(contractName: string, customErrorName: string) {
+        const contractInterface = resolveContractInterface(contractName);
+        if (contractInterface === undefined) {
+          throw new HardhatFhevmError(
+            `Unable to resolve contract interface for '${contractName}'. Ensure the contract artifact exists before calling revertedWithCustomErrorArgs().`,
+          );
+        }
+
+        return [{ interface: contractInterface }, customErrorName] as const;
       },
       async tryParseFhevmError() {
         return undefined;
