@@ -1580,6 +1580,49 @@ describe("network hook handlers", () => {
     assert.deepEqual(queriedHandles, ["0x1111", "0x2222"]);
   });
 
+  it("normalizes fhevm_getClearText handles without a 0x prefix", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.FHEVM_GET_CLEAR_TEXT);
+    let nextInvocationCount = 0;
+    let queriedHandles: readonly string[] | undefined;
+
+    setActiveMockCoprocessor(
+      createMockCoprocessor({
+        async queryHandlesBytes32AsHex(handles: readonly string[]) {
+          queriedHandles = handles;
+          return ["0xaa", "0xbb"];
+        },
+      }),
+    );
+
+    const actualResponse = await onRequest(
+      hookContext,
+      networkConnection,
+      {
+        ...jsonRpcRequest,
+        params: [["1111", "2222"]],
+      },
+      async (): Promise<JsonRpcResponse> => {
+        nextInvocationCount += 1;
+        return {
+          jsonrpc: "2.0",
+          id: jsonRpcRequest.id,
+          result: "unexpected",
+        };
+      },
+    );
+
+    assert.equal(nextInvocationCount, 0);
+    assert.deepEqual(actualResponse, {
+      jsonrpc: "2.0",
+      id: jsonRpcRequest.id,
+      result: ["0xaa", "0xbb"],
+    });
+    assert.deepEqual(queriedHandles, ["0x1111", "0x2222"]);
+  });
+
   it("passes through fhevm_getClearText requests when no mock coprocessor is active", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
