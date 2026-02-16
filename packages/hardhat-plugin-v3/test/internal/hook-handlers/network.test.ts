@@ -17,11 +17,13 @@ import { createHookContext } from "./fixtures.ts";
 
 import { HardhatFhevmError } from "../../../src/error.ts";
 import { fhevmContext } from "../../../src/internal/hook-handlers/hre.ts";
+import type { FhevmEnvironmentLike } from "../../../src/internal/hook-handlers/hre.ts";
 import networkHookHandlersFactory, {
   createNewConnectionHookHandler,
 } from "../../../src/internal/hook-handlers/network.ts";
 import { setActiveMockCoprocessor } from "../../../src/internal/mock-coprocessor-context.ts";
 import { isRecord } from "../../../src/internal/type-guards.ts";
+import type { HardhatFhevmRuntimeEnvironment } from "../../../src/types.ts";
 
 describe("network hook handlers", () => {
   afterEach(() => {
@@ -50,9 +52,7 @@ describe("network hook handlers", () => {
     let nextInvocationCount = 0;
     let forwardedContext: HookContext | undefined;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: expectedFhevmApi,
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(expectedFhevmApi);
 
     const actualConnection = await newConnection(
       hookContext,
@@ -91,9 +91,7 @@ describe("network hook handlers", () => {
       | undefined;
     let setupDependencies: unknown;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: expectedFhevmApi,
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(expectedFhevmApi);
 
     const newConnection = createNewConnectionHookHandler(
       async (provider, dependenciesOverrides): Promise<void> => {
@@ -149,9 +147,7 @@ describe("network hook handlers", () => {
       },
     );
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi(),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
 
     await assert.rejects(
       newConnection(
@@ -301,12 +297,11 @@ describe("network hook handlers", () => {
     };
     let handledBlockNumber: number | undefined;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi(),
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi(), {
       async handleEvmRevert(newBlockNumber) {
         handledBlockNumber = newBlockNumber;
       },
-    };
+    });
 
     const actualResponse = await onRequest(
       hookContext,
@@ -397,16 +392,14 @@ describe("network hook handlers", () => {
     const expectedError = new Error("execution reverted");
     let tryParseCalls = 0;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async tryParseFhevmError() {
-          tryParseCalls += 1;
-          return {
-            shortMessage: "Invalid signer for encrypted input.",
-          };
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async tryParseFhevmError() {
+        tryParseCalls += 1;
+        return {
+          shortMessage: "Invalid signer for encrypted input.",
+        };
+      },
+    }));
 
     await assert.rejects(
       onRequest(
@@ -440,17 +433,15 @@ describe("network hook handlers", () => {
     const expectedError = new Error("execution reverted");
     let tryParseCalls = 0;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async tryParseFhevmError() {
-          tryParseCalls += 1;
-          return {
-            type: "InputProof",
-            name: "ACLMismatch",
-          };
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async tryParseFhevmError() {
+        tryParseCalls += 1;
+        return {
+          type: "InputProof",
+          name: "ACLMismatch",
+        };
+      },
+    }));
 
     await assert.rejects(
       onRequest(
@@ -481,14 +472,12 @@ describe("network hook handlers", () => {
     const expectedError = new Error("execution reverted");
     let tryParseCalls = 0;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async tryParseFhevmError() {
-          tryParseCalls += 1;
-          throw new Error("fhevm parser failure");
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async tryParseFhevmError() {
+        tryParseCalls += 1;
+        throw new Error("fhevm parser failure");
+      },
+    }));
 
     await assert.rejects(
       onRequest(
@@ -725,13 +714,11 @@ describe("network hook handlers", () => {
     };
     let nextInvocationCount = 0;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async getRelayerMetadata() {
-          return expectedResult;
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async getRelayerMetadata() {
+        return expectedResult;
+      },
+    }));
 
     const actualResponse = await onRequest(
       hookContext,
@@ -797,7 +784,7 @@ describe("network hook handlers", () => {
         { handle: "0x3333", contractAddress: "0x4444" },
       ],
       requestValidity: {
-        startTimestamp: "10",
+        startTimestamp: currentTimestampString(),
         durationDays: "1",
       },
       contractsChainId: "31337",
@@ -809,16 +796,14 @@ describe("network hook handlers", () => {
     };
     let nextInvocationCount = 0;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async userDecrypt() {
-          return {
-            "0x1111": 7n,
-            "0x3333": true,
-          };
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async userDecrypt() {
+        return {
+          "0x1111": 7n,
+          "0x3333": true,
+        };
+      },
+    }));
 
     const actualResponse = await onRequest(
       hookContext,
@@ -857,9 +842,7 @@ describe("network hook handlers", () => {
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi(),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
 
     await assert.rejects(
       onRequest(
@@ -936,9 +919,7 @@ describe("network hook handlers", () => {
       value: undefined,
     });
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: fhevmApi,
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(fhevmApi);
 
     await assert.rejects(
       onRequest(
@@ -966,6 +947,198 @@ describe("network hook handlers", () => {
     );
   });
 
+  it("throws for fhevm_relayer_v1_user_decrypt requests with empty publicKey", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              ...createUserDecryptPayload(),
+              publicKey: "",
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected empty publicKey to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.match(error.message, /publicKey is empty/);
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_user_decrypt requests with empty contractAddresses", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              ...createUserDecryptPayload(),
+              contractAddresses: [],
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected empty contractAddresses to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(error.message, "contractAddresses is empty");
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_user_decrypt requests with too many contractAddresses", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              ...createUserDecryptPayload(),
+              contractAddresses: Array.from(
+                { length: 11 },
+                (_, i) => `0x${i.toString(16).padStart(4, "0")}`,
+              ),
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected too many contractAddresses to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          "contractAddresses max length of 10 exceeded",
+        );
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_user_decrypt requests with zero durationDays", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              ...createUserDecryptPayload(),
+              requestValidity: {
+                startTimestamp: currentTimestampString(),
+                durationDays: "0",
+              },
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected zero durationDays to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(error.message, "durationDays is null");
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_user_decrypt requests with expired deadline", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
+
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              ...createUserDecryptPayload(),
+              requestValidity: {
+                startTimestamp: "10",
+                durationDays: "1",
+              },
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected expired deadline to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(error.message, "User decrypt request has expired");
+        return true;
+      },
+    );
+  });
+
   it("intercepts fhevm_relayer_v1_public_decrypt requests", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
@@ -973,13 +1146,11 @@ describe("network hook handlers", () => {
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
     let nextInvocationCount = 0;
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async publicDecrypt() {
-          return [4n, false];
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async publicDecrypt() {
+        return [4n, false];
+      },
+    }));
 
     const actualResponse = await onRequest(
       hookContext,
@@ -1023,9 +1194,7 @@ describe("network hook handlers", () => {
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi(),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
 
     await assert.rejects(
       onRequest(
@@ -1114,9 +1283,7 @@ describe("network hook handlers", () => {
       }),
     });
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: fhevmApi,
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(fhevmApi);
 
     await assert.rejects(
       onRequest(
@@ -1150,13 +1317,11 @@ describe("network hook handlers", () => {
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async publicDecrypt() {
-          return [15n];
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async publicDecrypt() {
+        return [15n];
+      },
+    }));
 
     const actualResponse = await onRequest(
       hookContext,
@@ -1191,13 +1356,11 @@ describe("network hook handlers", () => {
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_PUBLIC_DECRYPT);
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async publicDecrypt() {
-          return [-1n, -2n];
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async publicDecrypt() {
+        return [-1n, -2n];
+      },
+    }));
 
     const actualResponse = await onRequest(
       hookContext,
@@ -1235,15 +1398,13 @@ describe("network hook handlers", () => {
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async userDecrypt() {
-          return {
-            "0x1111": "plain-text",
-          };
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async userDecrypt() {
+        return {
+          "0x1111": "plain-text",
+        };
+      },
+    }));
 
     const actualResponse = await onRequest(
       hookContext,
@@ -1256,7 +1417,7 @@ describe("network hook handlers", () => {
               { handle: "0x1111", contractAddress: "0x2222" },
             ],
             requestValidity: {
-              startTimestamp: "10",
+              startTimestamp: currentTimestampString(),
               durationDays: "1",
             },
             contractsChainId: "31337",
@@ -1292,15 +1453,13 @@ describe("network hook handlers", () => {
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_USER_DECRYPT);
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async userDecrypt() {
-          return {
-            "0x1111": "",
-          };
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async userDecrypt() {
+        return {
+          "0x1111": "",
+        };
+      },
+    }));
 
     const actualResponse = await onRequest(
       hookContext,
@@ -1313,7 +1472,7 @@ describe("network hook handlers", () => {
               { handle: "0x1111", contractAddress: "0x2222" },
             ],
             requestValidity: {
-              startTimestamp: "10",
+              startTimestamp: currentTimestampString(),
               durationDays: "1",
             },
             contractsChainId: "31337",
@@ -1360,9 +1519,7 @@ describe("network hook handlers", () => {
       readonly metadata: Record<string, unknown>;
     }[] = [];
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi(),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
 
     setActiveMockCoprocessor(
       createMockCoprocessor({
@@ -1480,22 +1637,20 @@ describe("network hook handlers", () => {
     const requestPayload = createInputProofPayload();
     const expectedAclAddress = "0x00000000000000000000000000000000000000aa";
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi({
-        async getRelayerMetadata() {
-          return {
-            version: "0.0.0",
-            chainId: 31337,
-            gatewayChainId: 31337,
-            ACLAddress: expectedAclAddress,
-            CoprocessorAddress: "0x0000000000000000000000000000000000000000",
-            KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
-            InputVerifierAddress: "0x0000000000000000000000000000000000000000",
-            relayerSignerAddress: "0x0000000000000000000000000000000000000000",
-          };
-        },
-      }),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi({
+      async getRelayerMetadata() {
+        return {
+          version: "0.0.0",
+          chainId: 31337,
+          gatewayChainId: 31337,
+          ACLAddress: expectedAclAddress,
+          CoprocessorAddress: "0x0000000000000000000000000000000000000000",
+          KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
+          InputVerifierAddress: "0x0000000000000000000000000000000000000000",
+          relayerSignerAddress: "0x0000000000000000000000000000000000000000",
+        };
+      },
+    }));
 
     setActiveMockCoprocessor(
       createMockCoprocessor({
@@ -1546,9 +1701,7 @@ describe("network hook handlers", () => {
       value: undefined,
     });
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: fhevmApi,
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(fhevmApi);
     setActiveMockCoprocessor(createMockCoprocessor({}));
 
     await assert.rejects(
@@ -1596,9 +1749,7 @@ describe("network hook handlers", () => {
       }),
     });
 
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: fhevmApi,
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(fhevmApi);
     setActiveMockCoprocessor(createMockCoprocessor({}));
 
     await assert.rejects(
@@ -1632,9 +1783,7 @@ describe("network hook handlers", () => {
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_INPUT_PROOF);
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi(),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
 
     await assert.rejects(
       onRequest(
@@ -1789,9 +1938,7 @@ describe("network hook handlers", () => {
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.FHEVM_GET_CLEAR_TEXT);
-    fhevmContext["fhevmEnv"] = {
-      externalFhevmApi: createMockFhevmApi(),
-    };
+    fhevmContext["fhevmEnv"] = createFhevmEnvLike(createMockFhevmApi());
 
     await assert.rejects(
       onRequest(
@@ -1962,7 +2109,7 @@ function createUserDecryptPayload(): {
       { handle: "0x1111", contractAddress: "0x2222" },
     ],
     requestValidity: {
-      startTimestamp: "10",
+      startTimestamp: currentTimestampString(),
       durationDays: "1",
     },
     contractsChainId: "31337",
@@ -2020,4 +2167,22 @@ function createInputProofPayload(): InputProofPayload {
       random32List: ["0x00"],
     },
   };
+}
+
+function createFhevmEnvLike(
+  fhevmApi: HardhatFhevmRuntimeEnvironment,
+  overrides?: Partial<Pick<FhevmEnvironmentLike, "handleEvmRevert">>,
+): FhevmEnvironmentLike {
+  return {
+    externalFhevmApi: fhevmApi,
+    async handleEvmRevert(newBlockNumber: number): Promise<void> {
+      if (overrides?.handleEvmRevert) {
+        await overrides.handleEvmRevert(newBlockNumber);
+      }
+    },
+  };
+}
+
+function currentTimestampString(): string {
+  return String(Math.floor(Date.now() / 1000));
 }

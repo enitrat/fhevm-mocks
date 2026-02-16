@@ -50,6 +50,10 @@ import {
   isRecord,
   parseNonNegativeSafeInteger,
 } from "./type-guards.js";
+import {
+  validateUserDecryptContractAddresses,
+  validateUserDecryptDeadline,
+} from "./user-decrypt-validation.js";
 
 const ZERO_HASH =
   "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
@@ -940,6 +944,14 @@ export class FhevmEnvironment {
       async userDecrypt(
         userDecryptRequest: HardhatFhevmUserDecryptRequest,
       ) {
+        validateUserDecryptContractAddresses(
+          userDecryptRequest["contractAddresses"],
+        );
+        validateUserDecryptDeadline(
+          userDecryptRequest["startTimestamp"],
+          userDecryptRequest["durationDays"],
+        );
+
         const decryptedResults: Record<string, FhevmScalar> = {};
         const normalizedUserAddress = await normalizeUserAddress(
           userDecryptRequest["userAddress"],

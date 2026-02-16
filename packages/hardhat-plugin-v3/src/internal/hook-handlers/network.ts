@@ -24,6 +24,11 @@ import {
   isRecord,
   parseNonNegativeSafeIntegerOrUndefined,
 } from "../type-guards.js";
+import {
+  validateUserDecryptContractAddresses,
+  validateUserDecryptDeadline,
+  validateUserDecryptPublicKey,
+} from "../user-decrypt-validation.js";
 import { fhevmContext } from "./hre.js";
 import type { FhevmEnvironmentLike } from "./hre.js";
 
@@ -322,6 +327,14 @@ async function handleRelayerV1UserDecryptRequest<
     parseRelayerV1UserDecryptPayload(getSingleRequestParam(jsonRpcRequest)),
     rpcMethod,
   );
+
+  validateUserDecryptPublicKey(payload.publicKey);
+  validateUserDecryptContractAddresses([...payload.contractAddresses]);
+  validateUserDecryptDeadline(
+    payload.requestValidity.startTimestamp,
+    payload.requestValidity.durationDays,
+  );
+
   const fhevmApi = await getRelayerFhevmApiOrThrow(rpcMethod);
 
   const decryptedResults = await fhevmApi.userDecrypt(

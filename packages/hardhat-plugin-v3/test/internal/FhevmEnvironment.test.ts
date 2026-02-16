@@ -211,10 +211,10 @@ describe("FhevmEnvironment", () => {
         privateKey: "",
         publicKey: "",
         signature: "",
-        contractAddresses: [],
+        contractAddresses: [ZERO_ADDRESS],
         userAddress: ZERO_ADDRESS,
-        startTimestamp: "0",
-        durationDays: "0",
+        startTimestamp: String(Math.floor(Date.now() / 1000)),
+        durationDays: "1",
       }),
     );
     await assert.doesNotReject(fhevmApi.publicDecrypt([]));
@@ -450,7 +450,7 @@ describe("FhevmEnvironment", () => {
           signature: "",
           contractAddresses: [contractAddress],
           userAddress,
-          startTimestamp: "0",
+          startTimestamp: String(Math.floor(Date.now() / 1000)),
           durationDays: "1",
         }),
         {
@@ -528,7 +528,7 @@ describe("FhevmEnvironment", () => {
           getAddress("0x0000000000000000000000000000000000009876"),
         ],
         userAddress: getAddress("0x0000000000000000000000000000000000005678"),
-        startTimestamp: "0",
+        startTimestamp: String(Math.floor(Date.now() / 1000)),
         durationDays: "1",
       }),
       /address is not listed in contractAddresses/,

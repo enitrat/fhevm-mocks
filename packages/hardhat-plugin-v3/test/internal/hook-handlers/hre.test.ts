@@ -41,6 +41,8 @@ describe("hre hook handlers", () => {
         constructorInvocationCount += 1;
         constructorHardhatRuntimeEnvironment = hre;
       }
+
+      async handleEvmRevert(_newBlockNumber: number): Promise<void> {}
     }
 
     const createdHookHandler = createCreatedHookHandler(
@@ -142,6 +144,8 @@ describe("hre hook handlers", () => {
       constructor(_hre: HardhatRuntimeEnvironment) {
         throw expectedError;
       }
+
+      async handleEvmRevert(_newBlockNumber: number): Promise<void> {}
     }
 
     const createdHookHandler = createCreatedHookHandler(

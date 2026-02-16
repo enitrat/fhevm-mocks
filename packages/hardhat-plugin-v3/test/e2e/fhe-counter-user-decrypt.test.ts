@@ -140,7 +140,7 @@ describe("e2e FHECounterUserDecrypt", () => {
           signature: ZeroHash,
           contractAddresses: [contractAddress],
           userAddress: alice.address,
-          startTimestamp: Date.now().toString(),
+          startTimestamp: Math.floor(Date.now() / 1000).toString(),
           durationDays: 365,
         });
 
