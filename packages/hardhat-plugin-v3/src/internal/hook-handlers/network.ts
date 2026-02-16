@@ -618,13 +618,12 @@ async function handleEthSendTransactionRequest<
       next,
     );
   } catch (error) {
-    await mutateEthSendTransactionErrorMessage(context, error);
+    await mutateEthSendTransactionErrorMessage(error);
     throw error;
   }
 }
 
 async function mutateEthSendTransactionErrorMessage(
-  context: HookContext,
   error: unknown,
 ): Promise<void> {
   if (isErrorWithMessage(error) === false) {

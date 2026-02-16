@@ -54,6 +54,7 @@ registration is explicit — you import the plugin object and hand it to
 ```typescript
 // hardhat.config.ts
 import { defineConfig } from "hardhat/config";
+import "@nomicfoundation/hardhat-ethers";
 import fhevmHardhatPlugin from "@fhevm/hardhat-plugin-v3";
 
 export default defineConfig({
@@ -62,6 +63,7 @@ export default defineConfig({
     version: "0.8.28",
   },
 });
+
 ```
 
 That's all it takes. The plugin hooks into Hardhat's lifecycle automatically —
