@@ -488,14 +488,8 @@ async function getRelayerFhevmApiOrThrow(
     );
   }
 
-  await assertRelayerAclMetadataOrThrow(rpcMethod);
-  return fhevmApi;
-}
-
-async function assertRelayerAclMetadataOrThrow(
-  rpcMethod: string,
-): Promise<void> {
   await getRelayerAclAddressOrThrow(rpcMethod);
+  return fhevmApi;
 }
 
 async function getRelayerAclAddressOrThrow(
