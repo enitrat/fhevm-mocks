@@ -247,6 +247,22 @@ function normalizeHandleBytes32Hex(handle: string | Uint8Array): string {
   return handleBytes32Hex;
 }
 
+function assertHandleType(
+  expectedType: FhevmType,
+  handleBytes32Hex: string,
+): void {
+  const actualType = FhevmHandle.fromBytes32Hex(handleBytes32Hex)["fhevmType"];
+  if (actualType === expectedType) {
+    return;
+  }
+
+  const expectedTypeName = getFhevmTypeInfo(expectedType)["name"];
+  const actualTypeName = getFhevmTypeInfo(actualType)["name"];
+  throw new HardhatFhevmError(
+    `Unexpected encrypted handle type for '${handleBytes32Hex}', expected ${expectedTypeName} but got ${actualTypeName}`,
+  );
+}
+
 function normalizeContractAddress(contractAddress: string): string {
   if (isAddress(contractAddress) === false) {
     throw new HardhatFhevmError(
@@ -275,15 +291,20 @@ function assertEuintHandleType(
   fhevmType: FhevmTypeEuint,
   handleBytes32Hex: string,
 ): void {
-  const actualType = FhevmHandle.fromBytes32Hex(handleBytes32Hex)["fhevmType"];
-  if (actualType === fhevmType) {
+  assertHandleType(fhevmType, handleBytes32Hex);
+}
+
+function assertUserDecryptContractAddressListed(
+  contractAddress: string,
+  contractAddresses: ReadonlySet<string>,
+  handleBytes32Hex: string,
+): void {
+  if (contractAddresses.has(contractAddress)) {
     return;
   }
 
-  const expectedTypeName = getFhevmTypeInfo(fhevmType)["name"];
-  const actualTypeName = getFhevmTypeInfo(actualType)["name"];
   throw new HardhatFhevmError(
-    `Unexpected encrypted handle type for '${handleBytes32Hex}', expected ${expectedTypeName} but got ${actualTypeName}`,
+    `Invalid user decrypt contract address '${contractAddress}' for handle '${handleBytes32Hex}': address is not listed in contractAddresses`,
   );
 }
 
@@ -741,6 +762,14 @@ export class FhevmEnvironment {
         userDecryptRequest: HardhatFhevmUserDecryptRequest,
       ) {
         const decryptedResults: Record<string, FhevmScalar> = {};
+        const normalizedUserAddress = await normalizeUserAddress(
+          userDecryptRequest["userAddress"],
+        );
+        const normalizedContractAddresses = new Set(
+          userDecryptRequest["contractAddresses"].map((contractAddress) =>
+            normalizeContractAddress(contractAddress),
+          ),
+        );
         const handles = userDecryptRequest["handles"];
 
         for (const [index, handleContractPair] of handles.entries()) {
@@ -753,8 +782,21 @@ export class FhevmEnvironment {
           const normalizedHandleBytes32 = normalizeHandleBytes32Hex(
             handleContractPair["handle"],
           );
-          const clearTextHex = await queryHandleClearTextHex(
+          const normalizedContractAddress = normalizeContractAddress(
             handleContractPair["contractAddress"],
+          );
+          assertUserDecryptContractAddressListed(
+            normalizedContractAddress,
+            normalizedContractAddresses,
+            normalizedHandleBytes32,
+          );
+          await assertMockUserDecryptAclPermissions(
+            normalizedContractAddress,
+            normalizedHandleBytes32,
+            normalizedUserAddress,
+          );
+          const clearTextHex = await queryHandleClearTextHex(
+            normalizedContractAddress,
             normalizedHandleBytes32,
           );
           const decryptedValue = toPublicDecryptScalar(
@@ -795,12 +837,22 @@ export class FhevmEnvironment {
       async userDecryptEbool(
         handleBytes32: string,
         contractAddress: string,
-        _user,
+        user,
         _options,
       ) {
         const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
-        const clearTextHex = await queryHandleClearTextHex(
+        assertHandleType(FhevmType.ebool, normalizedHandleBytes32);
+        const normalizedContractAddress = normalizeContractAddress(
           contractAddress,
+        );
+        const normalizedUserAddress = await normalizeUserAddress(user);
+        await assertMockUserDecryptAclPermissions(
+          normalizedContractAddress,
+          normalizedHandleBytes32,
+          normalizedUserAddress,
+        );
+        const clearTextHex = await queryHandleClearTextHex(
+          normalizedContractAddress,
           normalizedHandleBytes32,
         );
         const decryptedValue = toPublicDecryptScalar(
@@ -877,12 +929,22 @@ export class FhevmEnvironment {
       async userDecryptEaddress(
         handleBytes32: string,
         contractAddress: string,
-        _user,
+        user,
         _options,
       ) {
         const normalizedHandleBytes32 = normalizeHandleBytes32Hex(handleBytes32);
-        const clearTextHex = await queryHandleClearTextHex(
+        assertHandleType(FhevmType.eaddress, normalizedHandleBytes32);
+        const normalizedContractAddress = normalizeContractAddress(
           contractAddress,
+        );
+        const normalizedUserAddress = await normalizeUserAddress(user);
+        await assertMockUserDecryptAclPermissions(
+          normalizedContractAddress,
+          normalizedHandleBytes32,
+          normalizedUserAddress,
+        );
+        const clearTextHex = await queryHandleClearTextHex(
+          normalizedContractAddress,
           normalizedHandleBytes32,
         );
         const decryptedValue = toPublicDecryptScalar(

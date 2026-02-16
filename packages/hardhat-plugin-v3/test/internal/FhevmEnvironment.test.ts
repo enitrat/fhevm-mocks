@@ -170,9 +170,9 @@ describe("FhevmEnvironment", () => {
         publicKey: "",
         signature: "",
         contractAddresses: [],
-        userAddress: "",
-        startTimestamp: "",
-        durationDays: "",
+        userAddress: ZERO_ADDRESS,
+        startTimestamp: "0",
+        durationDays: "0",
       }),
     );
     await assert.doesNotReject(fhevmApi.publicDecrypt([]));
@@ -300,14 +300,18 @@ describe("FhevmEnvironment", () => {
         123n,
       );
       assert.equal(
-        await fhevmApi.userDecryptEbool(eboolHandle, ZERO_ADDRESS, ZERO_ADDRESS),
+        await fhevmApi.userDecryptEbool(
+          eboolHandle,
+          contractAddress,
+          userAddress,
+        ),
         true,
       );
       assert.equal(
         await fhevmApi.userDecryptEaddress(
           eaddressHandle,
-          ZERO_ADDRESS,
-          ZERO_ADDRESS,
+          contractAddress,
+          userAddress,
         ),
         expectedAddress,
       );
@@ -317,18 +321,18 @@ describe("FhevmEnvironment", () => {
           handles: [
             {
               handle: eboolHandle,
-              contractAddress: ZERO_ADDRESS,
+              contractAddress,
             },
             {
               handle: eaddressHandle,
-              contractAddress: ZERO_ADDRESS,
+              contractAddress,
             },
           ],
           privateKey: "",
           publicKey: "",
           signature: "",
-          contractAddresses: [ZERO_ADDRESS],
-          userAddress: ZERO_ADDRESS,
+          contractAddresses: [contractAddress],
+          userAddress,
           startTimestamp: "0",
           durationDays: "1",
         }),
@@ -341,6 +345,77 @@ describe("FhevmEnvironment", () => {
       setActiveMockCoprocessor(undefined);
       clearLatestProvider();
     }
+  });
+
+  it("rejects userDecryptEbool and userDecryptEaddress when ACL validation fails", async () => {
+    setActiveMockCoprocessor(undefined);
+    clearLatestProvider();
+
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+    const fhevmApi = fhevmEnvironment.externalFhevmApi;
+    const eboolHandle = withFhevmType(SAMPLE_EUINT32_HANDLE, FhevmType.ebool);
+    const eaddressHandle = withFhevmType(
+      SAMPLE_EUINT32_HANDLE,
+      FhevmType.eaddress,
+    );
+    const sameAddress = getAddress("0x0000000000000000000000000000000000009abc");
+    const mockCoprocessor = createMockCoprocessor({
+      async queryHandlesBytes32AsHex(_handles: readonly string[]) {
+        throw new Error("Expected ACL validation to fail before querying handle");
+      },
+    });
+
+    setLatestProvider(createAclAllowingProvider());
+    setActiveMockCoprocessor(mockCoprocessor);
+
+    try {
+      await assert.rejects(
+        fhevmApi.userDecryptEbool(eboolHandle, sameAddress, sameAddress),
+        /User decrypt ACL check failed/,
+      );
+      await assert.rejects(
+        fhevmApi.userDecryptEaddress(
+          eaddressHandle,
+          sameAddress,
+          sameAddress,
+        ),
+        /User decrypt ACL check failed/,
+      );
+    } finally {
+      setActiveMockCoprocessor(undefined);
+      clearLatestProvider();
+    }
+  });
+
+  it("rejects userDecrypt when a handle contract is not listed in contractAddresses", async () => {
+    setActiveMockCoprocessor(undefined);
+
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+    const fhevmApi = fhevmEnvironment.externalFhevmApi;
+    const eboolHandle = withFhevmType(SAMPLE_EUINT32_HANDLE, FhevmType.ebool);
+
+    await assert.rejects(
+      fhevmApi.userDecrypt({
+        handles: [
+          {
+            handle: eboolHandle,
+            contractAddress: getAddress("0x0000000000000000000000000000000000001234"),
+          },
+        ],
+        privateKey: "",
+        publicKey: "",
+        signature: "",
+        contractAddresses: [
+          getAddress("0x0000000000000000000000000000000000009876"),
+        ],
+        userAddress: getAddress("0x0000000000000000000000000000000000005678"),
+        startTimestamp: "0",
+        durationDays: "1",
+      }),
+      /address is not listed in contractAddresses/,
+    );
   });
 
   it("rejects userDecryptEuint when user address is invalid", async () => {
