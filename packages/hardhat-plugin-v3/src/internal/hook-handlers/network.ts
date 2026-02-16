@@ -495,6 +495,27 @@ async function getRelayerFhevmApiOrThrow(
 async function assertRelayerAclMetadataOrThrow(
   rpcMethod: string,
 ): Promise<void> {
+  await getRelayerAclAddressOrThrow(rpcMethod);
+}
+
+async function getRelayerAclAddressOrThrow(
+  rpcMethod: string,
+): Promise<string> {
+  const relayerMetadata = await getRelayerMetadataOrThrow(rpcMethod);
+
+  const aclAddress = relayerMetadata["ACLAddress"];
+  if (typeof aclAddress !== "string") {
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': relayer metadata ACLAddress is missing`,
+    );
+  }
+
+  return aclAddress;
+}
+
+async function getRelayerMetadataOrThrow(
+  rpcMethod: string,
+): Promise<Record<string, unknown>> {
   const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
   if (relayerMetadataMethod === undefined) {
     throw new HardhatFhevmError(
@@ -509,12 +530,7 @@ async function assertRelayerAclMetadataOrThrow(
     );
   }
 
-  const aclAddress = relayerMetadata["ACLAddress"];
-  if (typeof aclAddress !== "string") {
-    throw new HardhatFhevmError(
-      `Unable to handle RPC method '${rpcMethod}': relayer metadata ACLAddress is missing`,
-    );
-  }
+  return relayerMetadata;
 }
 
 function parseRelayerV1InputProofPayload(
@@ -532,26 +548,7 @@ async function assertRelayerInputProofAclAddress(
   payload: RelayerV1InputProofPayload,
   rpcMethod: string,
 ): Promise<void> {
-  const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
-  if (relayerMetadataMethod === undefined) {
-    throw new HardhatFhevmError(
-      `Unable to handle RPC method '${rpcMethod}': relayer metadata method is unavailable`,
-    );
-  }
-
-  const relayerMetadata = await relayerMetadataMethod();
-  if (isRecord(relayerMetadata) === false) {
-    throw new HardhatFhevmError(
-      `Unable to handle RPC method '${rpcMethod}': relayer metadata payload is invalid`,
-    );
-  }
-
-  const expectedAclAddress = relayerMetadata["ACLAddress"];
-  if (typeof expectedAclAddress !== "string") {
-    throw new HardhatFhevmError(
-      `Unable to handle RPC method '${rpcMethod}': relayer metadata ACLAddress is missing`,
-    );
-  }
+  const expectedAclAddress = await getRelayerAclAddressOrThrow(rpcMethod);
 
   const payloadAclAddress = payload["mockData"]["aclContractAddress"];
   if (expectedAclAddress.toLowerCase() === payloadAclAddress.toLowerCase()) {
