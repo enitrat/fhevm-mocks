@@ -292,18 +292,16 @@ function parseEstimateGasValue(estimateGasValue: unknown): bigint | undefined {
 async function handleRelayerMetadataRequest<
   ChainTypeT extends ChainType | string,
 >(
-  context: HookContext,
-  networkConnection: NetworkConnection<ChainTypeT>,
+  _context: HookContext,
+  _networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: OnRequestNext<ChainTypeT>,
+  _next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
+  const rpcMethod = jsonRpcRequest.method;
   const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
   if (relayerMetadataMethod === undefined) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': relayer metadata method is unavailable`,
     );
   }
 
@@ -389,34 +387,19 @@ async function handleRelayerV1PublicDecryptRequest<
 async function handleRelayerV1InputProofRequest<
   ChainTypeT extends ChainType | string,
 >(
-  context: HookContext,
-  networkConnection: NetworkConnection<ChainTypeT>,
+  _context: HookContext,
+  _networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: OnRequestNext<ChainTypeT>,
+  _next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
-  const payload = parseRelayerV1InputProofPayload(
-    getSingleRequestParam(jsonRpcRequest),
+  const rpcMethod = jsonRpcRequest.method;
+  const payload = requirePayloadOrThrow(
+    parseRelayerV1InputProofPayload(getSingleRequestParam(jsonRpcRequest)),
+    rpcMethod,
   );
-  if (payload === undefined) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
-    );
-  }
+  const activeMockCoprocessor = getActiveMockCoprocessorOrThrow(rpcMethod);
 
-  const activeMockCoprocessor = getActiveMockCoprocessor();
-  if (activeMockCoprocessor === undefined) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
-    );
-  }
-
-  await assertRelayerInputProofAclAddress(payload);
+  await assertRelayerInputProofAclAddress(payload, rpcMethod);
 
   const response = await computeAndPersistInputProof(
     activeMockCoprocessor,
@@ -432,30 +415,20 @@ async function handleRelayerV1InputProofRequest<
 async function handleFhevmGetClearTextRequest<
   ChainTypeT extends ChainType | string,
 >(
-  context: HookContext,
-  networkConnection: NetworkConnection<ChainTypeT>,
+  _context: HookContext,
+  _networkConnection: NetworkConnection<ChainTypeT>,
   jsonRpcRequest: JsonRpcRequest,
-  next: OnRequestNext<ChainTypeT>,
+  _next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
+  const rpcMethod = jsonRpcRequest.method;
   const payload = getSingleRequestParam(jsonRpcRequest);
   if (isStringArray(payload) === false) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
+    throw new HardhatFhevmError(
+      `Invalid payload for RPC method '${rpcMethod}'`,
     );
   }
 
-  const activeMockCoprocessor = getActiveMockCoprocessor();
-  if (activeMockCoprocessor === undefined) {
-    return passthroughRequest(
-      context,
-      networkConnection,
-      jsonRpcRequest,
-      next,
-    );
-  }
+  const activeMockCoprocessor = getActiveMockCoprocessorOrThrow(rpcMethod);
 
   const normalizedHandles = payload.map((handle) => ensureHexPrefix(handle));
   const clearTextValues = await activeMockCoprocessor.queryHandlesBytes32AsHex(
@@ -557,20 +530,27 @@ function parseRelayerV1InputProofPayload(
 
 async function assertRelayerInputProofAclAddress(
   payload: RelayerV1InputProofPayload,
+  rpcMethod: string,
 ): Promise<void> {
   const relayerMetadataMethod = getRelayerMetadataMethodOrUndefined();
   if (relayerMetadataMethod === undefined) {
-    return;
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': relayer metadata method is unavailable`,
+    );
   }
 
   const relayerMetadata = await relayerMetadataMethod();
   if (isRecord(relayerMetadata) === false) {
-    return;
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': relayer metadata payload is invalid`,
+    );
   }
 
   const expectedAclAddress = relayerMetadata["ACLAddress"];
   if (typeof expectedAclAddress !== "string") {
-    return;
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': relayer metadata ACLAddress is missing`,
+    );
   }
 
   const payloadAclAddress = payload["mockData"]["aclContractAddress"];
@@ -581,6 +561,19 @@ async function assertRelayerInputProofAclAddress(
   throw new HardhatFhevmError(
     `ACL address mismatch. Expecting ${expectedAclAddress}, got ${payloadAclAddress} instead.`,
   );
+}
+
+function getActiveMockCoprocessorOrThrow(
+  rpcMethod: string,
+): NonNullable<ReturnType<typeof getActiveMockCoprocessor>> {
+  const activeMockCoprocessor = getActiveMockCoprocessor();
+  if (activeMockCoprocessor === undefined) {
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': mock coprocessor is not initialized`,
+    );
+  }
+
+  return activeMockCoprocessor;
 }
 
 function getSingleRequestParam(jsonRpcRequest: JsonRpcRequest): unknown {

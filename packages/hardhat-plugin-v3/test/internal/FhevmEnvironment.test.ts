@@ -176,8 +176,14 @@ describe("FhevmEnvironment", () => {
       }),
     );
     await assert.doesNotReject(fhevmApi.publicDecrypt([]));
-    await assert.doesNotReject(fhevmApi.assertCoprocessorInitialized(ZERO_ADDRESS));
-    await assert.doesNotReject(fhevmApi.getCoprocessorConfig(ZERO_ADDRESS));
+    await assert.rejects(
+      fhevmApi.assertCoprocessorInitialized(ZERO_ADDRESS),
+      /Unable to access a network provider for fhevm operations/,
+    );
+    await assert.rejects(
+      fhevmApi.getCoprocessorConfig(ZERO_ADDRESS),
+      /Unable to access a network provider for fhevm operations/,
+    );
     await assert.doesNotReject(fhevmApi.getRelayerMetadata());
     await assert.doesNotReject(fhevmApi.tryParseFhevmError(new Error("test")));
     await assert.rejects(
@@ -223,6 +229,28 @@ describe("FhevmEnvironment", () => {
       fhevmApi.publicDecrypt([SAMPLE_EUINT32_HANDLE]),
       /Unable to access a network provider for fhevm operations/,
     );
+  });
+
+  it("loads coprocessor config through the active provider", async () => {
+    clearLatestProvider();
+    setActiveMockCoprocessor(undefined);
+
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+    const fhevmApi = fhevmEnvironment.externalFhevmApi;
+
+    setLatestProvider(createAclAllowingProvider());
+
+    try {
+      await assert.doesNotReject(fhevmApi.assertCoprocessorInitialized(ZERO_ADDRESS));
+      assert.deepEqual(await fhevmApi.getCoprocessorConfig(ZERO_ADDRESS), {
+        ACLAddress: MOCK_ACL_ADDRESS,
+        CoprocessorAddress: MOCK_COPROCESSOR_ADDRESS,
+        KMSVerifierAddress: MOCK_KMS_VERIFIER_ADDRESS,
+      });
+    } finally {
+      clearLatestProvider();
+    }
   });
 
   it("decrypts euint, ebool, and eaddress values with an active mock coprocessor", async () => {
@@ -364,6 +392,18 @@ describe("FhevmEnvironment", () => {
     } finally {
       setActiveMockCoprocessor(undefined);
     }
+  });
+
+  it("throws when evm_revert synchronization is requested without a mock coprocessor", async () => {
+    setActiveMockCoprocessor(undefined);
+
+    const hardhatRuntimeEnvironment = createHardhatRuntimeEnvironment();
+    const fhevmEnvironment = new FhevmEnvironment(hardhatRuntimeEnvironment);
+
+    await assert.rejects(
+      fhevmEnvironment.handleEvmRevert(99),
+      /Unable to synchronize evm_revert: mock coprocessor is not initialized/,
+    );
   });
 
   it("returns stub debugger values", async () => {

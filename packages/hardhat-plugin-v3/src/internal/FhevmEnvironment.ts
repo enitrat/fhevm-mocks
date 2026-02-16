@@ -50,11 +50,6 @@ import {
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
 const ZERO_HASH =
   "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
-const ZERO_COPROCESSOR_CONFIG: CoprocessorConfig = {
-  ACLAddress: ZERO_ADDRESS,
-  CoprocessorAddress: ZERO_ADDRESS,
-  KMSVerifierAddress: ZERO_ADDRESS,
-} as const;
 
 type BufferedEncryptedInputOperation =
   | { readonly kind: "add8"; readonly value: number | bigint }
@@ -109,15 +104,12 @@ async function withProviderConnection<Result>(
   return run(latestProvider);
 }
 
-async function loadCoprocessorConfigOrUndefined(
+async function loadCoprocessorConfigOrThrow(
   contractAddress: string,
-): Promise<CoprocessorConfig | undefined> {
-  const latestProvider = getLatestProvider();
-  if (latestProvider === undefined) {
-    return undefined;
-  }
-
-  return readCoprocessorConfig(latestProvider, contractAddress);
+): Promise<CoprocessorConfig> {
+  return withProviderConnection(async (provider) =>
+    readCoprocessorConfig(provider, contractAddress),
+  );
 }
 
 function isZeroAddress(address: string): boolean {
@@ -572,7 +564,9 @@ export class FhevmEnvironment {
   public async handleEvmRevert(newBlockNumber: number): Promise<void> {
     const activeMockCoprocessor = getActiveMockCoprocessor();
     if (activeMockCoprocessor === undefined) {
-      return;
+      throw new HardhatFhevmError(
+        "Unable to synchronize evm_revert: mock coprocessor is not initialized",
+      );
     }
 
     await activeMockCoprocessor.handleEvmRevert(newBlockNumber);
@@ -612,11 +606,7 @@ export class FhevmEnvironment {
         };
       },
       async assertCoprocessorInitialized(contractAddress: string, contractName?: string) {
-        const coprocessorConfig = await loadCoprocessorConfigOrUndefined(contractAddress);
-        if (coprocessorConfig === undefined) {
-          return;
-        }
-
+        const coprocessorConfig = await loadCoprocessorConfigOrThrow(contractAddress);
         if (isCoprocessorUninitialized(coprocessorConfig)) {
           throw new HardhatFhevmError(
             createCoprocessorInitializationErrorMessage(contractAddress, contractName),
@@ -624,12 +614,7 @@ export class FhevmEnvironment {
         }
       },
       async getCoprocessorConfig(contractAddress: string) {
-        const coprocessorConfig = await loadCoprocessorConfigOrUndefined(contractAddress);
-        if (coprocessorConfig !== undefined) {
-          return coprocessorConfig;
-        }
-
-        return ZERO_COPROCESSOR_CONFIG;
+        return loadCoprocessorConfigOrThrow(contractAddress);
       },
       async getRelayerMetadata() {
         return {

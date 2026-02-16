@@ -755,45 +755,35 @@ describe("network hook handlers", () => {
     });
   });
 
-  it("falls back to next handler for relayer metadata when context is uninitialized", async () => {
+  it("throws for relayer metadata requests when context is uninitialized", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_METADATA);
-    const expectedResponse: JsonRpcResponse = {
-      jsonrpc: "2.0",
-      id: jsonRpcRequest.id,
-      result: "from-next-handler",
-    };
-    let nextInvocationCount = 0;
-    let forwardedContext: HookContext | undefined;
-    let forwardedNetworkConnection: NetworkConnection<"generic"> | undefined;
-    let forwardedJsonRpcRequest: JsonRpcRequest | undefined;
 
     fhevmContext["fhevmEnv"] = undefined;
 
-    const actualResponse = await onRequest(
-      hookContext,
-      networkConnection,
-      jsonRpcRequest,
-      async (
-        nextContext,
-        nextNetworkConnection,
-        nextJsonRpcRequest,
-      ): Promise<JsonRpcResponse> => {
-        nextInvocationCount += 1;
-        forwardedContext = nextContext;
-        forwardedNetworkConnection = nextNetworkConnection;
-        forwardedJsonRpcRequest = nextJsonRpcRequest;
-        return expectedResponse;
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        jsonRpcRequest,
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected missing relayer metadata method to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.RELAYER_METADATA}': relayer metadata method is unavailable`,
+        );
+        return true;
       },
     );
-
-    assert.equal(nextInvocationCount, 1);
-    assert.equal(forwardedContext, hookContext);
-    assert.equal(forwardedNetworkConnection, networkConnection);
-    assert.equal(forwardedJsonRpcRequest, jsonRpcRequest);
-    assert.equal(actualResponse, expectedResponse);
   });
 
   it("intercepts fhevm_relayer_v1_user_decrypt requests", async () => {
@@ -1370,6 +1360,10 @@ describe("network hook handlers", () => {
       readonly metadata: Record<string, unknown>;
     }[] = [];
 
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi(),
+    };
+
     setActiveMockCoprocessor(
       createMockCoprocessor({
         async computeCoprocessorSignatures(
@@ -1442,6 +1436,42 @@ describe("network hook handlers", () => {
     ]);
   });
 
+  it("throws for fhevm_relayer_v1_input_proof requests with invalid payloads", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_INPUT_PROOF);
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              invalid: true,
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected invalid input-proof payload to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Invalid payload for RPC method '${relayer.RELAYER_V1_INPUT_PROOF}'`,
+        );
+        return true;
+      },
+    );
+  });
+
   it("throws when relayer input-proof ACL address mismatches relayer metadata", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
@@ -1505,36 +1535,131 @@ describe("network hook handlers", () => {
     );
   });
 
-  it("passes through fhevm_relayer_v1_input_proof requests when no mock coprocessor is active", async () => {
+  it("throws when relayer input-proof metadata method is unavailable", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_INPUT_PROOF);
-    const expectedResponse: JsonRpcResponse = {
-      jsonrpc: "2.0",
-      id: jsonRpcRequest.id,
-      result: {
-        handles: ["0x01"],
-        signatures: ["0x02"],
-      },
-    };
-    let nextInvocationCount = 0;
+    const fhevmApi = createMockFhevmApi();
 
-    const actualResponse = await onRequest(
-      hookContext,
-      networkConnection,
-      {
-        ...jsonRpcRequest,
-        params: [createInputProofPayload()],
-      },
-      async (): Promise<JsonRpcResponse> => {
-        nextInvocationCount += 1;
-        return expectedResponse;
+    Object.defineProperty(fhevmApi, "getRelayerMetadata", {
+      value: undefined,
+    });
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: fhevmApi,
+    };
+    setActiveMockCoprocessor(createMockCoprocessor({}));
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [createInputProofPayload()],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected missing relayer metadata method to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.RELAYER_V1_INPUT_PROOF}': relayer metadata method is unavailable`,
+        );
+        return true;
       },
     );
+  });
 
-    assert.equal(nextInvocationCount, 1);
-    assert.equal(actualResponse, expectedResponse);
+  it("throws when relayer input-proof metadata ACLAddress is missing", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_INPUT_PROOF);
+    const fhevmApi = createMockFhevmApi();
+
+    Object.defineProperty(fhevmApi, "getRelayerMetadata", {
+      value: async () => ({
+        version: "0.0.0",
+        chainId: 31337,
+        gatewayChainId: 31337,
+        CoprocessorAddress: "0x0000000000000000000000000000000000000000",
+        KMSVerifierAddress: "0x0000000000000000000000000000000000000000",
+        InputVerifierAddress: "0x0000000000000000000000000000000000000000",
+        relayerSignerAddress: "0x0000000000000000000000000000000000000000",
+      }),
+    });
+
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: fhevmApi,
+    };
+    setActiveMockCoprocessor(createMockCoprocessor({}));
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [createInputProofPayload()],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected missing ACLAddress metadata to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.RELAYER_V1_INPUT_PROOF}': relayer metadata ACLAddress is missing`,
+        );
+        return true;
+      },
+    );
+  });
+
+  it("throws for fhevm_relayer_v1_input_proof requests when no mock coprocessor is active", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.RELAYER_V1_INPUT_PROOF);
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi(),
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [createInputProofPayload()],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected missing mock coprocessor to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.RELAYER_V1_INPUT_PROOF}': mock coprocessor is not initialized`,
+        );
+        return true;
+      },
+    );
   });
 
   it("intercepts fhevm_getClearText requests when a mock coprocessor is active", async () => {
@@ -1623,33 +1748,75 @@ describe("network hook handlers", () => {
     assert.deepEqual(queriedHandles, ["0x1111", "0x2222"]);
   });
 
-  it("passes through fhevm_getClearText requests when no mock coprocessor is active", async () => {
+  it("throws for fhevm_getClearText requests with invalid payloads", async () => {
     const { onRequest } = await getNetworkHookHandlers();
     const hookContext = createHookContext();
     const networkConnection = createNetworkConnection<"generic">();
     const jsonRpcRequest = createJsonRpcRequest(relayer.FHEVM_GET_CLEAR_TEXT);
-    const expectedResponse: JsonRpcResponse = {
-      jsonrpc: "2.0",
-      id: jsonRpcRequest.id,
-      result: ["0xab"],
-    };
-    let nextInvocationCount = 0;
 
-    const actualResponse = await onRequest(
-      hookContext,
-      networkConnection,
-      {
-        ...jsonRpcRequest,
-        params: [["0x1111"]],
-      },
-      async (): Promise<JsonRpcResponse> => {
-        nextInvocationCount += 1;
-        return expectedResponse;
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [
+            {
+              invalid: true,
+            },
+          ],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected invalid clear-text payload to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Invalid payload for RPC method '${relayer.FHEVM_GET_CLEAR_TEXT}'`,
+        );
+        return true;
       },
     );
+  });
 
-    assert.equal(nextInvocationCount, 1);
-    assert.equal(actualResponse, expectedResponse);
+  it("throws for fhevm_getClearText requests when no mock coprocessor is active", async () => {
+    const { onRequest } = await getNetworkHookHandlers();
+    const hookContext = createHookContext();
+    const networkConnection = createNetworkConnection<"generic">();
+    const jsonRpcRequest = createJsonRpcRequest(relayer.FHEVM_GET_CLEAR_TEXT);
+    fhevmContext["fhevmEnv"] = {
+      externalFhevmApi: createMockFhevmApi(),
+    };
+
+    await assert.rejects(
+      onRequest(
+        hookContext,
+        networkConnection,
+        {
+          ...jsonRpcRequest,
+          params: [["0x1111"]],
+        },
+        async (): Promise<JsonRpcResponse> => {
+          throw new Error("Expected missing mock coprocessor to throw");
+        },
+      ),
+      (error: unknown): boolean => {
+        if ((error instanceof HardhatFhevmError) === false) {
+          return false;
+        }
+
+        assert.equal(
+          error.message,
+          `Unable to handle RPC method '${relayer.FHEVM_GET_CLEAR_TEXT}': mock coprocessor is not initialized`,
+        );
+        return true;
+      },
+    );
   });
 
   it("forwards closeConnection arguments to next handler", async () => {
