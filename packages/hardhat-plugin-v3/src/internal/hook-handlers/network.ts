@@ -319,23 +319,12 @@ async function handleRelayerV1UserDecryptRequest<
   jsonRpcRequest: JsonRpcRequest,
   _next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
-  const payload = parseRelayerV1UserDecryptPayload(
-    getSingleRequestParam(jsonRpcRequest),
+  const rpcMethod = jsonRpcRequest.method;
+  const payload = requirePayloadOrThrow(
+    parseRelayerV1UserDecryptPayload(getSingleRequestParam(jsonRpcRequest)),
+    rpcMethod,
   );
-  if (payload === undefined) {
-    throw new HardhatFhevmError(
-      `Invalid payload for RPC method '${jsonRpcRequest.method}'`,
-    );
-  }
-
-  const fhevmApi = getFhevmApiOrUndefined();
-  if (fhevmApi === undefined) {
-    throw new HardhatFhevmError(
-      `Unable to handle RPC method '${jsonRpcRequest.method}': fhevm API is not initialized`,
-    );
-  }
-
-  await assertRelayerAclMetadataOrThrow(jsonRpcRequest.method);
+  const fhevmApi = await getRelayerFhevmApiOrThrow(rpcMethod);
 
   const decryptedResults = await fhevmApi.userDecrypt(
     {
@@ -376,23 +365,12 @@ async function handleRelayerV1PublicDecryptRequest<
   jsonRpcRequest: JsonRpcRequest,
   _next: OnRequestNext<ChainTypeT>,
 ): Promise<JsonRpcResponse> {
-  const payload = parseRelayerV1PublicDecryptPayload(
-    getSingleRequestParam(jsonRpcRequest),
+  const rpcMethod = jsonRpcRequest.method;
+  const payload = requirePayloadOrThrow(
+    parseRelayerV1PublicDecryptPayload(getSingleRequestParam(jsonRpcRequest)),
+    rpcMethod,
   );
-  if (payload === undefined) {
-    throw new HardhatFhevmError(
-      `Invalid payload for RPC method '${jsonRpcRequest.method}'`,
-    );
-  }
-
-  const fhevmApi = getFhevmApiOrUndefined();
-  if (fhevmApi === undefined) {
-    throw new HardhatFhevmError(
-      `Unable to handle RPC method '${jsonRpcRequest.method}': fhevm API is not initialized`,
-    );
-  }
-
-  await assertRelayerAclMetadataOrThrow(jsonRpcRequest.method);
+  const fhevmApi = await getRelayerFhevmApiOrThrow(rpcMethod);
 
   const decryptedValues = await fhevmApi.publicDecrypt(payload.ciphertextHandles);
   const normalizedDecryptedValues = decryptedValues.map((decryptedValue) =>
@@ -512,6 +490,33 @@ function getRelayerMetadataMethodOrUndefined():
   }
 
   return async () => method.call(runtimeEnvironment);
+}
+
+function requirePayloadOrThrow<Payload>(
+  payload: Payload | undefined,
+  rpcMethod: string,
+): Payload {
+  if (payload !== undefined) {
+    return payload;
+  }
+
+  throw new HardhatFhevmError(
+    `Invalid payload for RPC method '${rpcMethod}'`,
+  );
+}
+
+async function getRelayerFhevmApiOrThrow(
+  rpcMethod: string,
+): Promise<HardhatFhevmRuntimeEnvironment> {
+  const fhevmApi = getFhevmApiOrUndefined();
+  if (fhevmApi === undefined) {
+    throw new HardhatFhevmError(
+      `Unable to handle RPC method '${rpcMethod}': fhevm API is not initialized`,
+    );
+  }
+
+  await assertRelayerAclMetadataOrThrow(rpcMethod);
+  return fhevmApi;
 }
 
 async function assertRelayerAclMetadataOrThrow(
